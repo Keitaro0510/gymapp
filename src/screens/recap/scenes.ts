@@ -95,7 +95,7 @@ const closeUp = (m: Muscle | null): Shot => ({ size: 1.42, at: [300, (m && spotO
 const HEAD: readonly [number, number] = [300, 48];
 export const SHOTS: Record<Exclude<SceneKind, 'growth' | 'most'>, Shot> = {
   cover: { size: 1.3, at: HEAD, to: [.5, .325], water: .16, shade: .8 },
-  days: { size: .8, at: HEAD, to: [.5, .52], water: .3, shade: 0 },
+  days: { size: .8, at: HEAD, to: [.5, .53], water: .3, shade: 0 },
   weight: { size: 1, at: HEAD, to: [.5, .56], water: 1.02, shade: 0 },
   reps: { size: 1, at: HEAD, to: [.5, .56], water: 1.02, shade: 0 },
   muscle: { size: .86, at: HEAD, to: [.5, .07], water: -.05, shade: .9 },

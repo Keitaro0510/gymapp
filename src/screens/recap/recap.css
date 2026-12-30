@@ -10,16 +10,16 @@
   .recap-door-text { position: relative; }
   .recap-door-text b { display: block; font-size: 19px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
   .recap-door-text small { display: block; font-size: 14px; color: var(--color-ice); }
-  /* 右に、胸から上。端は闇に溶かす */
+  /* 右に、胸から上。端は闇に溶かす（切り取る線が見えないように、帯より上下に大きくしておく） */
   .recap-door-body {
-    position: absolute; right: -58px; top: 0; bottom: 0; width: 220px; overflow: hidden; pointer-events: none;
-    mask-image: radial-gradient(48% 50% at 50% 50%, #000 34%, transparent); -webkit-mask-image: radial-gradient(48% 50% at 50% 50%, #000 34%, transparent);
+    position: absolute; right: -58px; top: -14px; bottom: -14px; width: 220px; overflow: hidden; pointer-events: none;
+    mask: radial-gradient(48% 40% at 50% 50%, #000 30%, transparent) no-repeat; -webkit-mask: radial-gradient(48% 40% at 50% 50%, #000 30%, transparent) no-repeat;
   }
-  .recap-door-body > span { position: absolute; left: 50%; top: -72px; height: 480px; aspect-ratio: 600 / 1380; transform: translateX(-50%); }
+  .recap-door-body > span { position: absolute; left: 50%; top: -58px; height: 480px; aspect-ratio: 600 / 1380; transform: translateX(-50%); }
   .recap-door.year { height: 132px; margin-top: 14px; }
   .recap-door.year .recap-door-text b { font-size: 21px; }
   .recap-door.year .recap-door-body { width: 244px; right: -74px; }
-  .recap-door.year .recap-door-body > span { height: 560px; top: -78px; }
+  .recap-door.year .recap-door-body > span { height: 560px; top: -64px; }
 
   /* ---------- 舞台 ---------- */
   .page.recap { background: radial-gradient(125% 60% at 50% 30%, #1450b4 0%, #0c3580 36%, #0a2a63 56%, rgb(4 18 46 / 0) 100%), linear-gradient(#071d49, var(--color-deep)); }
@@ -60,7 +60,7 @@
   .recap-scene.low, .recap-scene.cover { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; }
 
   .recap-cap { font-size: 16px; color: var(--color-ice); }
-  .recap-hero { display: flex; align-items: baseline; --fs: min(var(--max), 32cqh, calc((100cqw - var(--room)) / var(--chars))); }
+  .recap-hero { display: flex; align-items: baseline; --fs: min(var(--max), .3 * var(--sh), (100cqw - var(--room)) / var(--chars)); }
   .recap-hero b { font-size: var(--fs); margin-left: -.05em; }
   .recap-hero small { margin-left: 8px; font-size: max(20px, calc(var(--fs) * .16)); font-weight: 300; color: var(--color-ice); }
   .recap-name { font-size: clamp(20px, min(7.6cqw, (100cqw - 52px) / var(--len, 1)), 32px); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
@@ -87,6 +87,8 @@
   .recap-scene.low { padding-right: 96px; }
   .recap-scene.low .recap-hero { margin-top: -4px; }
   .recap-scene .recap-more { margin-top: 14px; margin-left: -2px; }
+  .recap-scene.low .recap-notes:has(+ .recap-more) { margin-right: -72px; } /* 下にボタンがあるときは、「次へ」にかからないので、右まで使う */
+  @container (max-height: 700px) { .recap-scene.days .recap-notes li + li { display: none; } }
 
   .recap-drops { position: absolute; inset: 0; }
   .recap-scene > .recap-drops { transform: none; }
