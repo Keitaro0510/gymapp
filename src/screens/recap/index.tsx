@@ -110,12 +110,13 @@ function Show({ story, today }: { story: Story; today: Date }) {
   const start = story.recap.start, y = String(start.getFullYear()), big = year ? [y.slice(0, 2), y.slice(2)] : [String(start.getMonth() + 1)];
   return (
     <div ref={root} className="recap-stage" data-busy="" onClick={onTap} data-scene={kind}>
-      <div className="recap-light" aria-hidden="true"><i /><i /><i /></div>
+      {/* 体と光は、わざと画面の外まで広げて、舞台で切り取る（data-scroll-x は、横にはみ出してよい印） */}
+      <div className="recap-light" data-scroll-x="" aria-hidden="true"><i /><i /><i /></div>
       <div ref={safe} className="recap-safe" aria-hidden="true" />
       <p ref={title} className={`recap-title num ${story.period}`} aria-hidden="true">{big.map((b, i) => <b key={i} style={{ '--chars': numberWidth(b) } as CSSProperties}>{b}</b>)}</p>
       <div ref={setBehind} className="recap-behind" />
       <Water ref={back} level={0} className="recap-water back" />
-      <div ref={body} className="recap-body" style={{ height: `${BODY * 100}%` }}>
+      <div ref={body} className="recap-body" data-scroll-x="" style={{ height: `${BODY * 100}%` }}>
         <div ref={turn} className="recap-turn"><div className="recap-float">
           <AvatarStill levels={look.levels} side={look.side} onPick={touch} selected={kind === 'muscle' ? picked : null} flash={kind === 'growth' ? flash : null} />
         </div></div>

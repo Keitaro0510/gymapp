@@ -129,7 +129,8 @@ const BATH = 200;
 
 function weightOf(r: Recap): Story['weight'] {
   const kg = r.volume;
-  const water = kg >= BATH ? `お風呂（${BATH}L）${int(kg / BATH)}杯分の水と同じ重さ` : `水なら${int(kg)}リットル`;
+  const baths = kg / BATH;
+  const water = baths >= 1 ? `お風呂（${BATH}L）${baths < 10 ? Math.round(baths * 10) / 10 : int(baths)}杯分の水と同じ重さ` : `水なら${int(kg)}リットル`;
   const notes = [water, `${int(r.sets)}セット、${int(r.reps)}レップ`];
   if (kg < 1000) return { number: Math.round(kg), decimals: 0, unit: 'kg', notes };
   const t = kg / 1000;

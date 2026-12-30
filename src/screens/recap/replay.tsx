@@ -146,7 +146,7 @@ export function Replay({ stage, index, active, story, today, behind, onLook, onC
           {total && total.volume > 0 && <p><b ref={weight} className="num">0</b><small>{inKg ? 'kg' : 't'}</small></p>}
         </div>
         <div
-          ref={wave} className="replay-wave" data-drag="" role="slider" tabIndex={0} aria-label="週" aria-valuemin={1} aria-valuemax={n} aria-valuenow={i + 1}
+          ref={wave} className="replay-wave" data-drag="" data-scroll-x="" role="slider" tabIndex={0} aria-label="週" aria-valuemin={1} aria-valuemax={n} aria-valuenow={i + 1}
           aria-valuetext={ended ? '全部' : `${dayText(from)}の週、${frame?.days ?? 0}日目まで`} onPointerDown={hold} onPointerMove={e => { if (clock.current.holding && e.buttons) scrub(e); }}
           onPointerUp={release} onPointerCancel={release} onKeyDown={onKey}
         >
