@@ -37,7 +37,7 @@ export function PartsSheet({ info, open, onClose }: { info: ExerciseInfo; open: 
         {MUSCLES.map(({ id, label }) => {
           const main = parts.primary === id, sub = parts.secondary.includes(id);
           return (
-            <Chip key={id} selected={mode === 'primary' ? main : sub} disabled={mode === 'secondary' && main} className="flex min-h-11 items-center gap-1.5 px-2.5 py-1 text-14" onClick={() => pick(id)}>
+            <Chip key={id} selected={mode === 'primary' ? main : sub} disabled={mode === 'secondary' && main} className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2.5 py-1 text-14" onClick={() => pick(id)}>
               {(main || sub) && <i className={`size-2 rounded-full bg-hot ${main ? '' : 'opacity-55'}`} />}{label}
             </Chip>
           );

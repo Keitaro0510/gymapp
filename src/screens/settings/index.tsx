@@ -21,7 +21,7 @@ export function SettingsPage() {
       <RestSection />
       <Section title="記録しているとき">
         <Row title="レストの終わりに音を鳴らす" value={<Toggle label="レストの終わりに音を鳴らす" checked={sound} onChange={v => updateSettings({ sound: v })} />} />
-        <Row title="画面を消さない" sub="記録の画面を出している間。電池は少し早く減ります" value={<Toggle label="画面を消さない" checked={wakeLock} onChange={v => updateSettings({ wakeLock: v })} />} />
+        <Row title="画面を消さない" sub="記録の画面を出している間だけです" value={<Toggle label="画面を消さない" checked={wakeLock} onChange={v => updateSettings({ wakeLock: v })} />} />
       </Section>
       <BackupSection />
       <SyncSection />
@@ -40,14 +40,14 @@ function ExercisesEntry() {
   const { exerciseInfos } = useAppState();
   const muscles = [...new Set(exerciseInfos.flatMap(e => e.primary ?? []))].slice(0, 4);
   return (
-    <button type="button" className="flex w-full items-center border-b border-line pb-5 text-left active:transform-none active:opacity-60" onClick={() => openOverlay({ kind: 'exercises' })}>
-      <span className="min-w-0 flex-1">
-        <span className="block text-17 font-semibold">種目の管理</span>
-        <span className="block text-13 text-mist">足す・並べ替え・部位・メモ</span>
-        <span className="num mt-3 block text-[72px]">{exerciseInfos.length}<small className="ml-1 text-17 font-light tracking-normal text-ice">種目</small></span>
+    <button type="button" className="block w-full border-b border-line pb-5 text-left active:transform-none active:opacity-60" onClick={() => openOverlay({ kind: 'exercises' })}>
+      <span className="block text-17 font-semibold">種目の管理</span>
+      <span className="block text-13 text-mist">{exerciseInfos.length ? '足す・並べ替え・効く部位・やり方のメモ' : 'まず、よくやる種目を選びます'}</span>
+      <span className="mt-3 flex items-center">
+        <span className="num flex-1 text-[72px]">{exerciseInfos.length}<small className="ml-1 text-17 font-light tracking-normal text-ice">種目</small></span>
+        {muscles.map((m, i) => <PartMark key={m} muscle={m} className={`size-14 ${i ? '-ml-4' : ''}`} />)}
+        <span className="-mr-1 ml-2 text-ice opacity-70"><Icon name="next" size={20} /></span>
       </span>
-      <span className="flex">{muscles.map((m, i) => <PartMark key={m} muscle={m} className={`size-14 ${i ? '-ml-4' : ''}`} />)}</span>
-      <span className="-mr-1 ml-2 text-ice opacity-70"><Icon name="next" size={20} /></span>
     </button>
   );
 }

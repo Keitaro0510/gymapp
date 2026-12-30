@@ -30,7 +30,7 @@ export function GoalSection() {
       <p className="mt-3 text-14 text-ice">大きい種目は{reps(goal, 'compound')}回、小さい種目は{reps(goal, 'isolation')}回、腕や腹は{reps(goal, 'small')}回をねらいます</p>
       {goal === 'muscle' && (
         <Row
-          title="いつもの回数に合わせる" sub="ふだんの回数がこの幅の外なら、幅のほうをずらします"
+          title="いつもの回数に合わせる" sub="ふだんの回数が幅の外なら、幅をずらします"
           value={<Toggle label="いつもの回数に合わせる" checked={!goalChosen} onChange={on => updateSettings(on ? { goalChosen: false } : { goal: 'muscle' })} />}
         />
       )}
@@ -46,9 +46,9 @@ export function WeekSection() {
   const average = useMemo(() => averageDays(workouts, now), [workouts, now]);
   return (
     <Section title="週の目標">
-      <div className="flex items-end justify-between gap-4">
+      <div className="-mt-1 flex h-[84px] items-center justify-between gap-4">
         <BigNumber value={weeklyGoal} unit="日" className="text-[84px]" />
-        {average !== null && <p className="pb-3 text-right text-14 text-ice">最近の平均<br /><span className="num text-[30px] text-snow">{average}</span> 日</p>}
+        {average !== null && <p className="self-end text-right text-14 text-ice">最近の平均<br /><span className="num text-[30px] text-snow">{average}</span> 日</p>}
       </div>
       <div className="mt-3 grid grid-cols-7 justify-items-center" role="radiogroup" aria-label="週の目標の日数">
         {[1, 2, 3, 4, 5, 6, 7].map(n => (
@@ -67,10 +67,10 @@ export function WeekSection() {
 
 /** レストの長さ。自動なら、目的と種目の大きさで変わる */
 export function RestSection() {
-  const { goal, restSec, restByExercise } = useStore(settingsStore);
+  const { goal, restSec, restByExercise, stepByExercise } = useStore(settingsStore);
   const { exercises } = useAppState();
   const [open, setOpen] = useState(false);
-  const own = exercises.filter(name => restByExercise[name] !== undefined).length;
+  const own = exercises.filter(name => restByExercise[name] !== undefined || stepByExercise[name] !== undefined).length;
   const pick = (sec: number | null): void => updateSettings({ restSec: sec });
   return (
     <Section title="レスト" note="セットの間の休み。記録したら、自動で数え始めます">

@@ -31,7 +31,8 @@ export function Hero({ info, best, now, onParts }: { info: ExerciseInfo; best: B
   const value = best ? best.kg || best.reps : 0, text = kgText(value);
   return (
     <div className="relative -mx-5 -mt-2 min-h-[330px] px-5">
-      <div className="absolute top-0 overflow-hidden" style={{ ...BOX, right: SHIFT, maskImage: fade, WebkitMaskImage: fade }} onClick={onParts}>
+      {/* data-scroll-x: 体の絵は、わざと右にはみ出させて、この箱で切り取っている（画面テストの、はみ出しの検査から外す） */}
+      <div data-scroll-x="" className="absolute top-0 overflow-hidden" style={{ ...BOX, right: SHIFT, maskImage: fade, WebkitMaskImage: fade }} onClick={onParts}>
         <div className="absolute top-0 transition-transform duration-500 ease-out" style={{ left: LEFT, transform: `translateY(${shift}px)` }}>
           <AvatarStill side={side} levels={partLevels(info)} className="h-[690px] w-[300px]" />
         </div>
@@ -49,7 +50,7 @@ export function Hero({ info, best, now, onParts }: { info: ExerciseInfo; best: B
             <div className="flex h-[92px] items-center"><BigNumber value={value} decimals={text.split('.')[1]?.length ?? 0} unit={best.kg ? 'kg' : '回'} className={`whitespace-nowrap ${numberSize(text)}`} /></div>
             <p className="text-14 whitespace-nowrap text-ice">{best.kg > 0 && `${best.reps}回　`}{dateText(best.date, now)}</p>
           </>
-          : <p className="mt-1 max-w-[130px] text-17 leading-relaxed">まだ記録が<br />ありません</p>}
+          : <><p className="num flex h-[92px] items-center text-[64px] opacity-45" aria-hidden="true">–</p><p className="text-14 text-ice">1回目の記録から出ます</p></>}
       </div>
       <button type="button" className="relative block text-left" style={{ width: `calc(100% + 20px - ${BOX.width}px - ${SHIFT})` }} onClick={onParts} aria-label={primary ? `部位を変える。主に${MUSCLE_LABEL[primary]}${secondary.length ? `、補助に${secondary.map(m => MUSCLE_LABEL[m]).join('・')}` : ''}` : '部位を選ぶ'}>
         <span className="flex h-[54px] flex-col justify-end border-b border-snow/80 pb-1.5" style={{ height: LINE_Y - 178 }}>
