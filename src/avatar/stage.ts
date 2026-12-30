@@ -12,7 +12,7 @@ export interface StageOptions {
   /** 1枚描いたあと */
   drawn?(): void;
   resized?(width: number, height: number): void;
-  /** WebGL が使えなくなった */
+  /** WebGL が使えなくなった（途中で失われた・見た目のプログラムが動かない） */
   lost(): void;
 }
 
@@ -132,7 +132,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   }
 
   const onVisibility = () => invalidate();
-  const onContextLost = (e: Event) => { e.preventDefault(); if (isLost || disposed) return; isLost = true; cancelAnimationFrame(raf); raf = 0; options.lost(); };
+  const fail = () => { if (isLost || disposed) return; isLost = true; cancelAnimationFrame(raf); raf = 0; options.lost(); };
+  const onContextLost = (e: Event) => { e.preventDefault(); fail(); };
+  renderer.debug.onShaderError = () => queueMicrotask(fail); // 見た目のプログラムが動かない端末
   document.addEventListener('visibilitychange', onVisibility);
   canvas.addEventListener('webglcontextlost', onContextLost);
   const seen = new IntersectionObserver(list => { onScreen = list[list.length - 1]?.isIntersecting ?? true; invalidate(); });
