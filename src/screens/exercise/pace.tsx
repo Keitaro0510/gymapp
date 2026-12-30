@@ -14,6 +14,8 @@ export interface Pace {
   step: number; autoStep: number; ownStep: boolean;
   /** いま使っているレスト（秒）と、この種目で決めなかったときの長さ */
   rest: number; autoRest: number; ownRest: boolean;
+  /** この種目で決めなかったときの、レストの決まり方（設定で全体の長さを決めていれば、自動ではない） */
+  autoRestLabel: string;
 }
 
 /** その種目の、いまのレストと刻み */
@@ -26,6 +28,7 @@ export function usePace(ex: string): Pace {
     kind: auto.kind,
     step: step ?? auto.step, autoStep: auto.step, ownStep: step !== undefined,
     rest: restSecOf(ex, auto.kind, settings), autoRest: settings.restSec ?? restSecFor(settings.goal, auto.kind), ownRest: settings.restByExercise[ex] !== undefined,
+    autoRestLabel: settings.restSec === null ? '自動' : '全体と同じ',
   };
 }
 
@@ -41,12 +44,12 @@ const setStep = (ex: string, kg: number | null): void => {
 const REST_PICKS = [60, 90, 120, 180, 300];
 /** レストの長さを決めるシート */
 export function RestSheet({ ex, open, onClose }: { ex: string; open: boolean; onClose(): void }) {
-  const { rest, autoRest, ownRest } = usePace(ex);
+  const { rest, autoRest, ownRest, autoRestLabel } = usePace(ex);
   return (
     <Sheet open={open} onClose={onClose} title={<>レスト<span className="mt-0.5 block text-14 font-normal text-ice">{ex}</span></>}>
       <Dial label="レスト" unit="秒" value={rest} step={15} min={15} max={600} onChange={sec => setRest(ex, sec)} />
       <div className="mt-5 grid grid-cols-3 gap-2 pb-2">
-        <Chip selected={!ownRest} className="px-1 leading-tight" onClick={() => setRest(ex, null)}>自動<span className="block text-13 font-normal opacity-80">{durationText(autoRest)}</span></Chip>
+        <Chip selected={!ownRest} className="px-1 leading-tight" onClick={() => setRest(ex, null)}>{autoRestLabel}<span className="block text-13 font-normal opacity-80">{durationText(autoRest)}</span></Chip>
         {REST_PICKS.map(sec => <Chip key={sec} selected={ownRest && rest === sec} className="px-1" onClick={() => setRest(ex, sec)}>{durationText(sec)}</Chip>)}
       </div>
     </Sheet>

@@ -23,7 +23,8 @@ export interface Reorder {
   step(id: string, dir: 1 | -1): void;
 }
 
-export function useReorder(ids: readonly string[], onDrop: (ids: string[]) => void): Reorder {
+/** enabled が変わったとき（つまんだまま、別の指で「完了」を押したなど）は、途中の並べ替えをやめる */
+export function useReorder(ids: readonly string[], enabled: boolean, onDrop: (ids: string[]) => void): Reorder {
   const list = useRef<HTMLUListElement>(null);
   const drag = useRef<Drag | null>(null);
 
@@ -35,7 +36,7 @@ export function useReorder(ids: readonly string[], onDrop: (ids: string[]) => vo
     list.current?.removeAttribute('data-sorting');
     drag.current = null;
   };
-  useEffect(() => clear, []);
+  useEffect(() => clear, [enabled]);
 
   const tick = (): void => {
     const d = drag.current;

@@ -33,7 +33,7 @@ export function PartsSheet({ info, open, onClose }: { info: ExerciseInfo; open: 
       <div className="mt-1 flex justify-center gap-7" data-base-ui-swipe-ignore="">
         {(['front', 'back'] as const).map(side => <AvatarStill key={side} side={side} levels={levels} onPick={pick} className="aspect-[600/1380] h-[min(290px,34dvh)]" />)}
       </div>
-      <div className="mt-2 flex flex-wrap justify-center gap-x-1.5 gap-y-2" role="group" aria-label={mode === 'primary' ? '主に効く所' : '補助'}>
+      <div className="mt-3 flex flex-wrap gap-x-1.5 gap-y-2" role="group" aria-label={mode === 'primary' ? '主に効く所' : '補助'}>
         {MUSCLES.map(({ id, label }) => {
           const main = parts.primary === id, sub = parts.secondary.includes(id);
           return (

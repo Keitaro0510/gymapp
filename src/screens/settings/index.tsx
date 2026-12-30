@@ -45,7 +45,7 @@ function ExercisesEntry() {
       <span className="block text-13 text-mist">{exerciseInfos.length ? '足す・並べ替え・効く部位・やり方のメモ' : 'まず、よくやる種目を選びます'}</span>
       <span className="mt-3 flex items-center">
         <span className="num flex-1 text-[72px]">{exerciseInfos.length}<small className="ml-1 text-17 font-light tracking-normal text-ice">種目</small></span>
-        {muscles.map((m, i) => <PartMark key={m} muscle={m} className={`size-14 ${i ? '-ml-4' : ''}`} />)}
+        {muscles.map((m, i) => <PartMark key={m} muscle={m} className={`size-13 ${i ? '-ml-4' : ''}`} />)}
         <span className="-mr-1 ml-2 text-ice opacity-70"><Icon name="next" size={20} /></span>
       </span>
     </button>

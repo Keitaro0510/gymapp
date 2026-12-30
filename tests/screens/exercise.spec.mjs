@@ -1,5 +1,5 @@
 // 種目の管理と、種目のページ
-import { test, expect, drag, expectTidy, open, stored } from './app.mjs';
+import { test, expect, drag, expectTidy, FAKE_USER, open, stored } from './app.mjs';
 
 const expectPages = (page, titles) => expect.poll(() => page.locator('.page h1').allTextContents()).toEqual(titles);
 async function openList(page) {
@@ -98,6 +98,17 @@ test('並べ替え: つまみで動かすと、離したときに1回だけ保�
   await expect.poll(async () => (await names(page)).indexOf('ベンチプレス')).toBeGreaterThan(9);
   await expect.poll(() => orderOnServer(server)).toEqual(await names(page));
 
+  // つまんだまま、別の指で「完了」を押しても、次にまた動かせる
+  const ops = server.ops.length;
+  const held = await grip((await names(page))[0]).boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: held.x + 20, y: held.y + 20, id: 1 }] });
+  await page.getByRole('button', { name: '完了' }).evaluate(el => el.click());
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  expect(server.ops).toHaveLength(ops);
+  await page.getByRole('button', { name: '編集' }).click();
+  await expect(page.locator('.sort-list[data-sorting]')).toHaveCount(0);
+
   // 矢印キーと、読み上げの「上へ」
   const now = await names(page);
   await grip(now[2]).focus();
@@ -170,7 +181,8 @@ test('最高の重さ・最近の記録が出る。自重の種目は回数、�
   await page.getByRole('button', { name: 'この種目を記録する' }).click();
   await expect(page.locator('.tabbar button[aria-current="page"]')).toHaveText('記録');
   await expect(page.locator('.page')).toHaveCount(0);
-  expect((await stored(page, 'draft')).ex).toBe('チェストディップ');
+  const draft = await page.evaluate(k => localStorage.getItem(k), `gym:${FAKE_USER.id}:draft`);
+  expect(JSON.parse(draft).ex).toBe('チェストディップ'); // 記録の画面で、この種目が選ばれている
 });
 
 test('部位: 体か札で選ぶ。主と同じ部位は補助に選べない。保存するまでは変わらない', async ({ page, server }) => {

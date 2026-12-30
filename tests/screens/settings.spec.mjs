@@ -71,6 +71,12 @@ test('目的・週の目標・レスト・音・画面を消さない: 選ぶと
   await expect(page.getByRole('group', { name: 'レストの長さ' }).getByRole('button', { name: '3分' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('switch', { name: '画面を消さない' })).not.toBeChecked();
 
+  // 種目の側では「全体と同じ」と出る
+  await page.getByRole('button', { name: /種目ごとに決める/ }).click();
+  await expect(page.getByRole('button', { name: 'ベンチプレスのレスト 3分（全体と同じ）' })).toBeVisible();
+  await page.goBack();
+  await expectPages(page, ['設定']);
+
   // 自動・いつもの回数に、もどせる
   await page.getByRole('group', { name: 'レストの長さ' }).getByRole('button', { name: '自動' }).click();
   expect(await saved(page, 'gw_rest_sec')).toBe(null);

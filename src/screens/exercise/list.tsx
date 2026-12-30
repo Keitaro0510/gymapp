@@ -20,7 +20,7 @@ export function ExercisesPage() {
   const [fresh, setFresh] = useState<readonly string[]>([]);
   const [said, setSaid] = useState('');
   const edit = editing && exerciseInfos.length > 0;
-  const { list, grip, step } = useReorder(exerciseInfos.map(e => e.id), ids => { commit(rows => reorderChanges(rows, ids)); });
+  const { list, grip, step } = useReorder(exerciseInfos.map(e => e.id), edit, ids => { commit(rows => reorderChanges(rows, ids)); });
   const unset = exerciseInfos.filter(e => !e.primary).length;
 
   // 足した種目が見えるように、そこまで動かす

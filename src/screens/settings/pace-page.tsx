@@ -26,13 +26,13 @@ export function PacePage({ open, onClose }: { open: boolean; onClose(): void }) 
 }
 
 function PaceRow({ ex, onPick }: { ex: string; onPick(kind: 'rest' | 'step'): void }) {
-  const { step, ownStep, rest, ownRest } = usePace(ex);
+  const { step, ownStep, rest, ownRest, autoRestLabel } = usePace(ex);
   const tone = (own: boolean): string => (own ? 'font-semibold text-snow' : 'text-mist');
   return (
     <li className="row gap-0 py-1">
       <span className="row-title min-w-0 flex-1 pr-2 text-15">{ex}</span>
       <button type="button" className={`h-11 w-[72px] text-15 ${tone(ownStep)}`} aria-label={`${ex}の刻み ${kgText(step)}kg${ownStep ? '' : '（自動）'}`} onClick={() => onPick('step')}>{kgText(step)}kg</button>
-      <button type="button" className={`h-11 w-[92px] text-15 ${tone(ownRest)}`} aria-label={`${ex}のレスト ${durationText(rest)}${ownRest ? '' : '（自動）'}`} onClick={() => onPick('rest')}>{durationText(rest)}</button>
+      <button type="button" className={`h-11 w-[92px] text-15 ${tone(ownRest)}`} aria-label={`${ex}のレスト ${durationText(rest)}${ownRest ? '' : `（${autoRestLabel}）`}`} onClick={() => onPick('rest')}>{durationText(rest)}</button>
     </li>
   );
 }

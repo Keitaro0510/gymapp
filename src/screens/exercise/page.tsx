@@ -93,7 +93,7 @@ function PaceNumbers({ ex, onStep, onRest }: { ex: string; onStep(): void; onRes
       <button type="button" className="border-l border-line py-4 pl-5 text-left" onClick={onRest}>
         <span className="block text-14 text-ice">レスト</span>
         <Duration sec={pace.rest} className="mt-1.5 block text-[48px]" />
-        <span className="mt-1.5 block text-13 text-mist">{pace.ownRest ? 'この種目だけの長さ' : '自動'}</span>
+        <span className="mt-1.5 block text-13 text-mist">{pace.ownRest ? 'この種目だけの長さ' : pace.autoRestLabel}</span>
       </button>
     </div>
   );
