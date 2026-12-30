@@ -137,6 +137,7 @@ test('自重: 0kg のまま、いちばん少なかった回数+1（20回まで�
   const long = pull([40, ...same(3, 0, 10)]);
   assert.deepEqual([long.kg, long.reps, long.change], [0, 10, 'same'], '自重は軽くできないので、前と同じ回数から');
   assert.equal(long.reason, '40日ぶりなので、前と同じ10回から');
+  assert.deepEqual(pick(pull([3, ...same(3, 5, 10)])), [7.5, 6, 10, 3, 'up'], '重りは体重に足す分なので、重りだけ見て「刻みが大きい」とは言わない');
 });
 
 test('基準の重さは、いちばん多く使った重さ。セット数は2〜5（ウォームアップは数えない）', () => {
