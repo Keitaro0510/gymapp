@@ -34,6 +34,10 @@ test('「戻る」で画面が復元されたとき（pageshow の persisted）�
   assert.match(scripts(), /addEventListener\([`'"]pageshow[`'"],\s*\w+\s*=>\s*\{?\s*\w+\.persisted\s*&&\s*(?:window\.)?location\.reload\(\)/);
 });
 
+test('ログインの流れは、新しい版と同じ（圏外で期限が切れていても、端末の記録で始められる）', () => {
+  assert.match(scripts(), /ログインを更新できていません/, 'src/auth.ts・src/supa.ts を直したら、bash scripts/build-old.sh で作り直す');
+});
+
 test('読むファイルは、すべて old/ の中にある', () => {
   const refs = [...html().matchAll(/\b(?:src|href)="([^"]+)"/g)].map(m => m[1]).filter(url => url !== '../');
   assert.ok(refs.some(url => url.endsWith('.js')) && refs.some(url => url.endsWith('.css')));

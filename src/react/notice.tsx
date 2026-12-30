@@ -40,6 +40,9 @@ export function NoticeCard() {
   const { banner, open } = useNotice();
   const [busy, setBusy] = useState(false);
   if (!banner || !open) return null;
+  // 通信の失敗の2行目は、機械の言葉（TypeError など）。小さく出す
+  const [main, ...rest] = isQuiet(banner) ? banner.msg.split('\n') : [banner.msg];
+  const detail = rest.join('\n');
   const run = async (a: BannerAction): Promise<void> => {
     setBusy(true);
     try {
@@ -50,7 +53,8 @@ export function NoticeCard() {
   };
   return (
     <div className="card notice" role="alert">
-      <p className="text-15 whitespace-pre-line [overflow-wrap:anywhere] select-text">{banner.msg}</p>
+      <p className="text-15 whitespace-pre-line [overflow-wrap:anywhere] select-text">{main}</p>
+      {detail && <p className="text-13 text-mist [overflow-wrap:anywhere] select-text">{detail}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         {banner.actions.map(a => a.primary
           ? <PrimaryButton key={a.label} small disabled={busy} onClick={() => { void run(a); }}>{a.label}</PrimaryButton>

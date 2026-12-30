@@ -47,7 +47,8 @@ node tools/avatar/still.mjs
 |---|---|
 | `still.mjs`・`still.html`・`still.ts` | 静止画を書き出す |
 | `view.html`・`view.tsx` | `AvatarView` と `AvatarStill` を、アプリの画面なしで確かめるページ（`?still` で静止画だけ） |
-| `browser.mjs` | 画面なしのブラウザを開く |
+| `view-test.mjs` | `AvatarView` の動き（用意できた・失われた・裏に回った・使えない・作って捨てる）を確かめる。`node tools/avatar/view-test.mjs`。Safari と同じ仕組みでも見る: `npx playwright install webkit` のあと `AVATAR_BROWSER=webkit node tools/avatar/view-test.mjs` |
+| `browser.mjs` | Vite と、画面なしのブラウザを開く |
 
 ## 形のデータの中身
 

@@ -106,6 +106,7 @@ uniform float uLevel[${N}];
 uniform float uPulse[${N}];
 uniform float uFocus[${N}];
 uniform float uFlash[${N}];   // 自己ベストの光の強さ
+uniform float uWave[${N}];    // 自己ベストの光の帯が、部位のどこまで来たか（下から上へ。部位の広がりの倍数）
 uniform vec3 uCenter[${N}];   // 部位の中心（右半身。左は鏡）
 uniform vec3 uSigma[${N}];    // 部位の広がり
 uniform float uFocusOn;
@@ -130,13 +131,15 @@ varying float vPulse;
 varying float vFocus;
 void heat() {
   int a = int(_reg.x + 0.5), b = int(_reg.y + 0.5);
-  float la = uLevel[a] + uFlash[a], lb = uLevel[b] + uFlash[b];
+  float la = uLevel[a] * (1.0 - uRecovery) + uFlash[a], lb = uLevel[b] * (1.0 - uRecovery) + uFlash[b];
   float ha = la * _wgt.x, hb = lb * _wgt.y;
   vec3 q = vec3(-abs(position.x), position.yz);
   vec3 da = (q - uCenter[a]) / uSigma[a], db = (q - uCenter[b]) / uSigma[b];
   float ta = ha * (0.58 + 0.72 * exp(-0.62 * dot(da, da))), tb = hb * (0.58 + 0.72 * exp(-0.62 * dot(db, db)));
   float t = max(ta, tb) + min(ta, tb) * 0.35;
-  vTemp = t * (1.0 - uRecovery);
+  // 部位の中を走り抜ける光の帯
+  float wa = da.y + 0.35 * da.x - uWave[a], wb = db.y + 0.35 * db.x - uWave[b];
+  vTemp = t + 1.5 * max(_wgt.x * exp(-3.2 * wa * wa), _wgt.y * exp(-3.2 * wb * wb));
   vCool = max(uLevel[a] * _wgt.x, uLevel[b] * _wgt.y * 0.5) * uRecovery;
   vPulse = ha >= hb ? uPulse[a] : uPulse[b];
   vFocus = uFocus[a] * smoothstep(0.05, 0.5, _wgt.x);
@@ -298,6 +301,7 @@ export interface BodyUniforms {
   uPulse: { value: Float32Array };
   uFocus: { value: Float32Array };
   uFlash: { value: Float32Array };
+  uWave: { value: Float32Array };
   uCenter: { value: Vector3[] };
   uSigma: { value: Vector3[] };
   uFocusOn: { value: number };
@@ -326,12 +330,14 @@ function measure(g: BufferGeometry, centers: Vector3[], sigmas: Vector3[]): void
   });
 }
 
+/** 光の帯が、どの部位の外にもある位置 */
+export const NO_WAVE = -99;
 const CHANGE_SECONDS = 0.6;
 const easeInOut = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 
 export function createBody(parts: BodyParts): Body {
   const uniforms: BodyUniforms = {
-    uLevel: { value: new Float32Array(N) }, uPulse: { value: new Float32Array(N) }, uFocus: { value: new Float32Array(N) }, uFlash: { value: new Float32Array(N) },
+    uLevel: { value: new Float32Array(N) }, uPulse: { value: new Float32Array(N) }, uFocus: { value: new Float32Array(N) }, uFlash: { value: new Float32Array(N) }, uWave: { value: new Float32Array(N).fill(NO_WAVE) },
     uCenter: { value: REGIONS.map(() => new Vector3()) }, uSigma: { value: REGIONS.map(() => new Vector3(0.1, 0.1, 0.1)) },
     uFocusOn: { value: 0 }, uRecovery: { value: 0 }, uTime: { value: 0 },
   };

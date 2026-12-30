@@ -3,19 +3,16 @@
 // Chrome（なければ Playwright の Chromium）を画面なしで開き、アプリと同じ3Dの体を描いて書き出す。合計が 500KB を超えたら失敗にする
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite';
-import { openBrowser } from './browser.mjs';
+import { openTools } from './browser.mjs';
 
 const LIMIT = 500 * 1024;
-const root = fileURLToPath(new URL('../../', import.meta.url)), out = fileURLToPath(new URL('../../src/avatar/still/', import.meta.url));
-const server = await createServer({ root, logLevel: 'error', server: { port: 0, strictPort: false, hmr: false, watch: null } });
-await server.listen();
-const browser = await openBrowser();
+const out = fileURLToPath(new URL('../../src/avatar/still/', import.meta.url));
+const tools = await openTools();
 try {
-  const page = await browser.newPage({ viewport: { width: 700, height: 1500 }, deviceScaleFactor: 2 });
+  const page = await tools.browser.newPage({ viewport: { width: 700, height: 1500 }, deviceScaleFactor: 2 });
   let wrong = null;
   page.on('pageerror', e => { wrong ??= e; });
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tools/avatar/still.html`);
+  await page.goto(tools.url('still.html'));
   await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 60000 });
   const { files, sides, curves } = await page.evaluate(() => window.makeStills());
   if (wrong) throw wrong;
@@ -30,7 +27,7 @@ try {
     base: ${line(s.base)}, dim: ${line(s.dim)},
     outline: '${s.outline}',
     muscles: {
-${Object.entries(s.muscles).map(([m, v]) => `      ${m}: { left: ${line(v.left)}, right: ${line(v.right)}, warm: ${line(v.warm)}, hot: ${line(v.hot)}, cool: ${line(v.cool)},
+${Object.entries(s.muscles).map(([m, v]) => `      ${m}: { area: ${v.area}, left: ${line(v.left)}, right: ${line(v.right)}, warm: ${line(v.warm)}, hot: ${line(v.hot)}, cool: ${line(v.cool)},
         path: '${v.path}' },`).join('\n')}
     },
   }`;
@@ -42,10 +39,11 @@ import type { Side } from '../avatar.ts';
 export type Box = readonly number[];
 /** 枠の中の点（FRAME の単位） */
 export type Spot = readonly number[];
-export interface StillMuscle { left: Spot; right: Spot; warm: Box; hot: Box; cool: Box; path: string }
+/** area は、枠に対する広さ（%）。left・right は、画面の左から・右から引き出し線を引くときの先 */
+export interface StillMuscle { area: number; left: Spot; right: Spot; warm: Box; hot: Box; cool: Box; path: string }
 export interface StillSide { base: Box; dim: Box; outline: string; muscles: Partial<Record<Muscle, StillMuscle>> }
 
-export const stillUrl = (name: string): string => new URL(\`./still-\${name}.webp?no-inline\`, import.meta.url).href;
+export const stillUrl = (name: string): string => new URL(\`./still-\${name}.webp\`, import.meta.url).href;
 
 /** 部位の濃さ 0・0.1・…・1 のときの、層の opacity（3Dの見え方に合わせたもの） */
 export const CURVES = ${line(curves)};
@@ -59,6 +57,5 @@ export const STILL: Record<Side, StillSide> = {
   console.log(`静止画 ${count}枚・${Math.round(total / 1024)}KB（${total} バイト）`);
   if (total > LIMIT) { console.error(`合計が ${LIMIT / 1024}KB を超えています`); process.exitCode = 1; }
 } finally {
-  await browser.close();
-  await server.close();
+  await tools.close();
 }

@@ -2,6 +2,7 @@
 // ?still で静止画だけ、?strict で React の StrictMode
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import '../../src/styles/app.css';
 import { AvatarStill } from '../../src/avatar/avatar-still.tsx';
 import { AvatarView } from '../../src/avatar/avatar-view.tsx';
 import type { AvatarViewProps } from '../../src/avatar/avatar-view.tsx';

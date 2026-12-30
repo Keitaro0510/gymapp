@@ -14,6 +14,8 @@ import type { ExerciseDay, ExerciseKind, Goal, NextTarget, RepRange } from './ty
 const LAYOFF_DAYS = 15;
 /** これ以上空いたら、もっと軽くする（日） */
 const LONG_LAYOFF_DAYS = 29;
+/** 今回の空きが、前の回の空きのこの倍以内なら、いつもの間隔とみなす */
+const USUAL_GAP_RATIO = 1.5;
 /** 軽くする割合。空いた日数でも、下限の回数に届かない日が続いたときでも同じ */
 const EASE = 0.95;
 const EASE_MORE = 0.9;
@@ -40,14 +42,16 @@ export function nextTarget(
   const days = exerciseDays(workouts, exercise);
   const last = days[days.length - 1];
   if (!last) return null;
-  const { kind, step } = exerciseTraits(exercise, parts, days, stepOverride);
+  const { kind, equipment, step } = exerciseTraits(exercise, parts, days, stepOverride);
   const usual = goalChosen ? null : usualReps(days);
+  // 自重の種目の重りは、体重に足す分。重りだけを見て「刻みが大きい」とは言わない
+  const bandAt = (kg: number): Band => bandFor(goal, kind, usual, equipment !== 'bodyweight' && isCoarse(kg, step));
   const { kg, reps } = mainSets(last);
   const least = Math.min(...reps);
-  const band = bandAt(goal, kind, usual, kg, step);
+  const band = bandAt(kg);
 
   const target = (toKg: number, toReps: number, reason: string): NextTarget => ({
-    kg: toKg, reps: toReps, repsHi: toKg > 0 ? bandAt(goal, kind, usual, toKg, step).top : REPS_MAX,
+    kg: toKg, reps: toReps, repsHi: toKg > 0 ? bandAt(toKg).top : REPS_MAX,
     sets: clamp(last.working.length, MIN_SETS, MAX_SETS),
     change: toKg > kg ? 'up' : toKg < kg ? 'down' : 'same',
     reason,
@@ -55,11 +59,12 @@ export function nextTarget(
   const all = reps.length > 1 ? '全部' : '', each = reps.length > 1 ? 'ずつ' : '';
   const oneMore = `前回 ${reps.join('・')}回。あと1回${each}`;
 
-  // 間が空いたら、その1回だけ軽く。前の回も空いていて、それでも全部できていたなら、ふつうに進む（3週に1回の種目が、下がり続けないように）
+  // 間が空いたら、その1回だけ軽く。前の回も同じくらい空いていて、それでも全部できていたなら、ふつうに進む（3週に1回の種目が、下がり続けないように）
   const gap = daysBetween(last.date, now);
   const before = days[days.length - 2];
-  const usedToGaps = before !== undefined && daysBetween(before.date, last.date) >= LAYOFF_DAYS && least >= band.lo;
-  const layoff = gap >= LAYOFF_DAYS && !usedToGaps;
+  const lastGap = before ? daysBetween(before.date, last.date) : 0;
+  const usualGap = lastGap >= LAYOFF_DAYS && gap <= lastGap * USUAL_GAP_RATIO && least >= band.lo;
+  const layoff = gap >= LAYOFF_DAYS && !usualGap;
 
   if (kg === 0) { // 自重
     const again = Math.min(REPS_MAX, least);
@@ -73,7 +78,7 @@ export function nextTarget(
       const fewer = Math.min(least, band.lo);
       return target(kg, fewer, `${gap}日ぶりなので、${fewer}回から`);
     }
-    const { lo, hi } = bandAt(goal, kind, usual, lighter, step);
+    const { lo, hi } = bandAt(lighter);
     return target(lighter, clamp(least, lo, hi), `${gap}日ぶりなので、少し軽く`);
   }
   if (least < band.lo) {
@@ -82,7 +87,7 @@ export function nextTarget(
     const lighter = ease(kg, misses >= MISSES_TO_EASE_MORE ? EASE_MORE : EASE, step);
     if (lighter === null) return target(kg, least + 1, oneMore); // これより軽い重さがない
     // 刻みの大きい種目は一気に軽くなるので、その分だけ回数を増やす（10kg を9回できる人に「8kg を10回」と言わない）
-    const { lo, hi } = bandAt(goal, kind, usual, lighter, step);
+    const { lo, hi } = bandAt(lighter);
     return target(lighter, clamp(least + Math.floor((1 - lighter / kg) / WEIGHT_PER_REP + 1e-9), lo, hi),
       `${misses}回続けて${band.lo}回に届かなかったので −${kgText(kg - lighter)}kg`);
   }
@@ -92,7 +97,7 @@ export function nextTarget(
   }
   if (least >= band.top) {
     const heavier = round2(kg + step);
-    return target(heavier, bandAt(goal, kind, usual, heavier, step).lo, `前回 ${kgText(kg)}kg を${all}${least}回できたので +${kgText(step)}kg`);
+    return target(heavier, bandAt(heavier).lo, `前回 ${kgText(kg)}kg を${all}${least}回できたので +${kgText(step)}kg`);
   }
   if (least >= band.hi) return target(kg, least + 1, `刻みが大きいので、全部${band.top}回まで回数を増やす`);
   return target(kg, least + 1, oneMore);
@@ -103,9 +108,11 @@ const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.m
 /** 刻み1つが、1回に上げてよい幅を超えるか（軽いダンベルなど） */
 const isCoarse = (kg: number, step: number): boolean => kg > 0 && step > kg * MAX_RAISE + 1e-9;
 
-/** その重さでの回数の帯。top は「全セットここまでできたら、次は重くする」回数（ふつうは上限の hi と同じ） */
-function bandAt(goal: Goal, kind: ExerciseKind, usual: number | null, kg: number, step: number): RepRange & { top: number } {
-  if (!isCoarse(kg, step)) {
+/** 回数の帯。top は「全セットここまでできたら、次は重くする」回数（ふつうは上限の hi と同じ） */
+type Band = RepRange & { top: number };
+
+function bandFor(goal: Goal, kind: ExerciseKind, usual: number | null, coarse: boolean): Band {
+  if (!coarse) {
     const range = repRange(goal, kind, usual);
     return { ...range, top: range.hi };
   }
