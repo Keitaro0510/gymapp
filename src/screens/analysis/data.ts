@@ -176,11 +176,17 @@ export interface MuscleRow {
   band: VolumeBand;
   /** 主に使う種目で、最後にやってから何日。一度もなければ null */
   days: number | null;
+  /** 主に使う種目の記録はないが、補助としては動かしたことがある */
+  aided: boolean;
 }
 
 export function muscleRows(workouts: Workout[], partsByName: PartsByName, now: Date): MuscleRow[] {
   const gaps = new Map(muscleGaps(workouts, partsByName, now).map(g => [g.muscle, g.days]));
-  return weeklySets(workouts, partsByName, now).map(m => ({ ...m, label: MUSCLE_LABEL[m.muscle], days: gaps.get(m.muscle) ?? null }));
+  const helped = new Set([...new Set(workouts.flatMap(w => w.sets.map(s => s.ex)))].flatMap(ex => partsByName.get(ex)?.secondary ?? []));
+  return weeklySets(workouts, partsByName, now).map(m => {
+    const days = gaps.get(m.muscle) ?? null;
+    return { ...m, label: MUSCLE_LABEL[m.muscle], days, aided: days === null && helped.has(m.muscle) };
+  });
 }
 
 export interface Share {

@@ -7,7 +7,10 @@ import { exercisesByFrequency } from '../../stats.ts';
 import { exerciseSeries } from './data.ts';
 import { Days } from './days.tsx';
 import { Growth, Others, Picker } from './growth.tsx';
+import { Muscles } from './muscles.tsx';
+import { Nav } from './nav.tsx';
 import { prefs } from './prefs.ts';
+import { Total } from './total.tsx';
 import { Volume } from './volume.tsx';
 import './analysis.css';
 
@@ -35,12 +38,15 @@ export function AnalysisScreen() {
   }
   return (
     <Screen className="an" title={<button type="button" className="an-title" onClick={() => setPicking(true)}>{name}の{unit === 'kg' ? '最高重量' : '最多回数'}<Icon name="down" size={18} /></button>}>
+      <Nav />
       <div ref={top}>
         <Growth workouts={workouts} partsByName={partsByName} now={now} name={name} />
         {rest && <Others workouts={workouts} partsByName={partsByName} now={now} name={name} onPick={pick} />}
       </div>
       {rest && <Volume workouts={workouts} now={now} />}
       {rest && <Days workouts={workouts} now={now} />}
+      {rest && <Muscles workouts={workouts} partsByName={partsByName} now={now} />}
+      {rest && <Total workouts={workouts} now={now} onPick={pick} />}
       <Picker open={picking} onClose={() => setPicking(false)} workouts={workouts} now={now} name={name} onPick={pick} />
     </Screen>
   );

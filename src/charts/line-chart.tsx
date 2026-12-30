@@ -5,7 +5,7 @@
 import { useMemo, useRef } from 'react';
 import { areaPath, dotsPath, linePath } from './curve.ts';
 import { sliderProps, useScrub, useSeen, useWidth } from './hooks.ts';
-import { nearest, timeTicks, unitPoints, valueRange, viewOf, type Box } from './scale.ts';
+import { nearest, timeTicks, topOf, unitPoints, valueRange, viewOf, type Box } from './scale.ts';
 import './charts.css';
 
 export interface LinePoint {
@@ -56,9 +56,12 @@ export function LineChart({ points, spans, span, rest, selected, onSelect, label
     const box: Box = { left: SIDE, right: Math.max(SIDE + 1, width - SIDE), top: TOP, bottom: height - FOOT };
     return spans.map(s => {
       const inside = points.filter(p => p.t >= s.from && p.t <= s.to).map(p => p.v);
-      return { ...s, view: viewOf(points, { ...s, ...valueRange(inside.length ? inside : points.map(p => p.v)) }, box), ticks: timeTicks(s.from, s.to, Math.max(2, Math.floor((width - 2 * SIDE) / 72))) };
+      const values = inside.length ? inside : points.map(p => p.v);
+      // 積み上げは 0 から。推移は、変わり方が見えるように、値のある所だけを広げる
+      const range = tone === 'sea' ? { lo: 0, hi: topOf(values) * 1.06 } : valueRange(values);
+      return { ...s, view: viewOf(points, { ...s, ...range }, box), ticks: timeTicks(s.from, s.to, Math.max(2, Math.floor((width - 2 * SIDE) / 72))) };
     });
-  }, [points, spans, width, height]);
+  }, [points, spans, width, height, tone]);
   const cur = views[span] ?? views[0];
   const paths = useMemo(() => {
     // 面の底は、どの期間でも下のふちより下になる高さに

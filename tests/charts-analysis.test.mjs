@@ -2,9 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bestIn, cumulative, exerciseSeries, firstVisible, growthOf, heatDays, muscleRows, recapEntries, recordsOf, shareOf, windowOf,
+  bestIn, compareRows, cumulative, exerciseSeries, firstVisible, growthOf, heatDays, muscleRows, recapEntries, recordsOf, shareOf, windowOf,
 } from '../src/screens/analysis/data.ts';
-import { bestSeries, currentBest, dailyVolumes, dayKey, muscleGaps, overallTotals, recentRecords, sinceMonths } from '../src/stats.ts';
+import { bestSeries, comparePeriods, currentBest, dailyVolumes, dayKey, formatDiff, muscleGaps, overallTotals, recentRecords, sinceMonths } from '../src/stats.ts';
 import { groupShares, muscleLoadRange, muscleShares } from '../src/load.ts';
 import { badValue, daysAgo, EXERCISES, NOW, ODD_PARTS, oddLog, PARTS, sampleLog, set, shuffled, times } from './sample-log.mjs';
 
@@ -83,6 +83,21 @@ test('伸び: 直近4回の最高の重さと、その前の4回との差。同�
   assert.equal(growthOf(log([60, 62.5]), 'ベンチプレス'), null, '比べる前の4回がない');
 });
 
+// ---------- 量 ----------
+
+test('前の期間との比較: 4つの値と差は、今までの計算と同じ。part は、前を 1 としたときの割合', () => {
+  for (const kind of ['week', 'month']) {
+    const c = comparePeriods(LOG, kind, NOW), rows = compareRows(c);
+    assert.deepEqual(rows.map(r => [r.cur, r.prev]), [[c.cur.days, c.prev.days], [c.cur.totalWeight, c.prev.totalWeight], [c.cur.totalSets, c.prev.totalSets], [c.cur.prCount, c.prev.prCount]]);
+    assert.deepEqual(rows.map(r => r.diff), rows.map(r => formatDiff(r.id === 'volume' ? 'volume' : 'count', r.cur, r.prev).replace('-', '−')));
+    assert.equal(badValue(rows), null);
+  }
+  const from = (cur, prev) => compareRows({ cur: { days: cur, totalWeight: cur * 100, totalSets: cur, prCount: 0 }, prev: { days: prev, totalWeight: prev * 100, totalSets: prev, prCount: 0 } });
+  assert.deepEqual(from(3, 2).map(r => r.part), [1.5, 1.5, 1.5, 0]);
+  assert.deepEqual(from(3, 0).map(r => [r.part, r.diff]), [[2, '+3'], [2, ''], [2, '+3'], [0, '±0']], '前が 0 なら、割合は出さない');
+  assert.deepEqual(from(0, 3).map(r => [r.part, r.diff]), [[0, '−3'], [0, '−100.0%'], [0, '−3'], [0, '±0']]);
+});
+
 // ---------- 1年の濃淡 ----------
 
 test('1年の濃淡: 52週。自重だけの日も「記録あり」。先の日は future', () => {
@@ -112,6 +127,9 @@ test('部位: 14部位が決まった順。最後にやった日と割合は、�
   assert.equal(rows.length, 14);
   const gaps = new Map(muscleGaps(LOG, PARTS, NOW).map(g => [g.muscle, g.days]));
   for (const r of rows) assert.equal(r.days, gaps.get(r.muscle), r.label);
+  assert.deepEqual(rows.filter(r => r.aided).map(r => r.days), rows.filter(r => r.aided).map(() => null), '「補助だけ」は、主の部位としての記録がない所だけ');
+  const bench = muscleRows([daysAgo(20, times(3, 'ベンチプレス'))], PARTS, NOW);
+  assert.deepEqual(bench.filter(r => r.days !== null || r.aided).map(r => [r.muscle, r.days, r.aided]), [['chest', 20, false], ['delt_front', null, true], ['triceps', null, true]]);
   for (const kind of ['week', 'month']) {
     const from = kind === 'week' ? new Date(2026, 11, 28) : new Date(2026, 11, 1);
     const load = muscleLoadRange(LOG, PARTS, from, new Date(2026, 11, 31));
