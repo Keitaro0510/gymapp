@@ -17,6 +17,9 @@ npx vite build --outDir "$OUT" --emptyOutDir --logLevel warn >&2
 fail() { echo "$1" >&2; exit 1; }
 grep -q '<script type="module"' "$OUT/index.html" || fail "index.html にアプリのモジュールがありません"
 grep -q 'rel="manifest" href="manifest.json"' "$OUT/index.html" || fail "index.html の manifest の場所が変わっています（vite-ignore を確かめる）"
-grep -q 'rel="stylesheet" href="css/app.css"' "$OUT/index.html" || fail "index.html に css/app.css がありません（vite-ignore を確かめる）"
+grep -q 'rel="stylesheet"[^>]* href="./assets/[^"]*\.css"' "$OUT/index.html" || fail "index.html に見た目（assets/*.css）がありません"
+grep -q 'href="./old/"' "$OUT/index.html" || fail "index.html に、起動しないときの「前の版を開く」がありません"
+[ -f "$OUT/old/index.html" ] || fail "前の版（old/）がありません"
+[ ! -e "$OUT/parts.html" ] && [ ! -e "$OUT/demo.html" ] || fail "開発用の画面が、公開するファイルに入っています"
 
 node scripts/finalize-sw.mjs "$OUT"
