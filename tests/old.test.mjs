@@ -29,6 +29,11 @@ test('見出しから、新しい版（1つ上）にもどれる', () => {
   assert.match(header, /<a [^>]*href="\.\.\/"[^>]*>新しい版にもどる<\/a>/);
 });
 
+test('「戻る」で画面が復元されたとき（pageshow の persisted）は、読み込み直す', () => {
+  // 古いメモリのまま動くと、新しい版で保存した送信待ちを、次の保存で上書きして消してしまう
+  assert.match(scripts(), /addEventListener\([`'"]pageshow[`'"],\s*\w+\s*=>\s*\{?\s*\w+\.persisted\s*&&\s*(?:window\.)?location\.reload\(\)/);
+});
+
 test('読むファイルは、すべて old/ の中にある', () => {
   const refs = [...html().matchAll(/\b(?:src|href)="([^"]+)"/g)].map(m => m[1]).filter(url => url !== '../');
   assert.ok(refs.some(url => url.endsWith('.js')) && refs.some(url => url.endsWith('.css')));

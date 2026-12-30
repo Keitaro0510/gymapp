@@ -4,8 +4,9 @@
 #
 #   bash scripts/build-old.sh
 #
-# 変えるのは4つだけ:
+# 変えるのは5つだけ:
 # - Service Worker を登録しない（前の版の sw.js は、ほかの名前のキャッシュを全部消すので、新しい版のキャッシュが消えてしまう）
+# - 「戻る」で画面が復元されたとき（pageshow の persisted）は、読み込み直す（古いメモリのまま動いて、新しい版の送信待ちを上書きしないように）
 # - manifest を読まない（別のアプリとしてホーム画面に追加されないように）
 # - 見出しに「新しい版にもどる」（../）を足す
 # - JavaScript を縮める
@@ -36,7 +37,10 @@ replace('src/main.ts', `
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js');
 }
-`, '');
+`, `
+// 「戻る」で画面が復元されたとき（メモリが前のまま）は、読み込み直す。新しい版で保存した送信待ちを、上書きして消さないように
+window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+`);
 replace('index.html', `<!-- vite-ignore: Vite に触らせない（名前に指紋を付けられると、ホーム画面のアプリが壊れる） -->
 <link rel="manifest" href="manifest.json" vite-ignore>
 `, '');
