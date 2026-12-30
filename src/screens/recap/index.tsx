@@ -1,7 +1,180 @@
-// 月・年のふり返り（仮。計画の Task 9 で作る）
+// 月・年のふり返り（全画面）。1枚に1つのことだけを、大きく見せる。
+// 同じ体と同じ水の中を、めくるのに合わせて、写す場所が動いていく（stage.ts）。最後は、記録の初日からの早送り（replay.tsx）
+import './recap.css';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { AvatarStill, preloadStill } from '../../avatar/avatar-still.tsx';
+import type { Levels } from '../../coach/types.ts';
+import type { Muscle } from '../../muscles.ts';
 import { closeOverlay } from '../../navigation.ts';
-import { Empty, SubPage } from '../../react/index.ts';
+import { Empty, GhostButton, Icon, SubPage, useActive, useAppState, useNow, Water } from '../../react/index.ts';
+import { Drops, Hero, Notes, numberWidth, reducedMotion, Scene } from './parts.tsx';
+import { Replay } from './replay.tsx';
+import { makeStory, periodName, SHOTS, sideOf, spotOf, type Shot, type Side, type Story } from './scenes.ts';
+import { BODY, project, Stage } from './stage.ts';
 
 export function RecapPage({ period, start }: { period: 'month' | 'year'; start: string }) {
-  return <SubPage title={period === 'month' ? '月のふり返り' : '年のふり返り'} onClose={closeOverlay}><Empty title="作っている途中です" body={start} /></SubPage>;
+  const { workouts, partsByName } = useAppState(), today = useNow();
+  const story = useMemo(() => makeStory(workouts, partsByName, period, start, today), [workouts, partsByName, period, start, today]);
+  if (!story) {
+    return (
+      <SubPage title="ふり返り" onClose={closeOverlay}>
+        <Empty title="この期間の記録はありません" body={period === 'month' ? '記録のある月を選ぶと、ふり返りが見られます。' : '記録のある年を選ぶと、ふり返りが見られます。'} action={{ label: 'カレンダーにもどる', onClick: closeOverlay }} />
+      </SubPage>
+    );
+  }
+  return <SubPage bare title={`${story.name}のふり返り`} onClose={closeOverlay} className="recap"><Show key={story.period + story.recap.start.getTime()} story={story} today={today} /></SubPage>;
 }
+
+const NONE: Levels = {};
+/** 水の中を、ゆっくり上がる泡（場所と速さは、いつも同じ） */
+const BUBBLES: readonly CSSProperties[] = Array.from({ length: 12 }, (_, i) => {
+  const size = 3 + (i * 5) % 6;
+  return { left: `${(i * 37 + 9) % 97}%`, width: size, height: size, animationDuration: `${10 + (i * 3) % 8}s`, animationDelay: `${-(i * 23) % 17}s` };
+});
+
+function Show({ story, today }: { story: Story; today: Date }) {
+  const { scenes, growth, most, muscles } = story, n = scenes.length;
+  const [page, setPage] = useState(0);
+  const [stage] = useState(() => new Stage({ onPage: setPage, reduced: reducedMotion }));
+  const [liftAt, setLiftAt] = useState(0);       // 伸びた種目の、何番目を見せているか
+  const [picked, setPicked] = useState<Muscle | null>(null); // 部位の場面で、押した部位
+  const [face, setFace] = useState<Side | null>(null);       // 体を押して、裏返した向き
+  const [play, setPlay] = useState<{ levels: Levels; side: Side; lit: boolean }>({ levels: NONE, side: 'front', lit: false });
+  const kind = scenes[Math.min(page, n - 1)] ?? 'cover', lift = growth[liftAt % Math.max(1, growth.length)];
+  const top = muscles.find(m => m.id === picked) ?? muscles[0];
+
+  // 場面ごとの写し方
+  const shots = useMemo(() => scenes.map((s): Shot => (s === 'growth' && lift ? lift.shot : s === 'most' && most ? most.shot : SHOTS[s === 'growth' || s === 'most' ? 'muscle' : s])), [scenes, lift, most]);
+  useLayoutEffect(() => stage.setShots(shots), [stage, shots]);
+
+  const root = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), turn = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLDivElement>(null), front = useRef<HTMLDivElement>(null), shade = useRef<HTMLDivElement>(null), dot = useRef<HTMLElement>(null), title = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (!root.current || !body.current || !turn.current || !back.current || !front.current || !shade.current || !dot.current) return;
+    return stage.mount(root.current, { body: body.current, turn: turn.current, back: back.current, front: front.current, shade: shade.current, dot: dot.current });
+  }, [stage]);
+  useLayoutEffect(() => (title.current ? stage.page(title.current, 0) : undefined), [stage]);
+  useEffect(() => { preloadStill(); }, []);
+
+  const go = useCallback((by: 1 | -1): void => stage.swipe.go(stage.swipe.page + by), [stage]);
+  const front2 = useActive();
+  useEffect(() => {
+    if (!front2) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') go(1);
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(-1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [front2, go]);
+
+  // ---------- 体の光り方と向き ----------
+  const look: { levels: Levels; side: Side } = kind === 'growth' && lift ? lift : kind === 'most' && most ? most
+    : kind === 'muscle' ? { levels: story.muscleLevels, side: face ?? (top ? sideOf(top.id) : 'front') }
+      : kind === 'replay' ? { levels: play.levels, side: play.lit && face ? face : play.side } : { levels: NONE, side: 'front' };
+  const onLook = useCallback((levels: Levels, side: Side, lit: boolean): void => { setPlay({ levels, side, lit }); if (!lit) setFace(null); }, []);
+
+  // ---------- 押す ----------
+  const own = useRef(false); // 体が受けた
+  const onPick = (m: Muscle | null): void => {
+    own.current = true;
+    if (kind === 'replay') setFace(f => ((f ?? play.side) === 'front' ? 'back' : 'front'));
+    else if (m && muscles.some(x => x.id === m)) setPicked(m);
+    else setFace(look.side === 'front' ? 'back' : 'front');
+  };
+  const onTap = (e: MouseEvent<HTMLDivElement>): void => {
+    if (own.current) { own.current = false; return; }
+    if ((e.target as Element).closest('button,[role=slider]') || kind === 'replay') return;
+    const box = e.currentTarget.getBoundingClientRect();
+    go(e.clientX - box.left < box.width * .25 ? -1 : 1);
+  };
+
+  const touch = (kind === 'muscle' || kind === 'replay' && play.lit) ? onPick : undefined;
+  const big = story.period === 'year' ? String(story.recap.start.getFullYear()) : String(story.recap.start.getMonth() + 1);
+  return (
+    <div ref={root} className="recap-stage" data-busy="" onClick={onTap} data-scene={kind}>
+      <div className="recap-light" aria-hidden="true"><i /><i /><i /></div>
+      <p ref={title} className="recap-title num" aria-hidden="true" style={{ '--chars': numberWidth(big) } as CSSProperties}>{big}</p>
+      <Water ref={back} level={0} className="recap-water back" />
+      <div ref={body} className="recap-body" style={{ height: `${BODY * 100}%` }}>
+        <div ref={turn} className="recap-turn"><div className="recap-float">
+          <AvatarStill levels={look.levels} side={look.side} onPick={touch} selected={kind === 'muscle' ? picked : null} />
+        </div></div>
+      </div>
+      <Water ref={front} level={0} className="recap-water front" />
+      <div className="recap-bubbles" aria-hidden="true">{BUBBLES.map((style, i) => <i key={i} style={style} />)}</div>
+      <div ref={shade} className="recap-shade" aria-hidden="true" />
+
+      {scenes.map((s, i) => {
+        const p = { stage, index: i, active: page === i };
+        switch (s) {
+          case 'cover': return (
+            <Scene key={s} {...p} label={`${story.name}のふり返り`} className="cover">
+              <h2>{story.name}の<br />ふり返り</h2>
+              <p className="recap-cap">{story.spanText}</p>
+            </Scene>
+          );
+          case 'days': return <DaysScene key={s} {...p} story={story} />;
+          case 'weight': return (
+            <Scene key={s} {...p} label="合計の重さ" className="deep">
+              <p className="recap-cap">動かした重さの合計</p>
+              <Hero value={story.weight.number} decimals={story.weight.decimals} unit={story.weight.unit} active={p.active} ms={1700} />
+              <Notes lines={story.weight.notes} active={p.active} />
+            </Scene>
+          );
+          case 'reps': return (
+            <Scene key={s} {...p} label="合計の回数" className="deep">
+              <p className="recap-cap">くり返した数の合計</p>
+              <Hero value={story.recap.reps} unit="レップ" active={p.active} ms={1700} room={130} />
+              <Notes lines={story.repsNotes} active={p.active} />
+            </Scene>
+          );
+          case 'growth': return lift && (
+            <Scene key={s} {...p} label="伸びた種目" className="low">
+              <p className="recap-cap">{liftAt % growth.length ? `伸びた種目の${liftAt % growth.length + 1}番目` : 'いちばん伸びた種目'}</p>
+              <h2 key={lift.name} className="recap-name">{lift.name}</h2>
+              <Hero key={lift.name + lift.number} value={Number(lift.number.slice(1))} decimals={lift.number.split('.')[1]?.length ?? 0} sign="+" unit="kg" active={p.active} ms={900} max={150} />
+              <Notes lines={[`${lift.from} から ${lift.to} へ（${lift.on}）`]} active={p.active} />
+              {growth.length > 1 && <GhostButton small className="recap-more" onClick={() => setLiftAt(a => (a + 1) % growth.length)}>ほかの種目も見る</GhostButton>}
+            </Scene>
+          );
+          case 'most': return most && (
+            <Scene key={s} {...p} label="いちばんやった種目" className="low">
+              <p className="recap-cap">いちばんやった種目</p>
+              <h2 className="recap-name">{most.name}</h2>
+              <Hero value={most.sets} unit="セット" active={p.active} ms={900} max={150} />
+            </Scene>
+          );
+          case 'muscle': return top && (
+            <Scene key={s} {...p} label="よく鍛えた部位" className="low">
+              <p className="recap-cap">{top === muscles[0] ? 'いちばん鍛えた部位' : `${muscles.indexOf(top) + 1}番目に鍛えた部位`}</p>
+              <h2 key={top.id} className="recap-name">{top.label}</h2>
+              <Hero key={top.id + '%'} value={top.percent} unit="%" active={p.active} ms={700} max={150} />
+              <Notes lines={['体を押すと、ほかの部位も見られます']} active={p.active} />
+            </Scene>
+          );
+          case 'replay': return <Replay key={s} {...p} story={story} today={today} onLook={onLook} onClose={closeOverlay} />;
+        }
+      })}
+
+      <div className="recap-dots" role="img" aria-label={`${n}枚のうち${page + 1}枚目`}>
+        {scenes.map(s => <i key={s} />)}<b ref={dot} />
+      </div>
+      <button type="button" className="recap-next pm" data-on={page < n - 1 || undefined} inert={page >= n - 1} aria-label="次へ" onClick={() => go(1)}><Icon name="next" size={28} /></button>
+    </div>
+  );
+}
+
+function DaysScene({ stage, index, active, story }: { stage: Stage; index: number; active: boolean; story: Story }) {
+  const [count, setCount] = useState(0), n = story.recap.days;
+  return (
+    <Scene stage={stage} index={index} active={active} label="トレーニングした日数" className="days">
+      <Drops stage={stage} index={index} active={active} weekdays={story.weekdays} level={SHOTS.days.water} onCount={setCount} />
+      <p className="recap-cap">トレーニングした日</p>
+      <Hero value={count} goal={n} unit="日" active={active} ms={0} />
+      <Notes lines={story.daysNotes} active={active && count === n} />
+    </Scene>
+  );
+}
+
+export { periodName, project, spotOf };
