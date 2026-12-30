@@ -78,12 +78,18 @@ test('間が空いたら、その1回だけ軽く（15〜28日は5%、29日以�
   assert.deepEqual(pick(after(20, 60, 12)).slice(0, 3), [55, 12, 12], 'いつも12回の人の帯は 8〜12回');
 });
 
-test('間が空いても、前の回も15日以上空いていて、全部できていたなら軽くしない', () => {
+test('間が空いても、前の回も15日以上空いていて、全部できていたなら軽くしない（今回の空きが、前の1.5倍以内のとき）', () => {
   const t = bench([42, ...same(3, 60, 8)], [21, ...same(3, 60, 8)]);
   assert.deepEqual(pick(t), [60, 9, 10, 3, 'same']);
   const missed = bench([42, ...same(3, 60, 8)], [21, ...same(3, 60, 5)]);
   assert.equal(missed.change, 'down', '届いていなければ、軽くする');
   assert.equal(bench([30, ...same(3, 60, 8)], [20, ...same(3, 60, 8)]).change, 'down', '前の回の間が10日なら、軽くする');
+  const gaps = (before, now) => { const r = bench([now + before, ...same(3, 60, 8)], [now, ...same(3, 60, 8)]); return [r.kg, r.change]; };
+  assert.deepEqual(gaps(16, 100), [52.5, 'down'], 'いつもより、ずっと長く空いた');
+  assert.deepEqual(gaps(30, 100), [52.5, 'down']);
+  assert.deepEqual(gaps(30, 40), [60, 'same']);
+  assert.deepEqual([gaps(20, 30), gaps(20, 31)], [[60, 'same'], [52.5, 'down']], 'ちょうど1.5倍までは、軽くしない');
+  assert.deepEqual([gaps(14, 20), gaps(15, 20)], [[55, 'down'], [60, 'same']], '前の回が14日までなら、間が空く種目とはみなさない');
 });
 
 test('21日ごとに全部できている種目は、60kg から下がり続けない', () => {
@@ -137,6 +143,9 @@ test('自重: 0kg のまま、いちばん少なかった回数+1（20回まで�
   const long = pull([40, ...same(3, 0, 10)]);
   assert.deepEqual([long.kg, long.reps, long.change], [0, 10, 'same'], '自重は軽くできないので、前と同じ回数から');
   assert.equal(long.reason, '40日ぶりなので、前と同じ10回から');
+  assert.equal(pull([116, ...same(3, 0, 10)], [100, ...same(3, 0, 10)]).reps, 10, '自重でも、いつもよりずっと長く空いたら増やさない');
+  assert.equal(pull([42, ...same(3, 0, 10)], [21, ...same(3, 0, 10)]).reps, 11);
+  assert.deepEqual(pick(pull([3, ...same(3, 5, 10)])), [7.5, 6, 10, 3, 'up'], '重りは体重に足す分なので、重りだけ見て「刻みが大きい」とは言わない');
 });
 
 test('基準の重さは、いちばん多く使った重さ。セット数は2〜5（ウォームアップは数えない）', () => {
@@ -160,6 +169,7 @@ test('刻みを自分で決めていれば、それで上げ下げする', () =>
   assert.equal(next(same(3, 60, 10), 1.25).reason, '前回 60kg を全部10回できたので +1.25kg');
   assert.equal(next(same(3, 60, 10), 5).kg, 65);
   assert.equal(next(same(3, 60, 8), 1.25, 20).kg, 56.25);
+  assert.equal(next(same(3, 47.5, 8), 5, 20).kg, 42.5, '45 ではなく、1刻み（5kg）は軽くする');
 });
 
 test('0kg には下げない: いちばん軽い重さで届かないときは、同じ重さで回数を減らす', () => {

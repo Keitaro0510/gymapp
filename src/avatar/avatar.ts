@@ -4,7 +4,7 @@ import { Raycaster, Vector2, Vector3 } from 'three';
 import type { BufferGeometry, Mesh, PerspectiveCamera } from 'three';
 import type { Muscle } from '../muscles.ts';
 import type { Levels } from '../coach/types.ts';
-import { REGIONS, createBody, loadParts } from './body.ts';
+import { NO_WAVE, REGIONS, createBody, loadParts } from './body.ts';
 import type { Body, Palette } from './body.ts';
 import { FRAME } from './frame.ts';
 import { createStage } from './stage.ts';
@@ -32,7 +32,7 @@ export interface Avatar {
   /** 向きを変える。immediate は、動きを見せずに一瞬で（最初の向き） */
   turnTo(side: Side, immediate?: boolean): void;
   select(muscle: Muscle | null): void;
-  /** 自己ベストの光。部位を強く灯して、元の濃さに戻す */
+  /** 自己ベストの光。部位の中を下から上へ光が走り抜けてから、強く灯って、元の濃さに戻る */
   flash(muscles: readonly Muscle[]): void;
   /** 引き出し線の先（canvas の左上からの px）。その部位が手前に見えていなければ visible=false。左右のある部位は、prefer の側（画面の左右）を選ぶ */
   anchor(muscle: Muscle, prefer?: 'left' | 'right'): { x: number; y: number; visible: boolean };
@@ -48,7 +48,7 @@ const INERT: Avatar = {
 };
 
 const DRAG = 0.62 * Math.PI / 180;       // 1px なぞると 0.62度
-const FLASH_SECONDS = 1.6;
+const FLASH = { wave: 0.7, rise: 0.5, peak: 0.8, end: 2.3 }; // 自己ベストの光（秒）: 帯が抜けるまで・灯り始め・いちばん強い・戻る
 const SWAY = { size: 0.16, speed: 0.55, fadeIn: 2, hold: 9, fadeOut: 4 }; // 触らないとき、しばらくゆっくり揺れて、止まる
 
 export async function createAvatar(container: HTMLElement, options: AvatarOptions): Promise<Avatar> {
@@ -80,7 +80,7 @@ function createTurning(container: HTMLElement, options: AvatarOptions, body: Bod
   const HALF = Math.PI;
   let angle = 0, speed = 0, goal: number | null = null, turning = false;
   let swayTime = 0, swayBase = 0, moved = true;
-  const flash = { time: FLASH_SECONDS, muscles: [] as number[] };
+  const flash = { time: FLASH.end, muscles: [] as number[] };
   const spots = anchorSpots(body);
 
   const stage = createStage(container, {
@@ -102,10 +102,14 @@ function createTurning(container: HTMLElement, options: AvatarOptions, body: Bod
         angle = swayBase + Math.sin(swayTime * SWAY.speed) * SWAY.size * size;
         busy = true;
       }
-      if (flash.time < FLASH_SECONDS) {
-        flash.time = Math.min(FLASH_SECONDS, flash.time + seconds);
-        const t = flash.time, v = t < 0.22 ? t / 0.22 : ((FLASH_SECONDS - t) / (FLASH_SECONDS - 0.22)) ** 2;
-        for (const i of flash.muscles) body.uniforms.uFlash.value[i] = v * 1.15;
+      if (flash.time < FLASH.end) {
+        flash.time = Math.min(FLASH.end, flash.time + seconds);
+        const t = flash.time, run = Math.min(1, t / FLASH.wave), up = Math.min(1, Math.max(0, (t - FLASH.rise) / (FLASH.peak - FLASH.rise))), down = Math.min(1, (FLASH.end - t) / (FLASH.end - FLASH.peak));
+        const { uFlash, uWave } = body.uniforms, still = options.reducedMotion;
+        for (const i of flash.muscles) {
+          uWave.value[i] = run < 1 && !still ? -3 + 6.4 * run * run * (3 - 2 * run) : NO_WAVE;
+          uFlash.value[i] = t < FLASH.end ? 0.06 + 1.1 * up * up * (3 - 2 * up) * down * down : 0;
+        }
         busy = true;
       }
       if (angle !== before) moved = true;
@@ -188,7 +192,7 @@ function createTurning(container: HTMLElement, options: AvatarOptions, body: Bod
     },
     select(muscle) { body.select(muscle); stage.invalidate(); },
     flash(muscles) {
-      body.uniforms.uFlash.value.fill(0);
+      body.uniforms.uFlash.value.fill(0); body.uniforms.uWave.value.fill(NO_WAVE);
       flash.muscles = muscles.map(m => REGIONS.indexOf(m)).filter(i => i >= 0); flash.time = 0;
       stage.invalidate();
     },

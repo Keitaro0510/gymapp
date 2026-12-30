@@ -43,6 +43,6 @@ export default defineConfig({
       command: `bash scripts/build-pages.sh ${site} && npx vite preview --outDir ${site} --port ${PORT} --strictPort`,
       url: `http://127.0.0.1:${PORT}/`, reuseExistingServer: false, timeout: 180_000, stdout: 'ignore',
     },
-    { command: `npx vite --port ${DEV_PORT} --strictPort`, url: `http://127.0.0.1:${DEV_PORT}/parts.html`, reuseExistingServer: false, timeout: 60_000, stdout: 'ignore' },
+    { command: `npx vite --port ${DEV_PORT} --strictPort`, url: `http://127.0.0.1:${DEV_PORT}/parts.html`, reuseExistingServer: false, timeout: 60_000, stdout: 'ignore', stderr: 'ignore' },
   ],
 });

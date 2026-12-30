@@ -19,10 +19,12 @@ export const test = base.extend({
   server: async ({}, use) => { await use(new FakeSupabase(makeFixture(new Date(NOW)), () => NOW)); },
   /** ログインの状態。'none'（していない）・'expired'（期限切れ）に変えるときは test.use({ login: 'none' }) */
   login: ['ok', { option: true }],
-  /** 出てよいコンソールの誤り（正規表現の一覧） */
-  allowErrors: [[], { option: true }],
+  /** true にすると、時計が進む（始まりは同じ）。page.clock.fastForward(ミリ秒) で先に進められる。ふだんは 19:30 のまま止まっている */
+  flowing: [false, { option: true }],
+  /** 出てよいコンソールの誤り（正規表現） */
+  allowErrors: [null, { option: true }],
   /** どのテストでも: 外への通信を受け、知らない通信・画面の誤りがあれば失敗にする */
-  watch: [async ({ context, server, login, allowErrors }, use) => {
+  watch: [async ({ context, server, login, flowing, allowErrors }, use) => {
     const problems = [];
     await context.route(url => url.hostname !== '127.0.0.1', async route => {
       const request = route.request();
@@ -33,10 +35,10 @@ export const test = base.extend({
     });
     context.on('weberror', e => problems.push(`画面の誤り: ${e.error().message}`));
     context.on('console', m => {
-      if (m.type() !== 'error' || /net::ERR_(INTERNET_DISCONNECTED|FAILED)/.test(m.text()) || allowErrors.some(re => re.test(m.text()))) return;
+      if (m.type() !== 'error' || /net::ERR_(INTERNET_DISCONNECTED|FAILED)/.test(m.text()) || allowErrors?.test(m.text())) return;
       problems.push(`コンソールの誤り: ${m.text()}`);
     });
-    await context.clock.setFixedTime(NOW);
+    if (flowing) await context.clock.install({ time: NOW }); else await context.clock.setFixedTime(NOW);
     if (login !== 'none') {
       const session = JSON.stringify(fakeSession(Math.floor(NOW / 1000) + (login === 'expired' ? -7200 : 3600)));
       await context.addInitScript(s => {
