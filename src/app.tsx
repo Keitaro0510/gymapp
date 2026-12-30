@@ -85,7 +85,7 @@ function LoginScreen() {
       <Water level={.42} />
       <div className="relative mb-auto pt-[calc(18dvh+var(--safe-t))]">
         <h1 className="text-[34px] leading-tight font-semibold">筋トレ記録</h1>
-        <p className="mt-2 text-15 text-ice">記録を付けると、次の重さと、休めた部位がわかります。</p>
+        <p className="mt-2 text-15 text-ice">次の重さと、休めた部位がわかります</p>
       </div>
       <div className="relative">
         {error && <p role="alert" className="mb-3 text-center text-14 text-warn">ログインの画面を開けませんでした。通信を確かめて、もう一度押してください。</p>}
