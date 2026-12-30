@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { muscleRecovery } from '../src/coach/recovery.ts';
-import { bodyLoad, facing, firstRange, goalLine, loadLabels, phrases, recoveryLabels, recoveryRows, reviewWeek, timeWord, trimNextWeek, weekDots, yearToRecap } from '../src/screens/today/view.ts';
+import { bodyLoad, facing, firstRange, goalLine, loadLabels, phrases, recoveryLabels, recoveryRows, remember, reviewWeek, timeWord, trimNextWeek, weekDots, yearToRecap } from '../src/screens/today/view.ts';
 
 const P = (primary, ...secondary) => ({ primary, secondary });
 const PARTS = new Map(Object.entries({
@@ -122,4 +122,16 @@ test('目安の時刻を、普段の言葉で', () => {
   assert.equal(timeWord(h(12), NOW), '明日の朝');
   assert.equal(timeWord(h(40), NOW), 'あさっての昼');
   assert.equal(timeWord(h(70), NOW), '日曜の夕方');
+});
+
+test('同じ引数なら、前の結果を返す（日付は、同じ時刻なら同じとみなす）', () => {
+  let count = 0;
+  const f = remember((list, date) => { count++; return list.length + date.getDate(); });
+  const list = [1, 2];
+  assert.equal(f(list, new Date(2026, 10, 12)), 14);
+  assert.equal(f(list, new Date(2026, 10, 12)), 14);
+  assert.equal(count, 1);
+  assert.equal(f([1], new Date(2026, 10, 12)), 13);
+  assert.equal(f(list, new Date(2026, 10, 12)), 14);
+  assert.equal(count, 2);
 });

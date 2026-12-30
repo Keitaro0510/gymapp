@@ -76,6 +76,7 @@ test('範囲と向きを切り替えられる。今日・今週は覚え、回�
   await range(page, '前').click();
   await range(page, '今日').click();
   await expect(page.locator('h1')).toHaveText('今日の負荷');
+  await expect(page.locator('.screen-head .sub')).toHaveText('今日は、まだ記録なし');
   await expect(range(page, '前')).toBeChecked(); // 自分で選んだ向きは、そのまま
   await scrollDown(page);
   await expect(page.getByText('今日は、まだ記録がありません。記録すると、使った部位が光ります。')).toBeVisible();
@@ -282,7 +283,7 @@ test.describe('部位のシート', () => {
     await scrollDown(page);
     await page.locator('.part-chip', { hasText: '大腿四頭筋' }).click();
     await expect(sheet(page)).toContainText('目安の時間を過ぎました');
-    await expect(sheet(page)).toContainText('最後に使ったのは、8日前');
+    await expect(sheet(page)).toContainText('最後に使ったのは、11月4日');
     await expect(sheet(page).getByRole('button', { name: '脚でメニューを組む' })).toHaveClass(/btn-go/);
   });
 });
@@ -361,6 +362,7 @@ for (const [width, height] of [[360, 640], [390, 844], [430, 932]]) {
     await open(page);
     for (const name of ['今週', '回復']) {
       await range(page, name).click();
+      await page.locator('.screen').evaluate(el => { el.scrollTop = 0; }); // 入ってくる動きの間に押すと、Playwright が画面を流すことがある
       await page.waitForTimeout(900);
       const clash = await page.evaluate(() => {
         const box = el => el.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1;

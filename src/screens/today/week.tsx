@@ -1,6 +1,5 @@
 // 1画面目の下に続くもの: 年のふり返りの入口・週の目標・週の講評
 import { useEffect, useMemo, useState } from 'react';
-import { plateauReport } from '../../coach/plateau.ts';
 import type { PlateauResult } from '../../coach/types.ts';
 import { localReview, weekFacts } from '../../coach/week-review.ts';
 import { dayKey } from '../../clock.ts';
@@ -9,6 +8,7 @@ import { BigNumber, Icon, useAppState, useNow, Water } from '../../react/index.t
 import { loadReview, savedReview, type Review } from '../../reviews.ts';
 import { addDays, periodStart } from '../../stats.ts';
 import { getSupa } from '../../supa.ts';
+import { plateausAt } from './plateaus.ts';
 import { goalLine, reviewWeek, trimNextWeek, weekDots, yearToRecap } from './view.ts';
 
 /** 年末年始だけの、その年のふり返りの入口 */
@@ -70,6 +70,17 @@ function useReview(): Review | null {
   return review;
 }
 
+/** これより長い講評は、たたんで出す（字） */
+const LONG = 340;
+
+function ReviewText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false), long = text.length > LONG;
+  return <>
+    <p className={`review ${long && !open ? 'line-clamp-9' : ''}`}>{text}</p>
+    {long && !open && <button type="button" className="link text-15" onClick={() => setOpen(true)}>続きを読む</button>}
+  </>;
+}
+
 const shortDate = (d: Date): string => `${d.getMonth() + 1}/${d.getDate()}`;
 
 /** 週の講評。Claude の文が届いていればそれ、なければ端末の計算の文 */
@@ -79,7 +90,7 @@ export function WeekReview({ goal, plateaus, now }: { goal: number; plateaus: re
   const { start, reading } = reviewWeek(now), startKey = dayKey(start);
   const own = useMemo(() => {
     if (!workouts.some(w => new Date(w.date) < addDays(start, 7))) return ''; // 最初の週は、まだ講評するものがない
-    const text = localReview(weekFacts({ workouts, partsByName, weekStart: start, plateaus: reading === 'now' ? plateaus : plateauReport(workouts, addDays(start, 6), partsByName) }), goal, reading);
+    const text = localReview(weekFacts({ workouts, partsByName, weekStart: start, plateaus: reading === 'now' ? plateaus : plateausAt(workouts, addDays(start, 6), partsByName) }), goal, reading);
     const begun = reading === 'later' && workouts.some(w => new Date(w.date) >= addDays(start, 7));
     return begun ? trimNextWeek(text) : text;
   }, [workouts, partsByName, plateaus, goal, startKey, reading]);
@@ -90,7 +101,7 @@ export function WeekReview({ goal, plateaus, now }: { goal: number; plateaus: re
   return (
     <section className="mt-12" aria-label="週のふり返り">
       <h2 className="text-17 font-semibold">{isLast ? '先週' : '今週'}のふり返り<span className="ml-2 text-13 font-normal text-mist">{shortDate(from)}〜{shortDate(addDays(from, 6))}</span></h2>
-      <p className="review">{text}</p>
+      <ReviewText key={text} text={text} />
       <p className="mt-3 text-13 text-mist">{claude ? 'Claude が書きました' : '記録の数から、この端末で書きました'}</p>
     </section>
   );

@@ -152,6 +152,22 @@ export function yearToRecap(workouts: readonly Workout[], now: Date): { year: nu
   return { year, start: `${year}-01-01` };
 }
 
+// ---------- 計算を覚える ----------
+
+const same = (a: unknown, b: unknown): boolean => Object.is(a, b) || (a instanceof Date && b instanceof Date && a.getTime() === b.getTime());
+
+/** 引数が同じなら、前の結果を返す（直近の size 回分）。画面は、タブを離れると片付くので、重い計算の結果を画面の外に持つ */
+export function remember<A extends readonly unknown[], R>(f: (...args: A) => R, size = 2): (...args: A) => R {
+  let known: { args: A; result: R }[] = [];
+  return (...args) => {
+    const hit = known.find(k => k.args.every((a, i) => same(a, args[i])));
+    if (hit) return hit.result;
+    const result = f(...args);
+    known = [{ args, result }, ...known].slice(0, size);
+    return result;
+  };
+}
+
 // ---------- 言葉 ----------
 
 /** 大きな見出しを、折れてよい所で分ける（「今日は」「背中がおすすめ」） */

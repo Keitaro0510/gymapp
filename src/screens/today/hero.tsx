@@ -1,7 +1,7 @@
 // 今日の画面の1画面目: 体・引き出し線・範囲と向きの切り替え・コーチのひとこと・主ボタン
-import { Fragment, useLayoutEffect, useRef } from 'react';
+import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Side } from '../../avatar/avatar.ts';
-import { AvatarView } from '../../avatar/avatar-view.tsx';
+import { AvatarView, type Flash } from '../../avatar/avatar-view.tsx';
 import type { Levels } from '../../coach/types.ts';
 import { openOverlay, overlayStore } from '../../navigation.ts';
 import { ErrorBoundary, Icon, Seg, useStore } from '../../react/index.ts';
@@ -23,7 +23,7 @@ function Rings({ pulse }: { pulse: string }) {
   );
 }
 
-export function Hero({ look, eyebrow, headline, children }: { look: BodyLook; eyebrow: string; headline: string; children: React.ReactNode }) {
+export function Hero({ look, flash, eyebrow, headline, children }: { look: BodyLook; flash: Flash | null; eyebrow: string; headline: string; children: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null);
   const picked = useStore(overlayStore).findLast(o => o.kind === 'muscle')?.muscle ?? null;
 
@@ -47,7 +47,7 @@ export function Hero({ look, eyebrow, headline, children }: { look: BodyLook; ey
       <Rings pulse={lit ? look.range : ''} />
       <ErrorBoundary frame={() => null}>
         <AvatarView
-          className="today-body" levels={look.levels} palette={look.range === 'recovery' ? 'recovery' : 'load'} side={look.side} labels={look.labels} selected={picked}
+          className="today-body" levels={look.levels} palette={look.range === 'recovery' ? 'recovery' : 'load'} side={look.side} labels={look.labels} selected={picked} flash={flash}
           onSide={chooseSide} onPick={m => { if (m) openOverlay({ kind: 'muscle', muscle: m }); }}
         />
       </ErrorBoundary>

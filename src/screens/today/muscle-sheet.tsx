@@ -29,7 +29,7 @@ function Tank({ r, now }: { r: MuscleRecovery; now: Date }) {
 }
 
 function restText(r: MuscleRecovery, now: Date): [string, string] {
-  const last = r.lastAt ? `最後に使ったのは、${formatDaysAgo(daysBetween(r.lastAt, now))}` : '';
+  const last = r.lastAt ? `最後に使ったのは、${r.lastAt.getMonth() + 1}月${r.lastAt.getDate()}日` : ''; // 何日前かは、水の中に出る
   const until = `目安は、${timeWord(new Date(now.getTime() + r.hoursLeft * HOUR_MS), now)}ごろ`;
   switch (r.stage) {
     case 'just': return ['使ったばかりです', until];
