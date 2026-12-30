@@ -37,6 +37,19 @@ test('回数の更新は、それまでの最高の重さの80%以上のセッ�
   assert.equal(newRecord([day(1, set('懸垂', 0, 8))], [], set('懸垂', 0, 9)).kind, 'reps', '自重だけの種目は、いつも見る');
 });
 
+test('自重の種目は、重りを付けた回があっても、自重どうし・同じ重りどうしで回数を比べる', () => {
+  const before = [day(1, set('懸垂', 0, 10)), day(2, set('懸垂', 5, 12), set('懸垂', 10, 3))];
+  const text = (kg, reps, earlier = []) => newRecord(before, earlier, set('懸垂', kg, reps))?.text ?? null;
+  assert.equal(text(0, 11), '最多回数 自重×11回（+1回）', '5kg×12回とは比べない');
+  assert.equal(text(0, 10), null);
+  assert.equal(text(5, 13), '最多回数 5kg×13回（+1回）', '最高の 10kg の80%未満でも見る');
+  assert.equal(text(2.5, 20), null, '初めての重りは、比べる相手がないので、基準にする');
+  assert.equal(text(0, 11, [set('懸垂', 0, 11)]), null, '今日の前のセットも入れる');
+  assert.equal(text(12.5, 1), '最高重量 12.5kg（+2.5kg）');
+  const bench = [day(1, set('ベンチプレス', 0, 10), set('ベンチプレス', 60, 10))];
+  assert.equal(newRecord(bench, [], set('ベンチプレス', 0, 20)), null, '自重の種目でなければ、80%の決まりのまま');
+});
+
 test('重さと回数の両方なら、重さの1つだけ', () => {
   assert.equal(newRecord(prior, [], set('ベンチ', 70, 12)).kind, 'weight');
 });
