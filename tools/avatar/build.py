@@ -1,0 +1,491 @@
+# BodyParts3D の OBJ から、アバター用の「右半身」メッシュ（筋肉・芯・皮ふ）を作る。
+# 使い方: python -I build.py <toolsの場所> <OBJの場所> <骨の一覧> <出力先>
+import sys; sys.path.insert(0, sys.argv[1])
+import os, json, time
+import numpy as np
+from scipy import ndimage as ndi
+from scipy.spatial import cKDTree
+import scipy.sparse as sp, scipy.sparse.linalg as spl
+import trimesh, pymeshlab
+from trimesh.ray.ray_pyembree import RayMeshIntersector
+from skimage import measure
+from objio import load_obj
+from parts import *
+OBJ, BONES, OUT = sys.argv[2], sys.argv[3], sys.argv[4]
+T0 = time.time()
+def log(*a): print('[%5.1fs]' % (time.time() - T0), *a, flush=True)
+rng = np.random.default_rng(7)
+np.random.seed(7)
+
+def mesh(v, f, merge=True):
+    m = trimesh.Trimesh(v, f, process=False)
+    if merge:
+        m.merge_vertices(digits_vertex=3)
+        m.update_faces(m.nondegenerate_faces()); m.remove_unreferenced_vertices()
+    return m
+def load(n):
+    v, f = load_obj(os.path.join(OBJ, n + '.obj')); return mesh(v, f)
+def smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def cut_half(m):  # x<=0 だけ残す（左右を合わせたときに重ならないように）
+    if m.vertices[:, 0].max() <= 0.0: return m
+    q = trimesh.intersections.slice_mesh_plane(m, plane_normal=(-1, 0, 0), plane_origin=(0, 0, 0), cap=False); q.merge_vertices(digits_vertex=3); q.update_faces(q.nondegenerate_faces()); q.remove_unreferenced_vertices(); return q
+def ml(m): 
+    ms = pymeshlab.MeshSet(); ms.add_mesh(pymeshlab.Mesh(np.asarray(m.vertices, float), np.asarray(m.faces, np.int32))); return ms
+def unml(ms):
+    c = ms.current_mesh(); return trimesh.Trimesh(c.vertex_matrix(), c.face_matrix(), process=False)
+def decimate(m, n, bw=2.0):
+    if len(m.faces) <= n: return m
+    ms = ml(m)
+    ms.meshing_decimation_quadric_edge_collapse(targetfacenum=int(n), qualitythr=0.4, preserveboundary=True, boundaryweight=bw, preservenormal=True, preservetopology=False, optimalplacement=True, planarquadric=True, planarweight=0.002, autoclean=True)
+    return unml(ms)
+def taubin(m, n=10):
+    trimesh.smoothing.filter_taubin(m, lamb=0.5, nu=0.53, iterations=n); return m
+
+# ---------- 読み込み ----------
+parts = {k: load(k) for k in MUSCLES}
+core_only = {k: load(k) for k in CORE_ONLY}
+bones = {}
+for k in open(BONES).read().split():
+    v, f = load_obj(os.path.join(OBJ, k + '.obj'))
+    if v[:, 0].min() < 14: bones[k] = mesh(v, f, False)
+skin = load('FJ2810')
+log('loaded', len(parts), 'muscles', sum(len(m.faces) for m in parts.values()), 'faces;', len(bones), 'bones; skin', len(skin.faces))
+
+# ---------- 皮ふ: 股のあたりを、まわりをつなぐ膜でなめらかに置き換える ----------
+def neutralize(m, sel, k1):   # 選んだ所を、まわりをつなぐ膜に置き換える
+    v = np.array(m.vertices)
+    e = m.edges_unique
+    n = len(v)
+    W = sp.coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), shape=(n, n)).tocsr()
+    L = sp.diags(np.asarray(W.sum(1)).ravel()) - W
+    I = np.where(sel)[0]; B = np.where(~sel)[0]
+    # 膜（1次）で形を出し、2次を少し混ぜて、つなぎ目を折れないようにする
+    LL = (L @ L) * (1 - k1) + L * k1
+    A_ = LL[I][:, I].tocsc(); rhs = -LL[I][:, B] @ v[B]
+    lu = spl.splu(A_); v[I] = np.c_[[lu.solve(rhs[:, k]) for k in range(3)]].T
+    m2 = trimesh.Trimesh(v, m.faces, process=False)
+    return m2, I
+sv = skin.vertices
+skin, repl = neutralize(skin, (np.abs(sv[:, 0]) < 52) & (sv[:, 2] > 668) & (sv[:, 2] < 812) & (sv[:, 1] < -96), 0.4)
+log('neutralized', len(repl))
+
+# ---------- ボクセル ----------
+h = 2.0
+lo = np.array([-346., -262., -92.]); shp = tuple(((np.array([16., 62., 1660.]) - lo) / h).astype(int) + 1)
+def mark(meshes, dens=1.6):
+    occ = np.zeros(shp, bool)
+    for m in meshes:
+        n = max(64, int(m.area / (h * h) * dens))
+        p, _ = trimesh.sample.sample_surface(m, n, seed=1)
+        p = np.vstack([p, m.vertices]); q = p.copy(); q[:, 0] *= -1; p = np.vstack([p, q])
+        i = np.round((p - lo) / h).astype(int)
+        ok = np.all((i >= 0) & (i < shp), 1); i = i[ok]; occ[i[:, 0], i[:, 1], i[:, 2]] = True
+    return occ
+def solid(occ, r):  # すき間を半径 r で閉じた立体の、符号つき距離（中が正）
+    d = ndi.distance_transform_edt(~occ).astype(np.float32) * h
+    lab, _ = ndi.label(d > r); out = lab == lab[0, 0, 0]
+    ins = ndi.distance_transform_edt(~out).astype(np.float32) * h
+    ext = ndi.distance_transform_edt(out).astype(np.float32) * h
+    return np.where(out, -ext, ins).astype(np.float32) - r
+def at(F, p, order=1):
+    return ndi.map_coordinates(F, ((np.asarray(p) - lo) / h).T, order=order, mode='nearest')
+def grad(F, p, e=2.0):
+    g = np.stack([at(F, p + e * np.eye(3)[k]) - at(F, p - e * np.eye(3)[k]) for k in range(3)], 1)
+    return g / (np.linalg.norm(g, axis=1, keepdims=True) + 1e-9)
+
+VOX = os.path.join(OUT, '..', 'vox.npz')
+if os.path.exists(VOX):
+    z_ = np.load(VOX); Fskin, Fcore, Ftor = z_['a'], z_['b'], z_['c']; log('voxel cache')
+else:
+  occ_skin = mark([skin], 9.0)
+  for rr in (2.5, 4.5, 7.0, 10.0):     # 目や鼻の穴から中へ漏れないよう、漏れたら閉じる半径を広げる
+      Fskin = solid(occ_skin, rr); chk = [float(at(Fskin, np.array([p]))[0]) for p in ((-60, -100, 1100), (-30, -90, 1560), (-110, -80, 600))]
+      if min(chk) > 12: break
+  Fskin = ndi.gaussian_filter(Fskin, 0.7); log('skin sdf r=', rr, chk)
+  allm = list(parts.values()) + list(core_only.values()) + list(bones.values())
+  Fcore = ndi.gaussian_filter(solid(mark(allm), 9.0), 1.0); log('core sdf')
+  Ftor = solid(mark([parts.get(k, core_only.get(k)) for k in TORSO] + [b for b in bones.values() if b.vertices[:, 0].min() > -190 and b.vertices[:, 2].min() > 700 and b.vertices[:, 2].max() < 1420]), 16.0)
+  Ftor = ndi.gaussian_filter(Ftor, 1.2); log('torso sdf')
+  np.savez(VOX, a=Fskin, b=Fcore, c=Ftor)
+
+# ---------- 皮ふは厚み約2mmの二重の殻なので、外側の面だけを取り出し、目とへそのくぼみを閉じる ----------
+def outer_skin(m):
+    c = m.triangles_center; g = np.stack([at(Fskin, c + 4 * np.eye(3)[k]) - at(Fskin, c - 4 * np.eye(3)[k]) for k in range(3)], 1)
+    q = m.copy(); q.update_faces((g * m.face_normals).sum(1) < 0); q.remove_unreferenced_vertices()
+    cc = trimesh.graph.connected_components(q.face_adjacency, nodes=np.arange(len(q.faces))); big = max(cc, key=len)
+    mk = np.zeros(len(q.faces), bool); mk[big] = True; q.update_faces(mk); q.remove_unreferenced_vertices()
+    ms = ml(q); ms.meshing_repair_non_manifold_edges(); ms.meshing_close_holes(maxholesize=400, refinehole=True); return unml(ms)
+skin = outer_skin(skin); log('outer skin', len(skin.faces), 'open edges', int((np.unique(np.sort(skin.edges, 1), axis=0, return_counts=True)[1] == 1).sum()))
+for c_, r_ in (((-33, 1534), 21), ((33, 1534), 21), ((0, 959), 19)):
+    sv = skin.vertices; skin, _ = neutralize(skin, (np.hypot(sv[:, 0] - c_[0], sv[:, 2] - c_[1]) < r_) & (sv[:, 1] < -100), 0.004)
+
+# ---------- 広背筋（元のデータにないので、下の筋肉と骨の表面から形を起こす） ----------
+def make_lat():
+    R = 115.0; cy = -95.0
+    al = np.radians(np.arange(-6, 112, 0.6)); zz = np.arange(850, 1306, 1.6)
+    AL, ZZ = np.meshgrid(al, zz, indexing='ij')
+    dirs = np.stack([-np.sin(AL), np.cos(AL)], -1)
+    rho = np.arange(235, 20, -1.0)
+    def first(F, lev):
+        P = np.stack([dirs[..., None, 0] * rho, cy + dirs[..., None, 1] * rho, np.broadcast_to(ZZ[..., None], ZZ.shape + rho.shape)], -1)
+        s = at(F, P.reshape(-1, 3)).reshape(P.shape[:-1]) > lev
+        k = s.argmax(-1); r = rho[k]; r[~s.any(-1)] = np.nan; return r
+    r0 = first(Ftor, 0.0)
+    rs = first(Fskin, 2.0)
+    r0 = np.where(np.isnan(r0), 60, r0)
+    big = ndi.gaussian_filter(ndi.grey_closing(r0, size=(25, 25)), (7, 7))
+    base = np.maximum(big, ndi.gaussian_filter(r0, 1.5))
+    from matplotlib.path import Path
+    poly = np.array([(-9,1197),(20,1199),(46,1208),(66,1228),(84,1260),(96,1296),(109,1296),(104,1240),(96,1170),(86,1100),(75,1035),(63,966),(48,946),(34,922),(18,888),(6,866),(-9,860)], float)
+    uv = np.stack([np.degrees(AL) * 2.0, ZZ], -1); pp = poly * [2.0, 1.0]
+    inside = Path(pp).contains_points(uv.reshape(-1, 2)).reshape(AL.shape)
+    inside &= np.degrees(AL) > -5.9
+    du, dz = 0.6 * 2.0, 1.6
+    dist = ndi.distance_transform_edt(np.pad(inside, ((60, 0), (0, 0)), mode='edge'), sampling=(du, dz))[60:]
+    # 厚み: 背骨の側は薄い膜、わきの側ほど厚い
+    a = np.degrees(AL)
+    lateral = smoothstep(18, 78, a) * smoothstep(930, 1120, ZZ)
+    T = 3.0 + 9.0 * lateral
+    th = -2.0 + (T + 2.0) * smoothstep(0, 26, dist) ** 0.8
+    r = base + th
+    r = np.where(np.isnan(rs), r, np.minimum(r, rs - 1.0))
+    r = ndi.gaussian_filter(r, (2.0, 2.0))
+    # 僧帽筋の下へ入れる
+    trap = trimesh.util.concatenate([parts['FJ1520'], parts['FJ1554']])
+    it = RayMeshIntersector(trap)
+    o = np.stack([dirs[..., 0] * 300, cy + dirs[..., 1] * 300, ZZ], -1).reshape(-1, 3); d = np.stack([-dirs[..., 0], -dirs[..., 1], 0 * ZZ], -1).reshape(-1, 3)
+    loc, ir, _ = it.intersects_location(o, d, multiple_hits=False)
+    rt = np.full(len(o), 999.0); rt[ir] = 300 - np.linalg.norm((loc - o[ir])[:, :2], axis=1); rt = rt.reshape(AL.shape)
+    lim = ndi.minimum_filter(rt, size=(5, 5)) - 3.0
+    r = np.minimum(r, lim)
+    keep = (dist > 0.1)
+    P = np.stack([dirs[..., 0] * r, cy + dirs[..., 1] * r, ZZ], -1)
+    ni, nj = AL.shape; idx = np.arange(ni * nj).reshape(ni, nj)
+    q = keep[:-1, :-1] & keep[1:, :-1] & keep[:-1, 1:] & keep[1:, 1:]
+    a0, b0, c0, d0 = idx[:-1, :-1][q], idx[1:, :-1][q], idx[1:, 1:][q], idx[:-1, 1:][q]
+    F = np.vstack([np.c_[a0, b0, c0], np.c_[a0, c0, d0]])
+    m = trimesh.Trimesh(P.reshape(-1, 3), F, process=False)
+    # 面を外向きに
+    c = m.triangles_center; nrm = m.face_normals; outw = np.c_[c[:, 0], c[:, 1] - cy, 0 * c[:, 0]]
+    if (nrm * outw).sum(1).mean() < 0: m.invert()
+    m.remove_unreferenced_vertices()
+    return cut_half(m)
+lat = make_lat(); log('lat', len(lat.faces), lat.bounds.round(0).tolist())
+parts['LAT'] = lat
+MUSCLES['LAT'] = ('lats', 'fan', dict(P=(-188, -70, 1300), a=(0.35, 1, 0)), 1.4)
+
+# ---------- 腹（外腹斜筋 + 腹直筋の鞘）: 薄い二重の面を、外側の1枚のなめらかな板に張り直す ----------
+def resheet(m):
+    cy = -95.0; al = np.radians(np.arange(0, 150, 0.55)); zz = np.arange(790, 1216, 1.5)
+    AL, ZZ = np.meshgrid(al, zz, indexing='ij'); dirs = np.stack([-np.sin(AL), -np.cos(AL)], -1)
+    o = np.stack([dirs[..., 0] * 300, cy + dirs[..., 1] * 300, ZZ], -1).reshape(-1, 3); d = np.stack([-dirs[..., 0], -dirs[..., 1], 0 * ZZ], -1).reshape(-1, 3)
+    loc, ir, _ = RayMeshIntersector(m).intersects_location(o, d, multiple_hits=False)
+    r = np.full(len(o), np.nan); r[ir] = 300 - np.linalg.norm((loc - o[ir])[:, :2], axis=1); r = r.reshape(AL.shape)
+    H = ~np.isnan(r); H[:3] |= H[3:12].any(0)          # 正中まで張る
+    P_ = np.pad(H, ((12, 12), (12, 12)), mode='edge'); P_[:12] = P_[12]; P_[:, :12] = False; P_[:, -12:] = False; P_[-12:] = False
+    K = ndi.binary_fill_holes(ndi.binary_closing(P_, iterations=4)); K = ndi.binary_opening(K, iterations=2)[12:-12, 12:-12]; K[0] = K[1]
+    idx = ndi.distance_transform_edt(np.isnan(r), return_distances=False, return_indices=True); rf = r[tuple(idx)]
+    rf = ndi.median_filter(rf, size=5)
+    rs_ = ndi.gaussian_filter(rf, (1.6, 1.6), mode='nearest')
+    x_ = np.sin(AL) * rs_; rs_ = rs_ - 2.2 * np.exp(-(x_ / 5.0) ** 2)   # 正中の浅い溝
+    Q = np.stack([dirs[..., 0] * rs_, cy + dirs[..., 1] * rs_, ZZ], -1); ni, nj = AL.shape; ii = np.arange(ni * nj).reshape(ni, nj)
+    q = K[:-1, :-1] & K[1:, :-1] & K[:-1, 1:] & K[1:, 1:]
+    a0, b0, c0, d0 = ii[:-1, :-1][q], ii[1:, :-1][q], ii[1:, 1:][q], ii[:-1, 1:][q]
+    w = trimesh.Trimesh(Q.reshape(-1, 3), np.vstack([np.c_[a0, b0, c0], np.c_[a0, c0, d0]]), process=False)
+    c = w.triangles_center; ow = np.c_[c[:, 0], c[:, 1] - cy, 0 * c[:, 0]]
+    if (w.face_normals * ow).sum(1).mean() < 0: w.invert()
+    w.remove_unreferenced_vertices(); return w
+parts['FJ1452'] = resheet(parts['FJ1452']); parts.pop('FJ1448', None); log('abs sheet', len(parts['FJ1452'].faces))
+
+# ---------- 芯 ----------
+def make_core():
+    X, Y, Z = np.meshgrid(*[lo[k] + h * np.arange(shp[k]) for k in range(3)], indexing='ij', sparse=True)
+    hand = smoothstep(-172, -190, X) * smoothstep(832, 800, Z)
+    foot = smoothstep(42, 8, Z)
+    head = smoothstep(1392, 1432, Z)
+    ins = 70 - np.maximum(np.maximum(hand, foot) * (70 - 3.2), head * (70 - 6.0))
+    F = np.maximum(Fcore - 3.2, Fskin - ins)
+    F = np.minimum(F, Fskin - 2.6)
+    F = ndi.gaussian_filter(F.astype(np.float32), 1.1)
+    k0 = int((1380 - lo[2]) / h); Fh = ndi.gaussian_filter(F[:, :, k0:], 4.0); w_ = smoothstep(1398, 1440, Z[:, :, k0:]); F[:, :, k0:] = F[:, :, k0:] * (1 - w_) + Fh * w_   # 頭の中は、目鼻を作らずなめらかに
+    v, f, _, _ = measure.marching_cubes(F, 0.0)
+    m = trimesh.Trimesh(v * h + lo, f, process=False)
+    m = max(m.split(only_watertight=False), key=lambda q: len(q.faces))
+    if (m.face_normals * np.array([[0, 1, 0]])).sum(1)[m.triangles_center[:, 1] > 0].mean() < 0: m.invert()
+    m = cut_half(m); taubin(m, 12); return m
+core = make_core(); log('core', len(core.faces))
+
+# ---------- 筋肉: 半分に切る・手首と足首の先を落とす・皮ふの内側へ押し込む ----------
+def prep(k, m):
+    m = cut_half(m)
+    c = m.triangles_center
+    drop = ((c[:, 0] < -170) & (c[:, 2] < 806)) | (c[:, 2] < 14)
+    if k == 'FJ1518': drop |= (m.vertices[m.faces][:, :, 0].max(1) > -201) & (c[:, 2] < 925)   # 元のデータのとげ
+    if drop.any(): m.update_faces(~drop); m.remove_unreferenced_vertices()
+    if len(m.faces) == 0: return None
+    v = m.vertices.copy()
+    for _ in range(2):
+        s = at(Fskin, v); bad = s < 2.4
+        if bad.any(): v[bad] += grad(Fskin, v[bad]) * (2.4 - s[bad])[:, None]
+    m.vertices = v
+    return m
+full = {k: prep(k, m) for k, m in parts.items()}
+full = {k: m for k, m in full.items() if m is not None}
+
+# ---------- 外から見えない面を捨てる ----------
+def mirrored(m):
+    q = m.copy(); v = q.vertices.copy(); v[:, 0] *= -1; q.vertices = v; q.invert(); return q
+def dirs_n(n):
+    i = np.arange(n) + 0.5; ph = np.arccos(1 - 2 * i / n); th = np.pi * (1 + 5 ** 0.5) * i
+    return np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1)
+half = trimesh.util.concatenate(list(full.values()) + [core])
+scene = RayMeshIntersector(trimesh.util.concatenate([half, mirrored(half)]))
+log('scene', len(half.faces))
+D = dirs_n(90); D = D[np.abs(D[:, 2]) < 0.75]
+def visible(m, off=1.6):
+    c = m.triangles_center; n = m.face_normals; vis = np.zeros(len(c), np.int16)
+    for d in D:
+        t = n @ d > 0.05; idx = np.where(t)[0]
+        if len(idx) == 0: continue
+        hit = scene.intersects_any(c[idx] + n[idx] * off, np.broadcast_to(d, (len(idx), 3)))
+        vis[idx[~hit]] += 1
+    return vis
+def smooth_border(m, it=12):   # 開いた縁のぎざぎざを、縁に沿ってならす
+    e = np.sort(m.edges, 1); u, c = np.unique(e, axis=0, return_counts=True); be = u[c == 1]
+    if len(be) == 0: return m
+    n = len(m.vertices); W = sp.coo_matrix((np.ones(len(be) * 2), (np.r_[be[:, 0], be[:, 1]], np.r_[be[:, 1], be[:, 0]])), shape=(n, n)).tocsr()
+    deg = np.asarray(W.sum(1)).ravel(); I = np.where((deg == 2) & (np.abs(m.vertices[:, 0]) > 0.05))[0]; v = np.array(m.vertices)
+    for _ in range(it): v[I] = 0.5 * v[I] + 0.25 * (W[I] @ v)
+    m.vertices = v; return m
+def cull(m, need, ring, frag, hole=30):
+    s = visible(m) >= need
+    vm = np.zeros(len(m.vertices), bool); vm[m.faces[s].ravel()] = True; e = m.edges_unique
+    for _ in range(ring):
+        w = vm.copy(); w[e[:, 0]] |= vm[e[:, 1]]; w[e[:, 1]] |= vm[e[:, 0]]; vm = w
+    kf = vm[m.faces].all(1)
+    # 捨てる側の小さな島は、穴になるので戻す
+    adj = m.face_adjacency; gone = ~kf; ga = adj[gone[adj].all(1)]
+    for c in trimesh.graph.connected_components(ga, nodes=np.where(gone)[0]):
+        if len(c) <= hole: kf[c] = True
+    q = m.copy(); q.update_faces(kf); q.remove_unreferenced_vertices()
+    if len(q.faces) == 0: return None
+    ar = q.area_faces; tot = ar.sum()
+    cc = [c for c in trimesh.graph.connected_components(q.face_adjacency, nodes=np.arange(len(q.faces))) if len(c) >= frag and ar[c].sum() > max(70.0, 0.03 * tot)]
+    if not cc: return None
+    mk = np.zeros(len(q.faces), bool); mk[np.concatenate(cc)] = True; q.update_faces(mk); q.remove_unreferenced_vertices(); return q
+def snap(m):   # 正中の縁の頂点を、ぴったり x=0 にそろえる（左右の継ぎ目を消す）
+    e = np.sort(m.edges, 1); u_, c_ = np.unique(e, axis=0, return_counts=True); b = np.unique(u_[c_ == 1]); v = np.array(m.vertices)
+    b = b[np.abs(v[b, 0]) < 3.0]; v[b, 0] = 0; m.vertices = v; return m
+class Fine:   # 細かい元メッシュの法線を、まわりの平均で写す
+    def __init__(self, m): self.t = cKDTree(m.vertices); self.n = np.array(m.vertex_normals)
+    def __call__(self, v, sig, k=16):
+        d, i = self.t.query(v, k=k); w = np.exp(-(d / sig) ** 2)[..., None] + 1e-6; n = (self.n[i] * w).sum(1); return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9)
+
+# ---------- 簡略化してから、見えない面を捨てる ----------
+N_MUS, N_CORE, N_SKIN = 46000, 11500, 16500
+fine = {}; vis_area = {}
+for k, m in full.items():
+    m.merge_vertices(digits_vertex=2); m.update_faces(m.nondegenerate_faces()); m.remove_unreferenced_vertices()
+    smooth_border(m); taubin(m, 6); fine[k] = Fine(m)
+# まず粗く減らして見える割合を測り、見える面積に合わせて細かさを配る
+rough = {k: decimate(m, max(200, m.area / 45.0), 1.0) for k, m in full.items()}
+for k, m in rough.items():
+    s_ = visible(m) >= 2
+    if s_.sum() >= 6: vis_area[k] = float(m.area_faces[s_].sum())
+log('visible area', len(vis_area), round(sum(vis_area.values())))
+wt = {k: MUSCLES[k][3] * (1.0 if MUSCLES[k][0] else 0.75) for k in vis_area}
+def tuck(m):   # 簡略化で皮ふの外へ飛び出した頂点（とげ）を、内側へ戻す
+    v = np.array(m.vertices)
+    for _ in range(4):
+        s_ = at(Fskin, v); b_ = s_ < 2.0
+        if not b_.any(): break
+        v[b_] += grad(Fskin, v[b_]) * np.minimum(2.2 - s_[b_], 12)[:, None]
+    m.vertices = v; return m
+def run(scale):
+    out = {}
+    for k in vis_area:
+        q = cull(decimate(full[k], max(120, full[k].area * wt[k] * scale), 1.0), 2, 1, 6)
+        if q is not None and len(q.faces) > 12: out[k] = snap(tuck(q))
+    return out
+scale = N_MUS / (sum(vis_area[k] * wt[k] for k in vis_area) * 1.35)
+dec = run(scale); got = sum(len(m.faces) for m in dec.values()); log('try', got)
+for _ in range(3):
+    if 0.94 < got / N_MUS < 1.02: break
+    scale *= (N_MUS / got) ** 1.15; dec = run(scale); got = sum(len(m.faces) for m in dec.values()); log('try', got)
+log('muscles decimated', len(dec), got)
+fine_core = Fine(core); n0 = 24000
+for _ in range(3):
+    core_d = snap(cull(decimate(core, n0, 3.0), 1, 2, 60, 160)); g = len(core_d.faces); log('core try', n0, g)
+    if g < N_CORE * 1.05: break
+    n0 = int(n0 * N_CORE / g)
+sk = cut_half(skin); taubin(sk, 6); fine_skin = Fine(sk)
+def remesh(m, n):   # 曲がりに合わせた、なるべく均一な三角形に張り直す（輪郭の角ばりを防ぐ）
+    L_ = 15.0
+    for _ in range(5):
+        ms = ml(m); ms.meshing_isotropic_explicit_remeshing(iterations=7, adaptive=True, targetlen=pymeshlab.PureValue(L_), checksurfdist=True, maxsurfdist=pymeshlab.PureValue(0.5), featuredeg=75)
+        q = unml(ms); g = len(q.faces); log('remesh', round(L_, 2), g)
+        if 0.93 < g / n < 1.03: break
+        L_ *= (g / n) ** 1.2
+    return q
+sk_d = snap(remesh(sk, N_SKIN))
+log('core', len(core_d.faces), 'skin', len(sk_d.faces))
+
+# ---------- 筋の流れ ----------
+def unit(a): a = np.asarray(a, float); return a / np.linalg.norm(a)
+def pencil(v, P, a):
+    a = unit(a); t = unit(np.cross(a, [0.123, 0.456, 0.88])); b = np.cross(a, t)
+    d = v - np.asarray(P, float); x, y = d @ t, d @ b
+    # 扇の真ん中を角度0にして、つなぎ目をメッシュの外へ追い出す
+    c = np.arctan2(y.mean(), x.mean()); ang = np.angle(np.exp(1j * (np.arctan2(y, x) - c)))
+    return ang, np.hypot(x, y)
+def fibers(k, m):
+    kind, arg = MUSCLES[k][1], MUSCLES[k][2]
+    v = np.asarray(m.vertices); SP = 4.4
+    if kind == 'fan':
+        ang, r = pencil(v, **arg)
+        s = ang * np.percentile(r, 60) / SP
+        t = (r - r.min()) / (np.ptp(r) + 1e-6)
+        meat = np.ones(len(v))
+        if k in ('FJ1464','FJ1447','FJ1446','FJ1468','FJ1467','FJ1513','FJ1419'): meat = smoothstep(0.0, 0.22, t)
+        if k == 'LAT':
+            meat = np.clip(smoothstep(6, 62, -v[:, 0] - (1060 - np.minimum(v[:, 2], 1060)) * 0.35 + 6), 0, 1)
+        if k in ('FJ1448',): meat = np.zeros(len(v))
+        return m, s, t, meat
+    if kind == 'sheet':
+        # 腹: まん中寄り（腹直筋）は縦、外側（腹斜筋）は斜め
+        c = v[m.faces].mean(1)
+        zc = np.array([780, 850, 930, 1010, 1080, 1140, 1230]); xc = np.array([20, 34, 52, 64, 70, 74, 76])
+        rect = -c[:, 0] < np.interp(c[:, 2], zc, xc)
+        f = m.faces.copy(); nv = len(v)
+        vv = np.vstack([v, v]); ff = f.copy(); ff[rect] += nv
+        m2 = trimesh.Trimesh(vv, ff, process=False)
+        al = np.arctan2(-v[:, 0], -(v[:, 1] + 95)); u = al * 118
+        b = np.radians(48)
+        s = np.r_[(-u * np.sin(b) + v[:, 2] * np.cos(b)) / SP, v[:, 0] / SP + 300]
+        t = np.r_[np.clip(u / 200, 0, 1), np.clip((v[:, 2] - 780) / 420, 0, 1)]
+        meat = np.r_[np.full(nv, 0.72), np.full(nv, 1.0)]
+        used = np.unique(ff); mp = -np.ones(2 * nv, int); mp[used] = np.arange(len(used))
+        return trimesh.Trimesh(vv[used], mp[ff], process=False), s[used] % 4096, t[used], meat[used]
+    # 紡錘形
+    fv = np.asarray(full[k].vertices); c = fv.mean(0); w, V = np.linalg.eigh(np.cov((fv - c).T)); ax = V[:, 2]
+    if ax[2] < 0: ax = -ax
+    tt = (fv - c) @ ax; t0, t1 = tt.min(), tt.max(); nb = 22
+    ed = np.linspace(t0, t1, nb + 1); mid = (ed[1:] + ed[:-1]) / 2; bi = np.clip(np.digitize(tt, ed) - 1, 0, nb - 1)
+    cen = np.array([fv[bi == i].mean(0) if (bi == i).any() else [np.nan] * 3 for i in range(nb)])
+    for j in range(3):
+        ok = ~np.isnan(cen[:, j]); cen[:, j] = np.interp(np.arange(nb), np.where(ok)[0], cen[ok, j])
+    cen = ndi.gaussian_filter1d(cen, 1.3, axis=0, mode='nearest')
+    tv = (v - c) @ ax; ctr = np.stack([np.interp(tv, mid, cen[:, j]) for j in range(3)], 1)
+    d = v - ctr; e1 = V[:, 1]; e2 = np.cross(ax, e1); x, y = d @ e1, d @ e2
+    n = m.vertex_normals.mean(0); base = np.arctan2(n @ e2, n @ e1)
+    ang = np.angle(np.exp(1j * (np.arctan2(y, x) - base)))
+    rad = np.percentile(np.hypot(x, y), 65); N = max(4, round(2 * np.pi * rad / SP))
+    s = ang / (2 * np.pi) * N; t = np.clip((tv - t0) / (t1 - t0), 0, 1)
+    # つなぎ目をまたぐ三角形は、頂点を複製して巻き戻しをなくす
+    f = m.faces.copy(); af = ang[f]; cross = np.ptp(af, axis=1) > np.pi
+    vv, ss, tt2 = [v], [s], [t]; nv = len(v); mp = {}
+    for fi in np.where(cross)[0]:
+        for j in range(3):
+            vi = f[fi, j]
+            if ang[vi] < 0:
+                if vi not in mp:
+                    mp[vi] = nv + len(mp); vv.append(v[vi][None]); ss.append([s[vi] + N]); tt2.append([t[vi]])
+                f[fi, j] = mp[vi]
+    v2, s2, t2 = np.vstack(vv), np.concatenate(ss), np.concatenate(tt2)
+    meat = smoothstep(0.0, 0.12, t2) * smoothstep(0.0, 0.12, 1 - t2)
+    if k in ('FJ1394', 'FJ1397'): meat = smoothstep(0.02, 0.2, t2)
+    if k == 'FJ1437': meat = smoothstep(0.12, 0.4, t2)
+    if k == 'FJ1405': meat = np.zeros(len(t2))
+    return trimesh.Trimesh(v2, f, process=False), s2, t2, meat
+
+# ---------- 属性をまとめる ----------
+def vnormals(m):   # 同じ位置の頂点（複製）をまとめて、角度の重みつきで法線を出す
+    v = np.asarray(m.vertices); key = np.round(v, 3); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel()
+    tri = v[m.faces]; fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); fnl = np.linalg.norm(fn, axis=1, keepdims=True); fn = fn / (fnl + 1e-12)
+    acc = np.zeros((inv.max() + 1, 3))
+    for j in range(3):
+        a = tri[:, (j + 1) % 3] - tri[:, j]; b = tri[:, (j + 2) % 3] - tri[:, j]
+        an = np.arccos(np.clip((a * b).sum(1) / (np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1) + 1e-12), -1, 1))
+        np.add.at(acc, inv[m.faces[:, j]], fn * an[:, None])
+    acc[np.linalg.norm(acc, axis=1) < 1e-9] = [0, 0, 1]
+    n = acc[inv]; 
+    n[np.abs(v[:, 0]) < 0.01, 0] = 0   # 正中の継ぎ目で、左右の法線をそろえる
+    return n / np.linalg.norm(n, axis=1, keepdims=True)
+
+M = []
+for i, (k, m) in enumerate(sorted(dec.items())):
+    m2, s, t, meat = fibers(k, m)
+    rid = REGIONS.index(MUSCLES[k][0]) if MUSCLES[k][0] else NONE
+    nn = vnormals(m2); fn_ = fine[k](np.asarray(m2.vertices), 4.0); fn_[(fn_ * nn).sum(1) < 0.2] = 0; nn = nn * 0.45 + fn_ * 0.9; nn[np.abs(np.asarray(m2.vertices)[:, 0]) < 0.01, 0] = 0; nn /= np.linalg.norm(nn, axis=1, keepdims=True)
+    M.append(dict(k=k, m=m2, n=nn, s=s, t=t, meat=meat, r=rid, id=i + 1))
+for q in M:
+    q['edge'] = np.ones(len(q['m'].vertices))
+for r in range(len(REGIONS)):
+    G = [q for q in M if q['r'] == r]; B = []
+    for q in G:
+        src_ = dec[q['k']]; e = np.sort(src_.edges, 1); u_, c_ = np.unique(e, axis=0, return_counts=True); bv = src_.vertices[np.unique(u_[c_ == 1])]
+        oth = [o_['m'].vertices for o_ in G if o_ is not q]
+        if oth and len(bv): bv = bv[cKDTree(np.vstack(oth)).query(bv)[0] > 7.0]
+        B.append(bv[np.abs(bv[:, 0]) > 1.0] if len(bv) else bv)
+    B = np.vstack(B)
+    if len(B) == 0: continue
+    t_ = cKDTree(B)
+    for q in G: q['edge'] = smoothstep(-2.0, 17.0, t_.query(q['m'].vertices)[0])
+trees = {}
+for r in range(len(REGIONS)):
+    P = [q['m'].vertices[q['meat'] > 0.5] for q in M if q['r'] == r]
+    P = np.vstack(P); trees[r] = cKDTree(np.vstack([P, P * [-1, 1, 1]]))
+def nearest2(v, own):
+    d = np.stack([trees[r].query(v)[0] for r in range(len(REGIONS))], 1)
+    if own is not None: d[np.arange(len(v)), own] = np.where(own == NONE, d[np.arange(len(v)), 0], 1e6) if False else d[np.arange(len(v)), own]
+    o = np.argsort(d, 1); return o, np.take_along_axis(d, o, 1)
+decs = trimesh.util.concatenate([q['m'] for q in M] + [core_d])
+ao_scene = RayMeshIntersector(trimesh.util.concatenate([decs, mirrored(decs)]))
+def ao(v, n, nd=96, far=70.0):
+    D = dirs_n(nd); acc = np.zeros(len(v)); tot = np.zeros(len(v))
+    for d in D:
+        c = n @ d; idx = np.where(c > 0.08)[0]
+        o = v[idx] + n[idx] * 0.9
+        loc, ir, _ = ao_scene.intersects_location(o, np.broadcast_to(d, (len(idx), 3)), multiple_hits=False)
+        occl = np.zeros(len(idx)); dd = np.linalg.norm(loc - o[ir], axis=1); occl[ir] = np.clip(1 - dd / far, 0, 1) ** 0.7
+        acc[idx] += c[idx] * (1 - occl); tot[idx] += c[idx]
+    return acc / np.maximum(tot, 1e-6)
+WF = os.path.join(OUT, '..', 'weights.npz')
+def bone_weights(V):   # 右半身の頂点 → 上位4本の骨と重み
+    z_ = np.load(WF); W_ = z_['W']; c = ((np.asarray(V) - z_['org']) / z_['H']).T
+    w = np.stack([ndi.map_coordinates(W_[..., j], c, order=1, mode='nearest') for j in range(W_.shape[-1])], 1)
+    o = np.argsort(-w, 1)[:, :4]; w = np.take_along_axis(w, o, 1); w[w < 0.02] = 0; w /= w.sum(1, keepdims=True)
+    q = np.round(w * 255).astype(int); q[:, 0] += 255 - q.sum(1); return o.astype(np.uint8), q.astype(np.uint8)
+def pack(name, V, N, F, r1, r2, mid, w1, w2, meat, aov, s, t):
+    if os.path.exists(WF):
+        jo, we = bone_weights(V); jo.tofile(OUT + '/%s.jnt' % name); we.tofile(OUT + '/%s.wts' % name)
+    bad = np.isnan(N).any(1); N = N.copy(); N[bad] = [0, -1, 0]
+    V = V.astype(np.float32); N = N.astype(np.float32)
+    A = np.stack([r1, r2, mid, np.zeros_like(r1)], 1).astype(np.uint8)
+    B = np.stack([w1, w2, meat, aov], 1); B = np.round(np.clip(B, 0, 1) * 255).astype(np.uint8)
+    C = np.stack([np.round(np.clip(s, -8000, 8000) * 4), np.round(np.clip(t, 0, 1) * 32767)], 1).astype(np.int16)
+    np.savez(os.path.join(OUT, name + '.npz'), V=V, N=N, F=F.astype(np.uint32), A=A, B=B, C=C)
+    V.tofile(OUT + '/%s.pos' % name); N.tofile(OUT + '/%s.nrm' % name); F.astype(np.uint32).tofile(OUT + '/%s.idx' % name); A.tofile(OUT + '/%s.reg' % name); B.tofile(OUT + '/%s.wgt' % name); C.tofile(OUT + '/%s.fib' % name)
+    log(name, 'v', len(V), 'f', len(F))
+V, N, F, R, ID, S_, T_, ME, ED = [], [], [], [], [], [], [], [], []
+off = 0
+for q in M:
+    nv = len(q['m'].vertices); V.append(q['m'].vertices); N.append(q['n']); F.append(q['m'].faces + off); off += nv
+    R.append(np.full(nv, q['r'])); ID.append(np.full(nv, q['id'])); S_.append(q['s']); T_.append(q['t']); ME.append(q['meat']); ED.append(q['edge'] * (smoothstep(1150, 1172, q['m'].vertices[:, 2]) if q['k'] == 'FJ1446' else 1.0))
+V, N, F = np.vstack(V), np.vstack(N), np.vstack(F); R, ID, S_, T_, ME, ED = map(np.concatenate, (R, ID, S_, T_, ME, ED))
+o, d = nearest2(V, None)
+same = (o[:, 0] == R); r2 = np.where(same, o[:, 1], o[:, 0]); d2 = np.where(same, d[:, 1], d[:, 0])
+aom = ao(V, N); log('ao muscles')
+pack('muscles', V, N, F, np.where(R == NONE, 0, R), r2, ID, np.where(R == NONE, 0, (0.30 + 0.70 * ME) * (0.45 + 0.55 * ED)), np.exp(-(d2 / 9.0) ** 2) * 0.30, ME, aom, S_, T_)
+def finen(m, fine, sig):
+    v = np.asarray(m.vertices); a = vnormals(m); b = fine(v, sig); b[(a * b).sum(1) < 0.2] = 0; n = a * 0.25 + b; n[np.abs(v[:, 0]) < 0.01, 0] = 0; return n / np.linalg.norm(n, axis=1, keepdims=True)
+V, N = np.asarray(core_d.vertices), finen(core_d, fine_core, 4.0)
+o, d = nearest2(V, None); z = np.zeros(len(V))
+pack('core', V, N, core_d.faces, o[:, 0], o[:, 1], z, np.exp(-(d[:, 0] / 13.0) ** 2) * 0.8, np.exp(-(d[:, 1] / 13.0) ** 2) * 0.5, z, ao(V, N), z, z)
+V, N = np.asarray(sk_d.vertices), fine_skin(np.asarray(sk_d.vertices), 3.5)
+N[np.abs(V[:, 0]) < 0.01, 0] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
+o, d = nearest2(V, None); z = np.zeros(len(V))
+pack('skin', V, N, sk_d.faces, o[:, 0], o[:, 1], z, np.exp(-(np.maximum(d[:, 0] - 5, 0) / 20.0) ** 2), np.exp(-(np.maximum(d[:, 1] - 5, 0) / 20.0) ** 2) * 0.7, z, np.ones(len(V)), z, z)
+json.dump(dict(regions=REGIONS, muscles={q['id']: [q['k'], q['r']] for q in M}, center={REGIONS[r]: np.vstack([q['m'].vertices for q in M if q['r'] == r]).mean(0).round(1).tolist() for r in range(len(REGIONS))}), open(OUT + '/meta.json', 'w'))
+log('done')
