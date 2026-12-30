@@ -41,11 +41,21 @@ test('下限に届かない: 1日目は同じ重さ、2日続けば5%、3日以�
   const one = bench([10, ...same(2, 60, 7)], miss(3));
   assert.deepEqual(pick(one), [60, 6, 10, 2, 'same']);
   const two = bench([17, ...same(2, 60, 7)], miss(10), miss(3));
-  assert.deepEqual(pick(two), [55, 6, 10, 2, 'down'], '60 の5%引き 57 → 刻みで 55');
+  assert.deepEqual(pick(two), [55, 7, 10, 2, 'down'], '60 の5%引き 57 → 刻みで 55。届かなくなる前の日にできた7回から');
   assert.equal(two.reason, '2回続けて6回に届かなかったので −5kg');
   const three = bench(miss(17), miss(10), miss(3));
   assert.deepEqual(pick(three), [52.5, 6, 10, 2, 'down'], '60 の10%引き 54 → 52.5');
   assert.equal(three.reason, '3回続けて6回に届かなかったので −7.5kg');
+});
+
+test('届かずに軽くしたとき、できていた回数より、ずっと少ない回数からやり直させない', () => {
+  const miss = ago => [ago, [60, 5], [60, 4]];
+  const after = kg => bench([24, ...same(3, kg, 10)], [17, ...same(3, kg, 10)], miss(10), miss(3));
+  assert.deepEqual(pick(after(57.5)).slice(0, 2), [55, 10]);
+  assert.deepEqual(pick(after(50)).slice(0, 2), [55, 6], '55kg より軽い日の回数は、当てにしない');
+  const SIDE = { primary: 'delt_side', secondary: [] };
+  const raise = log('ダンベルサイドレイズ', [24, ...same(3, 8, 17)], [17, ...same(3, 8, 17)], [10, [10, 9], [10, 8]], [3, [10, 9], [10, 7]]);
+  assert.deepEqual(pick(nextTarget(raise, 'ダンベルサイドレイズ', SIDE, 'muscle', NOW)), [8, 15, 17, 2, 'down']);
 });
 
 test('下限に届かない: 重さを変えたら数え直す。間に別の重さの日があれば、そこで切れる', () => {

@@ -45,7 +45,7 @@ export function nextTarget(
   const band = bandAt(goal, kind, usual, kg, step);
 
   const target = (toKg: number, toReps: number, reason: string): NextTarget => ({
-    kg: toKg, reps: toReps, repsHi: toKg > 0 ? bandAt(goal, kind, usual, toKg, step).hi : REPS_MAX,
+    kg: toKg, reps: toReps, repsHi: toKg > 0 ? bandAt(goal, kind, usual, toKg, step).top : REPS_MAX,
     sets: clamp(last.working.length, MIN_SETS, MAX_SETS),
     change: toKg > kg ? 'up' : toKg < kg ? 'down' : 'same',
     reason,
@@ -60,13 +60,17 @@ export function nextTarget(
   const layoff = gap >= LAYOFF_DAYS && !usedToGaps;
 
   if (kg === 0) { // 自重
-    if (layoff) return target(0, Math.min(REPS_MAX, least), `${gap}日ぶりなので、前と同じ${Math.min(REPS_MAX, least)}回から`);
+    const again = Math.min(REPS_MAX, least);
+    if (layoff) return target(0, again, `${gap}日ぶりなので、前と同じ${again}回から`);
     if (least >= REPS_MAX) return target(0, REPS_MAX, `前回 ${REPS_MAX}回できたので、重りを足すのも手`);
     return target(0, least + 1, oneMore);
   }
   if (layoff) {
     const lighter = ease(kg, gap >= LONG_LAYOFF_DAYS ? EASE_MORE : EASE, step);
-    if (lighter === null) return target(kg, Math.min(least, band.lo), `${gap}日ぶりなので、${Math.min(least, band.lo)}回から`);
+    if (lighter === null) { // これより軽い重さがない
+      const fewer = Math.min(least, band.lo);
+      return target(kg, fewer, `${gap}日ぶりなので、${fewer}回から`);
+    }
     const { lo, hi } = bandAt(goal, kind, usual, lighter, step);
     return target(lighter, clamp(least, lo, hi), `${gap}日ぶりなので、少し軽く`);
   }
@@ -75,18 +79,22 @@ export function nextTarget(
     if (misses < MISSES_TO_EASE) return target(kg, band.lo, `前回 ${reps.join('・')}回。まず${band.lo}回${each}`);
     const lighter = ease(kg, misses >= MISSES_TO_EASE_MORE ? EASE_MORE : EASE, step);
     if (lighter === null) return target(kg, least + 1, oneMore); // これより軽い重さがない
-    return target(lighter, bandAt(goal, kind, usual, lighter, step).lo, `${misses}回続けて${band.lo}回に届かなかったので −${kgText(kg - lighter)}kg`);
+    // 届かなくなる前の日に、その重さ以上でできていた回数から（8kg を17回できた人に、8kg を10回からやり直させない）
+    const { lo, hi } = bandAt(goal, kind, usual, lighter, step);
+    const okDay = days[days.length - 1 - misses];
+    const ok = okDay && mainSets(okDay);
+    return target(lighter, ok && ok.kg >= lighter ? clamp(Math.min(...ok.reps), lo, hi) : lo,
+      `${misses}回続けて${band.lo}回に届かなかったので −${kgText(kg - lighter)}kg`);
   }
-  const baseHi = isCoarse(kg, step) ? band.hi - EXTRA_REPS : band.hi;
   const lastRpe = rpeValue(last.working.filter(s => s.kg === kg).pop()?.rpe);
-  if (least >= baseHi && lastRpe !== null && lastRpe >= ALL_OUT_RPE) {
-    return target(kg, Math.min(least, band.hi), `前回は最後がぎりぎり（RPE ${lastRpe}）だったので、もう一度`);
+  if (least >= band.hi && lastRpe !== null && lastRpe >= ALL_OUT_RPE) {
+    return target(kg, Math.min(least, band.top), `前回は最後がぎりぎり（RPE ${lastRpe}）だったので、もう一度`);
   }
-  if (least >= band.hi) {
+  if (least >= band.top) {
     const heavier = round2(kg + step);
     return target(heavier, bandAt(goal, kind, usual, heavier, step).lo, `前回 ${kgText(kg)}kg を${reps.length > 1 ? '全部' : ''}${least}回できたので +${kgText(step)}kg`);
   }
-  if (least >= baseHi) return target(kg, least + 1, `刻みが大きいので、全部${band.hi}回まで回数を増やす`);
+  if (least >= band.hi) return target(kg, least + 1, `刻みが大きいので、全部${band.top}回まで回数を増やす`);
   return target(kg, least + 1, oneMore);
 }
 
@@ -95,14 +103,17 @@ const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.m
 /** 刻み1つが、1回に上げてよい幅を超えるか（軽いダンベルなど） */
 const isCoarse = (kg: number, step: number): boolean => kg > 0 && step > kg * MAX_RAISE + 1e-9;
 
-/** その重さでの回数の帯。hi は「全セットここまでできたら、次は重くする」回数 */
-function bandAt(goal: Goal, kind: ExerciseKind, usual: number | null, kg: number, step: number): RepRange {
-  if (!isCoarse(kg, step)) return repRange(goal, kind, usual);
+/** その重さでの回数の帯。top は「全セットここまでできたら、次は重くする」回数（ふつうは上限の hi と同じ） */
+function bandAt(goal: Goal, kind: ExerciseKind, usual: number | null, kg: number, step: number): RepRange & { top: number } {
+  if (!isCoarse(kg, step)) {
+    const range = repRange(goal, kind, usual);
+    return { ...range, top: range.hi };
+  }
   // 刻みが大きい種目は、上限より2回多くできるまで増やす。その増やした分で帯までずらすと、いつまでも重くならないので、ずらさない
   const table = repRange(goal, kind, null);
   const { lo, hi } = repRange(goal, kind, usual !== null && usual <= table.hi + EXTRA_REPS ? Math.min(usual, table.hi) : usual);
   // 一度に大きく重くなるので、上げた直後は、目的の帯の下限から始める
-  return { lo: Math.min(lo, table.lo), hi: Math.min(REPS_MAX, hi + EXTRA_REPS) };
+  return { lo: Math.min(lo, table.lo), hi, top: Math.min(REPS_MAX, hi + EXTRA_REPS) };
 }
 
 /** その日の基準の重さ（いちばん多く使った重さ。同じ数なら重いほう）と、その重さでの回数 */
