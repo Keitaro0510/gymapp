@@ -1,0 +1,19 @@
+# 3Dの体の出典
+
+`body.glb` は、次のデータを加工して作りました。
+
+> BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International
+
+- 配布元: [BodyParts3D（LSDB Archive）](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html)
+- ライセンス: [利用許諾のページ](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html)（2025-02-27 更新のもの）・[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)
+- 改変と再配布ができる。条件は、上の1行の表示と、改変したことを示すこと
+
+## 変えた所
+
+- 右半身だけを取り出し、左は表示するときに鏡で写す
+- 皮ふは外側の面だけにし、細部をなくして、なめらかなマネキンのようにした
+- 筋肉は、外から見える面だけを残し、三角形を減らした。アプリの14の部位に分けた
+- もとのデータに広背筋がないので、下の筋肉と骨の表面から形を起こした。腹は1枚に張り直した
+- 骨と筋肉をまとめて、すき間を埋める下地（芯）を作った
+
+作り方のスクリプトは [tools/avatar/](../../tools/avatar/) にある。`body.glb` を配るときは、上の1行の表示をアプリの画面と README にも出す。
