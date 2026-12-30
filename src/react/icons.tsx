@@ -51,6 +51,7 @@ const ICONS = {
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;
+export const ICON_NAMES = Object.keys(ICONS) as IconName[];
 
 /** 線の絵。読み上げない（意味は、横の字か、ボタンの label で伝える） */
 export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {

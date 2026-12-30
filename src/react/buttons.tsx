@@ -28,7 +28,7 @@ export function IconButton({ name, label, className = '', size = 24, ...rest }: 
 
 /** 2〜4つから1つを選ぶ切り替え。白い板がすべる。wide で幅いっぱい */
 export function Seg<T extends string>({ value, options, onChange, label, wide, className = '' }: {
-  value: T; options: readonly { value: T; label: string }[]; onChange(v: T): void; label: string; wide?: boolean; className?: string;
+  value: T; options: readonly { value: NoInfer<T>; label: string }[]; onChange(v: NoInfer<T>): void; label: string; wide?: boolean; className?: string;
 }) {
   const at = options.findIndex(o => o.value === value);
   return (
