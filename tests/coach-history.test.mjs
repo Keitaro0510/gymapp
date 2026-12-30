@@ -111,7 +111,7 @@ test('中央値・いちばん多く使った重さ・いつもの回数', () =>
   assert.equal(mainWeight([set('a', 65, 3), set('a', 60, 8)]), 65, '同じ数なら重いほう');
   assert.equal(mainWeight([set('a', 60, 8), set('a', 65, 3)]), 65);
   assert.equal(mainWeight([]), 0);
-  const days = exerciseDays([12, 12, 12, 6, 6, 6, 6].map((reps, i) => ({ date: at(2026, 11, 1 + i), sets: [set('a', 50, reps), set('a', 20, 30)] })), 'a');
+  const days = exerciseDays([12, 12, 12, 12, 12, 6, 6, 6, 6].map((reps, i) => ({ date: at(2026, 11, 1 + i), sets: [set('a', 50, reps), set('a', 20, 30)] })), 'a');
   assert.equal(usualReps(days), 6, '直近4回だけを見る。ウォームアップの30回は入れない');
   assert.equal(usualReps([]), null);
 });

@@ -278,6 +278,10 @@ test('セットを消して戻す: 元の位置に戻る。2回押しても増�
   removeSet(y.id)();
   removeSet(x[0].id)();
   assert.deepEqual(reps(), [8, 7, 6, 5]);
+  start();
+  const [late, early] = [bench(60, 3, T0 + HOUR), bench(60, 2, T0)];
+  removeSet(late.id)();
+  assert.deepEqual(draftStore.get().sets.slice(-2).map(s => s.id), [late.id, early.id], '時計が戻っていても、入力した順のまま');
   assert.equal(removeSet('ない'), null);
 });
 
@@ -370,8 +374,10 @@ test('捨てて、元に戻す。そのあとに入力した分も残る', () =>
   assert.equal(storage.map.has(KEY), false);
   undo();
   assert.deepEqual(draftStore.get(), before);
+  removeSet(before.sets[0].id);
   undo();
-  assert.deepEqual(draftStore.get(), before);
+  assert.equal(draftStore.get().sets.length, 0, '2回目は何もしない');
+  bench(60, 8);
   const again = discardDraft();
   bench(20, 10, T0 + 9 * MIN);
   again();
@@ -396,15 +402,15 @@ test('ログアウトしても、入力中の記録は消えない。同じ人�
 });
 
 test('別の人が入ったら、混ぜない。前の人の分は残っている', () => {
-  const s = bench(60, 8);
-  const undoRemove = removeSet(s.id);
-  undoRemove();
-  const undo = removeSet(s.id);
+  bench(40, 10);
+  const undoDiscard = discardDraft();
+  const undo = removeSet(bench(60, 8).id);
   bench(65, 5);
   state.currentUser = { id: 'u2' };
   loadDraft();
   assert.deepEqual(draftStore.get(), EMPTY);
   undo();
+  undoDiscard();
   assert.deepEqual(draftStore.get(), EMPTY, '前の人の「元に戻す」は効かない');
   bench(20, 10);
   assert.equal(JSON.parse(storage.map.get('gym:u2:draft')).sets.length, 1);
