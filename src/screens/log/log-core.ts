@@ -168,7 +168,7 @@ export function bodySide(levels: Levels): 'front' | 'back' {
 // ---------- 休憩 ----------
 
 /** 休憩が終わったことを、これだけの間は出しておく */
-const OVER_MS = 10 * 60e3;
+export const OVER_MS = 10 * 60e3;
 
 /** on は休憩中、over は休憩が終わったところ */
 export function restPhase(rest: Rest | null, now: number): 'none' | 'on' | 'over' {

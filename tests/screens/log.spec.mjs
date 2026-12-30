@@ -388,7 +388,54 @@ test.describe('レスト', () => {
     await expect(page.getByText(/レスト終わり/)).toHaveCount(0);
   });
 
-  test('ほかのタブにいる間に終わったら、知らせて、記録にもどれる。もどるまでに終わっていたら、鳴らさない', async ({ page }) => {
+  /** 音と、画面を消さない頼みを数える */
+  const watch = page => page.addInitScript(() => {
+    window.beeps = 0; window.locks = 0;
+    const make = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () { window.beeps++; return make.call(this); };
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => {
+      window.locks++;
+      const lock = new EventTarget();
+      lock.release = async () => { window.locks--; lock.dispatchEvent(new Event('release')); };
+      return lock;
+    } } });
+  });
+  const beeps = page => page.evaluate(() => window.beeps);
+  const locks = page => page.evaluate(() => window.locks);
+
+  test('終わりに音が鳴る。設定で切れる。記録している間は画面を消さず、終えたらやめる', async ({ page }) => {
+    await watch(page);
+    await open(page, { tab: 'log' });
+    await pick(page, 'ラットプルダウン');
+    expect(await locks(page)).toBe(0);
+    await record(page);
+    expect(await locks(page)).toBe(1);
+    await page.clock.runFor(151_000);
+    await expect.poll(() => beeps(page)).toBe(3);
+    await expect(page.locator('.log-flash')).toHaveCount(1);
+    await page.evaluate(() => localStorage.setItem('gym:sound', '0'));
+    await page.reload();
+    await expect(page.locator('h1')).toHaveText('ラットプルダウン');
+    await expect.poll(() => locks(page)).toBe(1);
+    await record(page);
+    await page.clock.runFor(151_000);
+    await expect(page.getByText(/レスト終わり/)).toBeVisible();
+    expect(await beeps(page)).toBe(0);
+    await save(page);
+    await expect.poll(() => locks(page)).toBe(0);
+  });
+
+  test('アプリを閉じている間に終わっていたら、鳴らさない。画面には、終わってからの時間が出る', async ({ page }) => {
+    await watch(page);
+    await openWith(page, { startedAt: NOW - 200e3, ex: 'ラットプルダウン', sets: [set('a', 'ラットプルダウン', 40, 10, NOW - 200e3)], rest: { startedAt: NOW - 200e3, endsAt: NOW - 50e3 } });
+    await expect(page.getByText(/レスト終わり \+0:5\d/)).toBeVisible();
+    await expect(page.locator('.log-water')).not.toHaveAttribute('data-on');
+    await page.clock.runFor(5000);
+    expect(await beeps(page)).toBe(0);
+    await expect(page.locator('.log-flash')).toHaveCount(0);
+  });
+
+  test('ほかのタブにいる間に終わったら、知らせて、記録にもどれる', async ({ page }) => {
     await open(page, { tab: 'log' });
     await pick(page, 'ラットプルダウン');
     await record(page);

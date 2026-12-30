@@ -95,12 +95,16 @@
 
   /* ---------- 自己ベスト ---------- */
   /* 下のボタン（.log-act と .log-next）の上まで */
-  .log > .log-record { position: absolute; inset: 0 0 132px; z-index: 4; overflow: hidden; background: radial-gradient(100% 70% at 50% 42%, rgb(16 72 170 / .98), rgb(5 24 64 / .98)); mask-image: linear-gradient(#000 88%, transparent); animation: log-record 2s both; }
+  .log > .log-record { position: absolute; inset: 0 0 132px; z-index: 4; overflow: hidden; background: radial-gradient(100% 70% at 50% 42%, rgb(16 72 170 / .98), rgb(5 24 64 / .98)); mask-image: linear-gradient(#000 calc(100% - 40px), transparent); animation: log-record 2s both; }
   @keyframes log-record { 0%, 100% { opacity: 0; } 8%, 88% { opacity: 1; } }
+  /* 絵の下のふちに透ける「次は…」は、出ている間だけ隠す */
+  .log-after { transition: opacity .16s; }
+  .log:has(> .log-record) .log-after { opacity: 0; }
   /* その部位が、上から40%の所に来るように置く */
   .log-record-body { position: absolute; top: 40%; left: 50%; width: 370px; aspect-ratio: 600 / 1380; transform: translate(-50%, calc(-1 * var(--y))); animation: log-zoom 2s var(--ease-out) both; }
   @keyframes log-zoom { from { scale: .92; } }
-  .log-record-text { position: absolute; inset: auto 0 0; padding: 90px 20px 44px; text-align: center; background: linear-gradient(transparent, rgb(5 21 54 / .82) 42%); font-size: 15px; color: var(--color-ice); }
+  .log-record-text { position: absolute; inset: auto 0 0; padding: 90px 20px 52px; text-align: center; background: linear-gradient(transparent, rgb(5 21 54 / .82) 42%); font-size: 15px; color: var(--color-ice); }
+  .log-record-text:first-child { top: 0; display: flex; flex-direction: column; justify-content: center; background: none; } /* 部位が決まっていない種目 */
   .log-record-text p:first-child { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 19px; font-weight: 600; color: #fff; }
   .log-record-number { display: block; margin: 2px 0; font-size: min(104px, 14dvh); color: #fff; }
   .log-record-text p:nth-of-type(2) { font-size: 17px; font-weight: 600; color: #fff; }
@@ -150,6 +154,7 @@
   .log-best { margin-top: 14px; font-size: 14px; color: var(--color-ice); }
   .log-best h2, .log-done h2 { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600; color: #fff; }
   .log-best p { padding: 4px 0; }
+  .log-best span { display: inline-block; }
   .log-best b { margin-right: 10px; font-weight: 600; color: #fff; }
   .log-done { margin-top: 18px; }
   .log-done > div { display: flex; flex-wrap: wrap; gap: 0 18px; }

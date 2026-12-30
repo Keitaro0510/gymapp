@@ -5,7 +5,7 @@ import type { MenuPart } from '../../coach/types.ts';
 import { addExerciseChanges } from '../../gym-rows.ts';
 import { DEFAULT_PARTS } from '../../muscles.ts';
 import { openOverlay } from '../../navigation.ts';
-import { Chip, formatNumber, Icon, Sheet, toast, useAppState, useNow, useStore } from '../../react/index.ts';
+import { Chip, formatNumber, GhostButton, Icon, Sheet, toast, useAppState, useNow, useStore } from '../../react/index.ts';
 import { draftStore, selectExercise } from '../../session.ts';
 import { state } from '../../state.ts';
 import { formatDaysAgo, daysBetween } from '../../stats.ts';
@@ -65,7 +65,7 @@ export function ExerciseList({ onPicked = () => {} }: { onPicked?(): void }) {
       {shown.map(r => <Pick key={r.id} row={r} current={r.name === ex} today={today} onPick={() => { selectExercise(r.name); onPicked(); }} />)}
       {isNew && <button type="button" className="row log-add" onClick={() => addAndSelect(typed, onPicked)}><Icon name="plus" size={22} /><span className="row-title">「{typed}」を新しい種目として足す</span></button>}
       {open && suggested.length > 0 && <>
-        <p className="log-list-head">{rows.length ? 'まだ足していない種目' : '最初の種目を選びましょう。あとから、いくつでも足せます'}</p>
+        <p className="log-list-head">{rows.length ? 'まだ足していない種目' : '最初の種目を選びましょう。あとから足せます'}</p>
         {suggested.map(name => {
           const p = partOfDefault(name);
           return (
@@ -82,5 +82,11 @@ export function ExerciseList({ onPicked = () => {} }: { onPicked?(): void }) {
 }
 
 export function PickSheet({ open, onClose }: { open: boolean; onClose(): void }) {
-  return <Sheet open={open} onClose={onClose} title="種目を選ぶ" className="log-tall"><ExerciseList onPicked={onClose} /></Sheet>;
+  const { plan } = useStore(draftStore);
+  return (
+    <Sheet open={open} onClose={onClose} title="種目を選ぶ" className="log-tall">
+      <ExerciseList onPicked={onClose} />
+      {!plan.length && <GhostButton small icon="list" className="my-5" onClick={() => { onClose(); openOverlay({ kind: 'menu' }); }}>今日のメニューを組む</GhostButton>}
+    </Sheet>
+  );
 }

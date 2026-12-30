@@ -18,9 +18,9 @@ export const restEndStore: Store<number> = createStore(0);
 
 let audio: AudioContext | null = null;
 
-/** ボタンを押したときに呼ぶ。iPhone は、押したときに音を使えるようにしておかないと、あとで鳴らせない */
-export function unlockSound(): void {
-  if (!settingsStore.get().sound) return;
+/** iPhone は、画面を押したときに音を使えるようにしておかないと、あとで鳴らせない。休憩中に、どこかを押したら準備する（「セットを記録」を押したときも） */
+function readySound(): void {
+  if (!settingsStore.get().sound || !watched || watched.endsAt <= Date.now()) return;
   try {
     audio ??= new AudioContext();
     if (audio.state !== 'running') void audio.resume().catch(() => {});
@@ -110,6 +110,7 @@ export function watchRest(): void {
     void keepAwake();
   });
   settingsStore.subscribe(() => { void keepAwake(); });
+  document.addEventListener('click', readySound);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') wait(); // 離れている間、iPhone は時計を止める。今の時刻に合わせ直す
     void keepAwake();

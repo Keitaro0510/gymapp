@@ -52,7 +52,7 @@ export function FinishSheet({ open, onClose, onEdit }: { open: boolean; onClose(
       </div>
       {best.length > 0 && <section className="log-best">
         <h2><Icon name="trophy" size={20} />自己ベスト</h2>
-        {best.map(b => <p key={b.ex}><b>{b.ex}</b>{b.text}</p>)}
+        {best.map(b => <p key={b.ex}><b>{b.ex}</b><span>{b.text}</span></p>)}
       </section>}
       {sum.exercises.map(e => (
         <section key={e.ex} className="log-done">

@@ -18,11 +18,11 @@ import { formatClock } from '../../timer-core.ts';
 import { KG_MAX, REPS_MAX, useEntry } from './entry.ts';
 import { ExerciseList, PickSheet } from './exercise-list.tsx';
 import { FinishSheet } from './finish-sheet.tsx';
-import { dayText, itemText, lastLine, minutesText, nextStep, recordsOf, restPhase, setText, stepsOf, totals } from './log-core.ts';
+import { dayText, itemText, lastLine, minutesText, nextStep, OVER_MS, recordsOf, restPhase, setText, stepsOf, totals } from './log-core.ts';
 import { LengthSheet } from './length-sheet.tsx';
 import { PlanSheet } from './plan-sheet.tsx';
 import { Countdown, Effort, RestOver, RestWater, SmallCountdown } from './rest-view.tsx';
-import { restEndStore, unlockSound } from './rest.ts';
+import { restEndStore } from './rest.ts';
 import { RecordFlash } from './record-flash.tsx';
 import { SetSheet } from './set-sheet.tsx';
 import { StaleSheet } from './stale-sheet.tsx';
@@ -108,7 +108,7 @@ function SetView({ draft, ex, onFinish, onEdit }: { draft: Draft; ex: string; on
   const done = Boolean(step?.full) && more !== spot;
 
   // 休憩
-  const now = useMoments(rest?.endsAt ?? 0, (rest?.endsAt ?? 0) + 10 * 60e3 + 1);
+  const now = useMoments(rest?.endsAt ?? 0, (rest?.endsAt ?? 0) + OVER_MS + 1);
   const phase = restPhase(rest, now), on = phase === 'on';
   const face = on && (!peek || done) ? 'rest' : done ? 'done' : 'entry';
   const bar = done ? 'done' : face;
@@ -124,7 +124,6 @@ function SetView({ draft, ex, onFinish, onEdit }: { draft: Draft; ex: string; on
     } catch { toast('重さと回数を、もう一度確かめてください'); }
   };
   const onRecord = (): void => {
-    unlockSound();
     if (entry.kg > 0 || bodyweight) record();
     else void confirmDialog({ title: '0kg のまま記録しますか？', body: '重さを使わない種目なら、そのままどうぞ', ok: '自重で記録' }).then(ok => { if (ok) record(); });
   };
@@ -213,7 +212,7 @@ function SetView({ draft, ex, onFinish, onEdit }: { draft: Draft; ex: string; on
       <div className="log-act">
         <div inert={bar !== 'entry'}><PrimaryButton onClick={guard(onRecord)}>セットを記録</PrimaryButton></div>
         <div className="log-pair" inert={bar !== 'rest'}>
-          <GhostButton onClick={guard(() => { unlockSound(); addRest(30); })}>+30秒</GhostButton>
+          <GhostButton onClick={guard(() => addRest(30))}>+30秒</GhostButton>
           <GhostButton onClick={guard(skipRest)}>とばす</GhostButton>
         </div>
         <div className="log-pair wide" inert={bar !== 'done'}>
