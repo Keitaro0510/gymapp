@@ -32,7 +32,7 @@ export function start(): void {
   initAuth({
     supa,
     ui: {
-      showLogin: () => loginStore.set('login'),
+      showLogin() { hideBanner(); loginStore.set('login'); },
       hideLogin: () => loginStore.set('app'),
       updateSyncStatus: notifyChange,
       renderFirst() {
