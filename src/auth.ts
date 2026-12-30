@@ -1,6 +1,6 @@
 // ログインと起動の流れ。作りは maney-app の src/auth.ts と同じ。
 // - ログインの状態は maney-app と共有する（保存キーが同じ。src/env.ts）。maney-app でログイン済みなら、ここでもログイン済みになる
-// - DOM には触らず、src/main.ts から渡す AuthUi だけを呼ぶ
+// - DOM には触らず、src/bootstrap.ts から渡す AuthUi だけを呼ぶ
 import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import type { Op, Server } from './data.ts';
 import { state } from './state.ts';
@@ -27,7 +27,7 @@ export interface AuthDeps {
 type Deps = Required<AuthDeps>;
 let deps: Deps | null = null;
 
-/** 起動するときに src/main.ts が1回呼ぶ（テストは何度でも呼んでよい） */
+/** 起動するときに src/bootstrap.ts が1回呼ぶ（テストは何度でも呼んでよい） */
 export function initAuth(d: AuthDeps): void {
   deps = { currentUrl: () => globalThis.location.origin + globalThis.location.pathname, ...d };
 }
@@ -60,7 +60,7 @@ export async function startWithUser(user: User): Promise<void> {
   ui.afterSync();
 }
 
-/** アプリを開いたとき（src/main.ts が最後に1回呼ぶ） */
+/** アプリを開いたとき（src/bootstrap.ts が最後に1回呼ぶ） */
 export async function loadData(): Promise<void> {
   const { supa, ui } = need();
   const { data: { session } } = await supa.auth.getSession();

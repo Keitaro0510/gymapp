@@ -1,48 +1,63 @@
-// 画面とコードのつなぎのテスト: ボタンの名前の打ち間違い・index.html の決まりごとを見張る
+// 画面とコードのつなぎのテスト: index.html・マニフェスト・画面のコードの決まりごとを見張る（画面の動きは tests/screens/）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
-const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const root = new URL('../', import.meta.url);
+const read = path => readFileSync(new URL(path, root), 'utf8');
 const html = read('index.html');
-const main = read('src/main.ts');
-const sources = readdirSync(new URL('../src/screens/', import.meta.url)).map(f => read(`src/screens/${f}`));
+/** src/ の .ts と .tsx（開発用の src/dev/ は除く） */
+const sources = readdirSync(new URL('src/', root), { recursive: true })
+  .filter(f => /\.tsx?$/.test(f) && !f.startsWith('dev'))
+  .map(f => ({ file: `src/${f}`, code: read(`src/${f}`) }));
 
-const handlerNames = [...main.matchAll(/^\s*'([a-z-]+)':/gm)].map(m => m[1]);
-
-test('画面のボタン（data-action）は、すべて main.ts に受け手がある', () => {
-  const used = new Set([...[html, ...sources].join('\n').matchAll(/data-action="([a-z-]+)"/g)].map(m => m[1]));
-  assert.ok(used.size > 10);
-  for (const name of used) assert.ok(handlerNames.includes(name), `${name} の受け手が main.ts にありません`);
+test('モジュールの入口は src/main.tsx だけ', () => {
+  assert.deepEqual([...html.matchAll(/<script type="module" src="([^"]+)"/g)].map(m => m[1]), ['src/main.tsx']);
 });
 
-test('main.ts の受け手には、画面で使われていないものがない', () => {
-  const used = new Set([...[html, ...sources].join('\n').matchAll(/data-action="([a-z-]+)"/g)].map(m => m[1]));
-  for (const name of handlerNames) assert.ok(used.has(name), `${name} はどの画面からも呼ばれていません`);
+test('起動しないときの備え: 前の版を開く・読み込み直すがあり、アプリの JavaScript より先に動く', () => {
+  assert.match(html, /<a href="\.\/old\/">前の版を開く<\/a>/);
+  assert.match(html, /onclick="location\.reload\(\)">読み込み直す</);
+  assert.equal([...html.matchAll(/<script>/g)].length, 1, '直接書くスクリプトは、備えの1つだけ');
+  assert.ok(html.indexOf('<script>') < html.indexOf('<script type="module"'));
+  assert.match(read('src/app.tsx'), /window\.__started = true/, '起動できた印を付ける');
 });
 
-test('index.html に onclick などの直接の書き込みはない', () => {
-  assert.doesNotMatch(html, /\son(click|change|input)=/);
-  assert.doesNotMatch(html, /<script(?![^>]*src=)/, 'インラインの script は置かない');
-  assert.doesNotMatch(html, /<style/, '見た目は css/app.css に置く');
+test('manifest とアイコンは、Vite に触らせない（名前が変わると、ホーム画面のアプリが壊れる）', () => {
+  assert.match(html, /<link rel="manifest" href="manifest\.json" vite-ignore>/);
+  assert.match(html, /<link rel="apple-touch-icon" href="icon-192\.png" vite-ignore>/);
 });
 
-test('モジュールの入口は src/main.ts だけ', () => {
-  assert.deepEqual([...html.matchAll(/<script type="module" src="([^"]+)"/g)].map(m => m[1]), ['src/main.ts']);
+test('地の色は「深い青」: theme-color・manifest・index.html・src/styles/app.css でそろえる', () => {
+  const manifest = JSON.parse(read('manifest.json'));
+  const color = '#04122e';
+  assert.equal(manifest.theme_color, color);
+  assert.equal(manifest.background_color, color);
+  assert.equal(manifest.start_url, './index.html', '始まりの場所は変えない（ホーム画面に置いてあるアプリと同じ）');
+  assert.ok(html.includes(`<meta name="theme-color" content="${color}">`));
+  assert.ok(html.includes(`html { background: ${color};`));
+  assert.ok(read('src/styles/app.css').includes(`--color-deep: ${color};`));
 });
 
-test('下のナビのタブは、すべて対応する画面がある', () => {
-  const tabs = [...html.matchAll(/data-action="tab" data-tab="([a-z]+)"/g)].map(m => m[1]);
-  assert.deepEqual(tabs, ['log', 'cal', 'hist', 'ex', 'stats']);
-  for (const t of tabs) assert.match(html, new RegExp(`id="sec-${t}"`));
+test('外のファイルを読み込まない（フォント・画像・解析）', () => {
+  assert.doesNotMatch(html, /(?:src|href)="(?:https?:)?\/\//);
+  assert.doesNotMatch(read('src/styles/app.css'), /url\(["']?https?:|@import ["']https?:/);
 });
 
-test('main.ts と画面が使う要素の id は、すべて index.html にある', () => {
-  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
-  const code = [main, ...sources].join('\n');
-  const used = [...code.matchAll(/(?:byId(?:<[^>]*>)?\(|renderRedStats\()'([a-z-]+)'[),]/g)].map(m => m[1]);
-  assert.ok(used.length > 20);
-  // 画面を描くときに作る要素（種目の部位の編集フォーム・種目の詳細シートの入力欄）は、index.html にはない
-  const dynamic = new Set(['mus-primary', 'ex-notes', 'ex-video', 'ex-error']);
-  for (const id of used.filter(id => !dynamic.has(id))) assert.ok(ids.has(id), `#${id} が index.html にありません`);
+test('画面の中で alert・confirm・prompt を使わない（confirmDialog・toast を使う）', () => {
+  for (const { file, code } of sources) assert.doesNotMatch(code, /(?<![\w.'])(?:window\.)?(?:alert|confirm|prompt)\(/, file);
+});
+
+test('.ts の import には拡張子がある（Node がそのまま読むため）', () => {
+  for (const { file, code } of sources) {
+    for (const [, from] of code.matchAll(/(?:from|import)\s*\(?'(\.{1,2}\/[^']+)'/g)) assert.match(from, /\.(ts|tsx|css|glb|webp|json)$/, `${file}: ${from}`);
+  }
+});
+
+test('部品（src/react/index.ts）は、すべて README に使い方がある', () => {
+  const readme = read('src/react/README.md');
+  const names = [...read('src/react/index.ts').matchAll(/export \{ ([^}]+) \}/g)]
+    .flatMap(m => m[1].split(',').map(s => s.trim())).filter(n => !n.startsWith('type '));
+  assert.ok(names.length > 20);
+  for (const n of names) assert.ok(readme.includes(`\`${n}`) || readme.includes(`<${n}`), `${n} の使い方が README にありません`);
 });
