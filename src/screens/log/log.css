@@ -51,6 +51,16 @@
   .log-peek { padding: 0 16px; border-radius: 22px; background: rgb(4 22 62 / .42); }
   .log-peek:active { transform: translateX(-50%) scale(.94); }
   .log-rest, .log-turn { align-items: center; text-align: center; }
+  .log-rest-label { flex: none; margin-top: auto; font-size: 16px; }
+  .log-rest > :last-child { flex: none; margin-bottom: auto; }
+  /* いま記録したセットのきつさ。一覧のすぐ下に置く */
+  .log-effort { flex: none; width: 100%; padding-top: 4px; }
+  .log-effort > div { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+  .log-effort > div > span { flex: none; margin-right: 3px; }
+  .log-effort .chip { flex: 1; min-width: 0; min-height: 44px; padding: 0; font-size: 19px; font-weight: 400; letter-spacing: 0; background: rgb(4 22 62 / .42); }
+  .log-effort .chip[aria-pressed="true"] { background: #e2f0ff; }
+  .log-effort .icon-btn { flex: none; margin-right: -10px; color: #dcecff; }
+  .log-effort p { margin-top: 5px; font-size: 13px; text-align: left; color: #dcecff; }
   .log-count { flex: 0 1 200px; min-height: 0; width: 100%; container-type: size; display: grid; place-items: center; }
   .log-count b { font-size: min(44cqw, 92cqh, 190px); }
   .log-count b[data-length="4"] { font-size: min(40cqw, 92cqh); }
@@ -83,6 +93,18 @@
   .log-flash { opacity: 0; background: radial-gradient(90% 60% at 50% 55%, rgb(190 224 255 / .75), rgb(120 180 255 / .25)); animation: log-flash .62s ease-in-out 3; }
   @keyframes log-flash { 45% { opacity: 1; } }
 
+  /* ---------- 自己ベスト ---------- */
+  /* 下のボタン（.log-act と .log-next）の上まで */
+  .log > .log-record { position: absolute; inset: 0 0 132px; z-index: 4; overflow: hidden; background: radial-gradient(100% 70% at 50% 42%, rgb(16 72 170 / .98), rgb(5 24 64 / .98)); mask-image: linear-gradient(#000 88%, transparent); animation: log-record 2s both; }
+  @keyframes log-record { 0%, 100% { opacity: 0; } 8%, 88% { opacity: 1; } }
+  /* その部位が、上から40%の所に来るように置く */
+  .log-record-body { position: absolute; top: 40%; left: 50%; width: 370px; aspect-ratio: 600 / 1380; transform: translate(-50%, calc(-1 * var(--y))); animation: log-zoom 2s var(--ease-out) both; }
+  @keyframes log-zoom { from { scale: .92; } }
+  .log-record-text { position: absolute; inset: auto 0 0; padding: 90px 20px 44px; text-align: center; background: linear-gradient(transparent, rgb(5 21 54 / .82) 42%); font-size: 15px; color: var(--color-ice); }
+  .log-record-text p:first-child { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 19px; font-weight: 600; color: #fff; }
+  .log-record-number { display: block; margin: 2px 0; font-size: min(104px, 14dvh); color: #fff; }
+  .log-record-text p:nth-of-type(2) { font-size: 17px; font-weight: 600; color: #fff; }
+
   /* ---------- 種目を選ぶ ---------- */
   .log-search { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 25px; border: 1px solid rgb(160 205 255 / .3); background: var(--color-well); color: var(--color-ice); }
   .log-search input { flex: 1; min-width: 0; height: 50px; background: none; outline: none; color: var(--color-snow); appearance: none; }
@@ -100,6 +122,23 @@
 
   /* ---------- シート ---------- */
   .log-tall { height: 88%; }
+  .log-edit .sheet-title small { margin-left: 12px; font-size: 15px; font-weight: 400; color: var(--color-ice); }
+  .log-edit .dial { height: 104px; }
+  .log-edit .dial-num b { font-size: 68px; }
+  .log-edit .dial-num b.long { font-size: 54px; }
+  .log-edit .dial-num b.words { font-size: 40px; }
+  .log-edit .pm { width: 64px; height: 64px; }
+  .log-label { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 14px; color: var(--color-ice); }
+  .log-label span { font-size: 13px; }
+  .log-edit .chip { min-width: 54px; font-family: var(--font-num); font-size: 18px; }
+  .log-length-chip { font-size: 20px; font-weight: 400; letter-spacing: 0; }
+  .log-plan { display: flex; align-items: center; border-bottom: 1px solid var(--color-line); }
+  .log-plan .row { flex: 1; min-width: 0; border: 0; }
+  .log-plan .icon-btn { flex: none; margin-right: -12px; }
+  .log-plan[data-full] .row-title { color: var(--color-ice); }
+  .log-plan-count { flex: none; display: flex; align-items: center; gap: 8px; color: #bfe0ff; }
+  .log-plan-count .num { font-size: 24px; color: #fff; }
+  .log-plan-count small { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--color-ice); }
   .log-sum { display: flex; align-items: center; gap: 22px; margin: 10px 0 6px; }
   .log-sum-body { flex: none; width: 112px; }
   .log-sum-big { display: block; font-size: clamp(44px, 15vw, 64px); }
@@ -116,3 +155,4 @@
   .log-done > div { display: flex; flex-wrap: wrap; gap: 0 18px; }
   .log-done .num { min-height: 44px; font-size: 19px; font-weight: 400; letter-spacing: 0; }
 }
+@media (prefers-reduced-motion: reduce) { .log > .log-record { animation: none; } }

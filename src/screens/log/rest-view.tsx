@@ -1,9 +1,9 @@
 // 休憩: 青い水が満ちて、残りに合わせて下がる。残りは、いつも今の時刻との差で出す
 import { useLayoutEffect, useRef } from 'react';
-import { Water } from '../../react/index.ts';
-import type { Rest } from '../../session.ts';
+import { Chip, IconButton, Water } from '../../react/index.ts';
+import { updateSet, type DraftSet, type Rest } from '../../session.ts';
 import { formatClock } from '../../timer-core.ts';
-import { countdownText, restLevel } from './log-core.ts';
+import { countdownText, restLevel, rpeText } from './log-core.ts';
 import { useSeconds } from './use-time.ts';
 
 const FILL_MS = 480;
@@ -58,4 +58,19 @@ export function SmallCountdown({ endsAt }: { endsAt: number }) {
 /** 休憩が終わってからの時間 */
 export function RestOver({ endsAt }: { endsAt: number }) {
   return <p className="log-over" role="status">レスト終わり <span className="num">+{formatClock(useSeconds(endsAt) - endsAt)}</span></p>;
+}
+
+/** いま記録したセットのきつさ。1回押すと付き、もう一度押すと外れる */
+export function Effort({ set, other, onMemo }: { set: DraftSet; other: boolean; onMemo(): void }) {
+  const about = other ? `${set.ex}の最後のセット。` : ''; // 次の種目に移ったあとも、付けられる
+  return (
+    <div className="log-effort">
+      <div role="group" aria-label={`${set.ex}の、いま記録したセットのきつさ`}>
+        <span>きつさ</span>
+        {[6, 7, 8, 9, 10].map(v => <Chip key={v} className="num" selected={set.rpe === v} aria-label={`きつさ ${v}、${rpeText(v)}`} onClick={() => updateSet(set.id, { rpe: set.rpe === v ? null : v })}>{v}</Chip>)}
+        <IconButton name="note" label="いまのセットのメモを書く" className={set.note ? 'log-has' : ''} onClick={onMemo} />
+      </div>
+      <p>{about}{set.rpe === null ? '6は「あと4回できた」、10は「もう限界」' : `${set.rpe}: ${rpeText(set.rpe)}`}</p>
+    </div>
+  );
 }

@@ -2,10 +2,13 @@
 // - 入力中の記録（セット・メニュー・休憩）は src/session.ts が持ち、変えるたびに端末に保存する。ここは、それを見て描くだけ
 // - 休憩の終わりの合図と、画面を消さない見張りは、画面の外で動く（rest.ts）
 import './log.css';
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { preloadStill } from '../../avatar/avatar-still.tsx';
 import { exerciseDays } from '../../coach/history.ts';
 import { nextTarget } from '../../coach/progression.ts';
+import { newRecord } from '../../coach/records.ts';
 import { exerciseTraits } from '../../coach/traits.ts';
+import type { NewRecord } from '../../coach/types.ts';
 import { FormButton } from '../../forms/form-page.tsx';
 import { openOverlay } from '../../navigation.ts';
 import { confirmDialog, Dial, GhostButton, Icon, IconButton, NumberPad, PrimaryButton, Screen, toast, useAppState, useNow, useStore } from '../../react/index.ts';
@@ -16,8 +19,13 @@ import { KG_MAX, REPS_MAX, useEntry } from './entry.ts';
 import { ExerciseList, PickSheet } from './exercise-list.tsx';
 import { FinishSheet } from './finish-sheet.tsx';
 import { dayText, itemText, lastLine, minutesText, nextStep, recordsOf, restPhase, setText, stepsOf, totals } from './log-core.ts';
-import { Countdown, RestOver, RestWater, SmallCountdown } from './rest-view.tsx';
+import { LengthSheet } from './length-sheet.tsx';
+import { PlanSheet } from './plan-sheet.tsx';
+import { Countdown, Effort, RestOver, RestWater, SmallCountdown } from './rest-view.tsx';
 import { restEndStore, unlockSound } from './rest.ts';
+import { RecordFlash } from './record-flash.tsx';
+import { SetSheet } from './set-sheet.tsx';
+import { StaleSheet } from './stale-sheet.tsx';
 import { useMoments, useSeconds } from './use-time.ts';
 
 export function LogScreen() {
@@ -28,6 +36,8 @@ export function LogScreen() {
   return <>
     {draft.ex === null ? <StartView draft={draft} onFinish={finish} /> : <SetView draft={draft} ex={draft.ex} onFinish={finish} onEdit={setEditing} />}
     <FinishSheet open={finishing} onClose={() => setFinishing(false)} onEdit={setEditing} />
+    <SetSheet id={editing} onClose={() => setEditing(null)} />
+    <StaleSheet />
   </>;
 }
 
@@ -67,13 +77,15 @@ function SetView({ draft, ex, onFinish, onEdit }: { draft: Draft; ex: string; on
   const settings = useStore(settingsStore), unsaved = useStore(draftUnsavedStore);
   const today = useNow();
   const { sets, plan, rest } = draft;
-  const [picking, setPicking] = useState(false);
+  const [sheet, setSheet] = useState<'pick' | 'plan' | 'length' | null>(null);
   const [pad, setPad] = useState<'kg' | 'reps' | null>(null);
   /** 「もう1セット」を押した所（種目とセット数）。その間は、次の種目をすすめない */
   const [more, setMore] = useState('');
   /** 休憩のまま、数字を直している */
   const [peek, setPeek] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
+  /** いま知らせている自己ベスト */
+  const [best, setBest] = useState<NewRecord | null>(null);
 
   // 種目のこと
   const parts = partsByName.get(ex), info = exerciseInfos.find(e => e.name === ex);
@@ -108,26 +120,32 @@ function SetView({ draft, ex, onFinish, onEdit }: { draft: Draft; ex: string; on
     try {
       const set = logSet({ ex, ...entry, restSec });
       setMore(''); setPeek(false); setAdded(set.id);
+      setBest(newRecord(workouts, sets, set));
     } catch { toast('重さと回数を、もう一度確かめてください'); }
   };
   const onRecord = (): void => {
     unlockSound();
     if (entry.kg > 0 || bodyweight) record();
-    else void confirmDialog({ title: '0kg のまま記録しますか？', body: '重さを使わない種目なら、このまま記録できます。', ok: '自重で記録' }).then(ok => { if (ok) record(); });
+    else void confirmDialog({ title: '0kg のまま記録しますか？', body: '重さを使わない種目なら、そのままどうぞ', ok: '自重で記録' }).then(ok => { if (ok) record(); });
   };
   const addSet = (): void => { setMore(spot); setPeek(false); };
 
+  useEffect(preloadStill, []); // 自己ベストの体の絵を、先に読んでおく
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { list.current?.scrollTo(0, list.current.scrollHeight); }, [ex, mine.length]);
 
-  const n = mine.length + 1;
-  const reason = mine.length ? null : step?.item.reason ?? target?.reason;
+  const n = mine.length + 1, lastSet = sets.at(-1);
+  const reason = mine.length ? null : step?.item.reason ?? target?.reason ?? (bodyweight ? null : '10回くらいで、あと2回できそうな重さから始めましょう');
   const chars = [...ex].reduce((w, c) => w + (/[\x20-\x7e｡-ﾟ]/.test(c) ? .58 : 1), 0);
-  const sum = totals(sets);
+  const sum = totals(sets), left = steps.filter(s => !s.full).length;
+  /** いちばん下の行（押すとメニュー。メニューがなければ、種目を選ぶ） */
+  const below = !plan.length ? ['種目を替える', '種目を選ぶ']
+    : done || !left ? ['今日のメニュー', left ? `あと${left}種目` : '全部終わりました']
+      : next ? ['次の種目', `${next.item.ex} ${next.item.kg <= 0 && next.item.change === 'first' ? '（はじめて）' : itemText(next.item)}`] : ['今日のメニュー', 'これが最後の種目です'];
   return (
     <Screen
       scroll={false} className={`log ${on ? 'resting' : ''}`}
-      title={<button type="button" className="log-name" style={{ '--chars': chars } as CSSProperties} aria-label={`${ex}。押すと種目を替える`} onClick={() => setPicking(true)}><span>{ex}</span><Icon name="down" size={18} /></button>}
+      title={<button type="button" className="log-name" style={{ '--chars': chars } as CSSProperties} aria-label={`${ex}。押すと種目を替える`} onClick={() => setSheet('pick')}><span>{ex}</span><Icon name="down" size={18} /></button>}
       right={<FinishButton draft={draft} onClick={onFinish} />}
     >
       <RestWater rest={on ? rest : null} />
@@ -157,7 +175,7 @@ function SetView({ draft, ex, onFinish, onEdit }: { draft: Draft; ex: string; on
           {step ? <span>{n <= step.item.sets ? `${on ? 'このあと' : 'いま'}（全${step.item.sets}セット）` : '追加のセット'}</span>
             : target ? <button type="button" className="log-target" aria-pressed={entry.kg === target.kg && entry.reps === target.reps} onClick={() => setEntry({ kg: target.kg, reps: target.reps })}>目安 {setText(target)}</button>
               : <span>{on ? 'このあと' : 'いま'}</span>}
-          <span className="log-length"><Icon name="timer" size={18} />{formatClock(restSec * 1000)}</span>
+          <button type="button" className="log-length" aria-label={`休憩の長さ ${formatClock(restSec * 1000)}`} onClick={() => setSheet('length')}><Icon name="timer" size={18} />{formatClock(restSec * 1000)}</button>
         </div>
         {reason && <p className="log-reason">{reason}</p>}
       </div>
@@ -171,7 +189,8 @@ function SetView({ draft, ex, onFinish, onEdit }: { draft: Draft; ex: string; on
         </div>
         <div className="log-face log-rest" inert={face !== 'rest'}>
           {on && rest && <>
-            <p className="text-16">レスト</p>
+            {lastSet && <Effort set={lastSet} other={lastSet.ex !== ex} onMemo={() => onEdit(lastSet.id)} />}
+            <p className="log-rest-label">レスト</p>
             <Countdown endsAt={rest.endsAt} />
             {done
               ? <p className="text-16">{next ? `次は ${next.item.ex} ${itemText(next.item)}` : 'メニューは、これで全部です'}</p>
@@ -204,13 +223,16 @@ function SetView({ draft, ex, onFinish, onEdit }: { draft: Draft; ex: string; on
             : <PrimaryButton onClick={guard(onFinish)}>記録を終える</PrimaryButton>}
         </div>
       </div>
-      <button type="button" className="log-next" onClick={() => setPicking(true)}>
-        <span className="min-w-0"><small>次の種目</small><b className="truncate">{next ? `${next.item.ex} ${itemText(next.item)}` : '種目を選ぶ'}</b></span><Icon name="next" size={22} />
+      <button type="button" className="log-next" onClick={() => setSheet(plan.length ? 'plan' : 'pick')}>
+        <span className="min-w-0"><small>{below[0]}</small><b className="truncate">{below[1]}</b></span><Icon name="next" size={22} />
       </button>
 
+      {best && <RecordFlash key={added} record={best} parts={parts} onDone={() => setBest(null)} />}
       <NumberPad open={pad !== null} title={pad === 'reps' ? '回数' : '重さ'} unit={pad === 'reps' ? '回' : 'kg'} value={pad === 'reps' ? entry.reps : entry.kg} decimals={pad === 'kg'} onClose={() => setPad(null)}
         onDone={v => { setEntry(pad === 'reps' ? { reps: Math.max(1, v) } : { kg: v }); setPad(null); }} />
-      <PickSheet open={picking} onClose={() => setPicking(false)} />
+      <PickSheet open={sheet === 'pick'} onClose={() => setSheet(null)} />
+      <PlanSheet open={sheet === 'plan'} onClose={() => setSheet(null)} onPick={() => setSheet('pick')} />
+      <LengthSheet open={sheet === 'length'} onClose={() => setSheet(null)} ex={ex} kind={kind} />
     </Screen>
   );
 }
