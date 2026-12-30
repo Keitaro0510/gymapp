@@ -52,5 +52,28 @@
 - `<Icon name size>` … 線の絵。名前は `icons.tsx`。足すときはそこに1行足す
 - `toast('保存しました', { label: '元にもどす', onClick })` … 上に短く出る知らせ
 - `await confirmDialog({ title, body, ok: '消す', danger: true })` … 確かめの画面。`true` なら実行
+- `installStore` … ホーム画面に追加できるときだけ、始める関数が入る（`src/navigation.ts`。Android の Chrome など。iPhone では null のまま）
 - `useNow()` … 今日（日をまたぐと変わる）。`useNow(60_000)` … 今の時刻（1分ごと）
 - `useStore(store)` … `createStore`・`src/navigation.ts` の入れ物を読む
+
+## 画面のテスト（`tests/screens/`）
+
+架空の記録（18種目・45回）と偽の Supabase で、アプリを本物のブラウザで動かします。本物には通信しません。`npm run test:screens`、1つだけなら `npm run test:screens -- log`。ほかの作業フォルダと同時に動かすときは `SCREENS_PORT` を変えます（開発サーバーは、その 1000 上を使う）。
+
+```js
+import { test, expect, open, goTab, expectTidy } from './app.mjs';
+
+test('…', async ({ page, server }) => {
+  await open(page, { tab: 'log' });                       // ログイン済み・2026年11月12日 19:30
+  await expectTidy(page);                                 // はみ出し・字の大きさ・押せる大きさ
+  server.offline = true;                                  // 圏外にする
+  expect(server.tables.gym_workouts).toHaveLength(45);    // サーバーに入ったもの
+});
+```
+
+- 画面ごとに `tests/screens/<画面>.spec.mjs` を足す。公開と同じ形のビルドで動く。アプリの中の関数を直接呼びたいときは `<名前>.dev.spec.mjs` にすると、開発サーバーで動く（`page.evaluate(() => import('/src/sync.ts'))`）
+- 時計は 19:30 で止まっている。進めたいとき（休憩の時計など）は `test.use({ flowing: true })` と `page.clock.fastForward(ミリ秒)`
+- 指の動きは `drag(page, [[x, y], …])`・`press(page, ボタン, ミリ秒)`。端末に保存した値は `stored(page, 'outbox')`
+- `server.editElsewhere(表, id, 行)` … 別の端末が先に変えたことにする（競合）。`server.refuseNext` … 次の保存を断る
+- 横に動かして見る所（札の列など）には `data-scroll-x` を付ける。付いていない所が右にはみ出すと `expectTidy` が失敗する
+- 画面の誤り・知らない通信が1つでもあると失敗する。わざと起こすときは `test.use({ allowErrors: /…/ })`
