@@ -7,8 +7,9 @@ import { DEFAULT_PARTS } from '../src/muscles.ts';
 import { addManyChanges, candidates, matchesText, restoreChanges } from '../src/screens/exercise/add.ts';
 import { notesChanges, videoChanges } from '../src/screens/exercise/detail.ts';
 import { dropIndex, moved, reorderChanges } from '../src/screens/exercise/order.ts';
+import { durationText, without } from '../src/screens/exercise/pace-core.ts';
 import { bestOf, dateText, runsText } from '../src/screens/exercise/recent.ts';
-import { partLevels, sideOf, toggleSecondary, withPrimary } from '../src/screens/exercise/parts-edit.ts';
+import { partLevels, sameParts, sideOf, toggleSecondary, withPrimary } from '../src/screens/exercise/parts-edit.ts';
 
 let n = 0;
 const newId = () => `new-${++n}`;
@@ -129,6 +130,8 @@ test('部位を選ぶ: 主と同じ部位は、補助から外す。もう一度
   assert.deepEqual(toggleSecondary(p, 'abs').secondary, ['delt_front', 'triceps', 'abs']);
   assert.deepEqual(toggleSecondary(p, 'triceps').secondary, ['delt_front']);
   assert.deepEqual(toggleSecondary(p, 'chest'), p, '主の部位は、補助に選べない');
+  assert.ok(sameParts(p, { primary: 'chest', secondary: ['triceps', 'delt_front'] }));
+  assert.ok(!sameParts(p, { primary: 'chest', secondary: ['triceps'] }) && !sameParts(p, { ...p, primary: null }));
 });
 
 test('体の光り方: 主は1、補助は0.5。向きは、主の部位がよく見えるほう', () => {
@@ -180,4 +183,11 @@ test('メモと動画のリンクは、変えた列だけを送る。検査は�
   assert.throws(() => videoChanges(r, 'a', 'javascript:alert(1)'), /動画のリンク/);
   const old = { gym_exercises: [ex('b', '列がない古い行', 0)] };
   assert.deepEqual([...notesChanges(old, 'b', ''), ...videoChanges(old, 'b', '')], []);
+});
+
+test('秒の書き方と、種目ごとの値を消した写し', () => {
+  assert.deepEqual([45, 60, 90, 120, 150, 600].map(durationText), ['45秒', '1分', '1分30秒', '2分', '2分30秒', '10分']);
+  const map = { a: 1, b: 2 };
+  assert.deepEqual(without(map, 'a'), { b: 2 });
+  assert.deepEqual([map, without(map, 'ない')], [{ a: 1, b: 2 }, { a: 1, b: 2 }]);
 });

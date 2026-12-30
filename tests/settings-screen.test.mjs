@@ -4,14 +4,10 @@ import assert from 'node:assert/strict';
 import { buildBackup, parseBackup } from '../src/backup.ts';
 import { applyChanges } from '../src/data.ts';
 import { importChanges, newWorkouts, rowsToView } from '../src/gym-rows.ts';
-import { averageDays, durationText, importPlan, syncSummary } from '../src/screens/settings/summary.ts';
+import { averageDays, importPlan, syncSummary } from '../src/screens/settings/summary.ts';
 
 const set = (ex, kg, reps, rpe = null, note = '') => ({ ex, kg, reps, rpe, note });
 const w = (date, ...sets) => ({ date: new Date(date).toISOString(), sets });
-
-test('秒の書き方', () => {
-  assert.deepEqual([45, 60, 90, 120, 150, 600].map(durationText), ['45秒', '1分', '1分30秒', '2分', '2分30秒', '10分']);
-});
 
 test('週の平均: 終わった4週で数える（今週は途中なので入れない）。始めたばかりなら、始めた週から', () => {
   const now = new Date(2026, 11, 31, 12); // 木曜。今週は 12/28 から

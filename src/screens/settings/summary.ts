@@ -5,12 +5,6 @@ import type { AppState } from '../../state.ts';
 import { daysBetween, periodSeries, periodStart } from '../../stats.ts';
 import type { SetEntry, Workout } from '../../types.ts';
 
-/** 45秒・1分・1分30秒 */
-export function durationText(sec: number): string {
-  const m = Math.floor(sec / 60), s = Math.round(sec % 60);
-  return `${m ? `${m}分` : ''}${s || !m ? `${s}秒` : ''}`;
-}
-
 /** 終わった週（最大 weeks 週）の、トレーニングした日数の平均。始めたばかりなら、始めた週から数える。終わった週がまだなければ null */
 export function averageDays(workouts: readonly Workout[], now: Date, weeks = 4): number | null {
   let first = Infinity;
