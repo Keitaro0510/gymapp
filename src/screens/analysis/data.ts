@@ -7,7 +7,7 @@ import type { ExerciseDay, PartsByName, VolumeBand } from '../../coach/types.ts'
 import { weeklySets } from '../../coach/weekly-sets.ts';
 import { groupShares, muscleLoadRange, muscleShares } from '../../load.ts';
 import { MUSCLE_LABEL, type Muscle } from '../../muscles.ts';
-import { addDays, bestSeries, daysBetween, formatDiff, muscleGaps, percentile90, periodStart, shiftPeriod, volume, type PeriodComparison, type PeriodKind } from '../../stats.ts';
+import { addDays, bestSeries, formatDiff, muscleGaps, percentile90, periodStart, shiftPeriod, volume, type PeriodComparison, type PeriodKind } from '../../stats.ts';
 import type { Workout } from '../../types.ts';
 
 const startOfDay = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -245,6 +245,3 @@ export function recapEntries(workouts: readonly Workout[], now: Date): RecapEntr
   if (month) out.push({ period: 'month', start: dayKey(month), label: `${month.getMonth() + 1}月のふり返り` });
   return out;
 }
-
-/** 最後にやってから何日（端末の日付で） */
-export const daysAgo = (d: Date, now: Date): number => daysBetween(d, now);

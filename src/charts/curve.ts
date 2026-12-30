@@ -53,15 +53,3 @@ export function areaPath(p: readonly Pt[], base: number): string {
  * 横と縦を別々に広げても丸のままで、いくつあっても1つの要素で済む
  */
 export const dotsPath = (p: readonly Pt[]): string => p.map(q => `M${num(q.x)} ${num(q.y)}h0`).join('');
-
-/** 線の上の、x の所の高さ */
-export function yAt(p: readonly Pt[], x: number): number {
-  if (!p.length) return 0;
-  let i = p.findIndex(q => q.x > x) - 1;
-  if (i === -2) i = p.length - 2; // いちばん右の点か、その先
-  if (i < 0) return at(p, 0).y;
-  const m = slopes(p), a = at(p, i), b = at(p, i + 1), h = b.x - a.x;
-  if (h <= 0) return b.y;
-  const s = Math.min(1, (x - a.x) / h), r = 1 - s;
-  return (1 + 2 * s) * r * r * a.y + s * r * r * h * (m[i] as number) + s * s * (3 - 2 * s) * b.y - s * s * r * h * (m[i + 1] as number);
-}
