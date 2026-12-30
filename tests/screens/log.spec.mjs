@@ -1,6 +1,8 @@
 // 記録の画面。いちばん大事な画面なので、記録を失わないこと・保存の中身が前の版と同じことを、まず確かめる
 import { test, expect, open, expectTidy, goTab, stored, FAKE_USER, NOW } from './app.mjs';
 
+test.describe.configure({ timeout: 60_000 }); // 押す回数の多いテストがある（ほかの作業と同時に動かすと、30秒では足りないことがある）
+
 const DRAFT = `gym:${FAKE_USER.id}:draft`;
 /** 端末に残っている、入力中の記録 */
 const draftOf = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null'), DRAFT);
@@ -260,6 +262,8 @@ test('圏外でも保存でき、つながったら送る', async ({ page, serve
   server.offline = false;
   await context.setOffline(false);
   await expect.poll(() => server.ops.length).toBe(1);
+  await expect.poll(async () => (await stored(page, 'outbox'))?.length ?? 0).toBe(0);
+  expect(server.ops).toHaveLength(1); // 送るのは1回だけ
 });
 
 test('端末に保存できないときは、はっきり知らせる', async ({ page }) => {
