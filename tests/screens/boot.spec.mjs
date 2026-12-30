@@ -5,7 +5,7 @@ const help = page => page.locator('#boot-help');
 const APP_JS = /\/assets\/index-[^/]+\.js$/;
 
 test.describe('アプリの JavaScript が読めないとき', () => {
-  test.use({ allowErrors: [/Failed to load resource/] });
+  test.use({ allowErrors: /Failed to load resource/ });
   test('すぐに案内が出て、前の版を開ける', async ({ page }) => {
     await page.route(APP_JS, (route, request) => (request.url().includes('/old/') ? route.continue() : route.fulfill({ status: 404, body: '' })));
     await page.goto('./');

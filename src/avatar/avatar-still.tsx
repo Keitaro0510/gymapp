@@ -9,7 +9,10 @@ import type { Side } from './avatar.ts';
 import type { Palette } from './body.ts';
 import { FRAME } from './frame.ts';
 import { CURVES, STILL, stillUrl } from './still/data.ts';
-import type { Box } from './still/data.ts';
+import type { Box, StillMuscle } from './still/data.ts';
+
+export type { Side } from './avatar.ts';
+export type { Palette } from './body.ts';
 
 const SIDES: readonly Side[] = ['front', 'back'];
 export const COVER: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%' };
@@ -34,6 +37,12 @@ export function describeLevels(levels: Levels, palette: Palette): string {
   }
   const lit = list.filter(m => m.v > 0).sort((a, b) => b.v - a.v);
   return lit.length ? `体の図。${text(lit)}` : '体の図。光っている部位はありません';
+}
+
+/** その部位が、広く見える向き（自己ベストの演出などで、どちらを見せるか） */
+export function sideFor(muscles: readonly Muscle[]): Side {
+  const area = (side: Side) => muscles.reduce((sum, m) => sum + (STILL[side].muscles[m]?.area ?? 0), 0);
+  return area('back') > area('front') ? 'back' : 'front';
 }
 
 export function useReducedMotion(): boolean {
@@ -64,17 +73,51 @@ export function preloadStill(): void {
 
 const place = (b: Box): CSSProperties => ({ position: 'absolute', left: `${b[0]}%`, top: `${b[1]}%`, width: `${b[2]}%`, height: `${b[3]}%`, maxWidth: 'none', pointerEvents: 'none' });
 
-/** 絵を1枚。読めるまでは透明で、読めたら、なめらかに現れる */
+/** 絵を1枚。読めるまでは透明で、読めたら、なめらかに現れる。decoding="sync" は、裏返したときや3Dから戻ったときに、一瞬抜けて見えないように（Safari） */
 function Picture(p: { name: string; box: Box; opacity: number; still: boolean; onState?(ok: boolean): void }): JSX.Element {
   const [ready, setReady] = useState(false);
-  return <img src={stillUrl(p.name)} alt="" draggable={false} style={{ ...place(p.box), opacity: ready ? p.opacity : 0, transition: p.still ? 'none' : 'opacity .6s cubic-bezier(.2,.7,.3,1)' }}
+  return <img src={stillUrl(p.name)} alt="" decoding="sync" draggable={false} style={{ ...place(p.box), opacity: ready ? p.opacity : 0, transition: p.still ? 'none' : 'opacity .6s cubic-bezier(.2,.7,.3,1)' }}
     onLoad={() => { setReady(true); p.onState?.(true); }} onError={() => p.onState?.(false)} />;
+}
+
+const FLASH_MS = 2300;
+/** 自己ベストの光。部位の中を下から上へ光の帯が走り抜けてから、強く灯って、戻る（3Dの flash と同じ時間） */
+function Burst(p: { side: Side; muscle: Muscle; art: StillMuscle; still: boolean }): JSX.Element {
+  const root = useRef<HTMLDivElement>(null), name = (kind: string) => stillUrl(`${p.side}-${p.muscle}-${kind}`), mask = `url("${name('warm')}")`;
+  useEffect(() => {
+    const box = root.current;
+    if (!box) return;
+    let gone = false;
+    const images = [...box.querySelectorAll('img')], running: Animation[] = [];
+    const play = () => {
+      if (gone) return;
+      const run = (kind: string, frames: Keyframe[], options: KeyframeAnimationOptions) => { for (const el of box.querySelectorAll(`[data-kind="${kind}"]`)) running.push(el.animate(frames, options)); };
+      if (!p.still) run('band', [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 1, transform: 'translateY(-318%)' }], { duration: 700, easing: 'cubic-bezier(.4,.1,.5,1)' });
+      const lit = { duration: FLASH_MS, easing: 'linear' };
+      run('heat', [{ opacity: 0 }, { opacity: 0.1, offset: 0.2 }, { opacity: 1, offset: 0.33 }, { opacity: 0.9, offset: 0.42 }, { opacity: 0.3, offset: 0.72 }, { opacity: 0 }], lit);
+      run('glow', [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.34 }, { opacity: 0.35, offset: 0.6 }, { opacity: 0, offset: 0.9 }, { opacity: 0 }], lit);
+    };
+    // 絵が読めてから始める。読めなくても、待ち続けない
+    void Promise.race([Promise.all(images.map(i => i.decode().catch(() => {}))), new Promise(done => { setTimeout(done, 700); })]).then(play);
+    return () => { gone = true; for (const a of running) a.cancel(); };
+  }, [p.still]);
+  const hidden = { opacity: 0, willChange: 'opacity' };
+  return (
+    <div ref={root} style={{ ...COVER, pointerEvents: 'none' }}>
+      <img data-kind="heat" src={name('warm')} alt="" style={{ ...place(p.art.warm), ...hidden }} />
+      <img data-kind="heat" src={name('hot')} alt="" style={{ ...place(p.art.hot), ...hidden }} />
+      <img data-kind="glow" src={name('hot')} alt="" style={{ ...place(p.art.hot), ...hidden, filter: 'blur(9px) saturate(1.3) brightness(1.15)', mixBlendMode: 'screen' }} />
+      <div style={{ ...place(p.art.warm), overflow: 'hidden', maskImage: mask, maskSize: '100% 100%', WebkitMaskImage: mask, WebkitMaskSize: '100% 100%' }}>
+        <i data-kind="band" style={{ position: 'absolute', left: 0, right: 0, top: '100%', height: '46%', opacity: 0, willChange: 'transform', background: 'linear-gradient(transparent, rgba(240,80,40,.7) 22%, #ff9a4a 38%, #ffefd0 50%, #ff9a4a 62%, rgba(240,80,40,.7) 78%, transparent)' }} />
+      </div>
+    </div>
+  );
 }
 
 const HEAT = 'rgb(238,74,37)', COOL = 'rgb(169,210,255)';
 
 /** 前か後ろの、1面 */
-function Face(p: { side: Side; levels: Levels; palette: Palette; selected: Muscle | null; still: boolean; onReady(): void }): JSX.Element {
+function Face(p: { side: Side; levels: Levels; palette: Palette; selected: Muscle | null; flash: Flash | null; still: boolean; onReady(): void }): JSX.Element {
   const { side, palette } = p, art = STILL[side], rest = palette === 'recovery';
   const [base, setBase] = useState<boolean | null>(null);
   // 一度でも使った絵だけを置く（使わない部位の分は、読み込みを待たせない）
@@ -101,16 +144,18 @@ function Face(p: { side: Side; levels: Levels; palette: Palette; selected: Muscl
       <Picture name={side} box={art.base} opacity={1} still={p.still} onState={ok => { setBase(ok); p.onReady(); }} />
       {layer('dim', art.dim)}
       {parts.map(([m, a]) => (['cool', 'warm', 'hot'] as const).map(kind => layer(`${m}-${kind}`, a[kind])))}
+      {p.flash && parts.map(([m, a]) => p.flash?.muscles.includes(m) && <Burst key={`${p.flash.key}-${m}`} side={side} muscle={m} art={a} still={p.still} />)}
       <svg viewBox={`0 0 ${FRAME.width} ${FRAME.height}`} style={COVER} aria-hidden="true">
         <path d={art.outline} data-part="" fill="rgb(38,104,214)" stroke={COOL} strokeWidth={2} style={{ opacity: drawn ? 0.4 : 0, transition: 'opacity .5s' }} />
         {parts.map(([m, a]) => {
           const show = drawn || lostParts.has(rest ? `${m}-cool` : `${m}-warm`);
           return <path key={m} d={a.path} data-part={m} fill={rest ? COOL : HEAT} style={{ opacity: show ? clean(p.levels[m]) * 0.85 : 0, transition: 'opacity .5s' }} />;
         })}
-        <g style={{ opacity: chosen ? 1 : 0, transition: p.still ? 'none' : 'opacity .25s', pointerEvents: 'none' }}>
-          <path d={art.outline + last.current} fillRule="evenodd" fill="rgba(4,18,46,.42)" />
-          <path d={last.current} fill="rgba(190,225,255,.14)" stroke="rgb(214,235,255)" strokeWidth={3} strokeLinejoin="round" />
-        </g>
+      </svg>
+      {/* 選んだ部位: ほかを沈めて、その部位を少し明るく（ぼかしは svg 全体に掛ける。Safari は、中の g には掛けられない） */}
+      <svg viewBox={`0 0 ${FRAME.width} ${FRAME.height}`} aria-hidden="true" style={{ ...COVER, opacity: chosen ? 1 : 0, transition: p.still ? 'none' : 'opacity .25s', pointerEvents: 'none', filter: 'blur(2.5px)' }}>
+        <path d={art.outline + last.current} fillRule="evenodd" fill="rgba(4,18,46,.34)" />
+        <path d={last.current} fill="rgba(190,225,255,.12)" />
       </svg>
     </>
   );
@@ -130,7 +175,7 @@ function partAt(root: Element, x: number, y: number): Muscle | null | undefined 
   return here === '' ? null : undefined;
 }
 
-/** 自己ベストの光。key が変わるたびに、1回光る */
+/** 自己ベストの光。key が変わるたびに1回光る（渡したまま出したときも、1回光る） */
 export interface Flash { muscles: readonly Muscle[]; key: number }
 
 export interface StillProps {
@@ -143,8 +188,17 @@ export interface StillProps {
   flash?: Flash | null;
 }
 
-/** 体だけ（読み上げの説明なし）。AvatarView は、これを3Dの下に敷く */
-export function StillBody(p: StillProps): JSX.Element {
+/** 体だけ（読み上げの説明なし）。AvatarView は、これを3Dの下に敷く。asleep は、3Dを見せている間（自己ベストの光を出さない） */
+export function StillBody(p: StillProps & { asleep?: boolean }): JSX.Element {
+  // 新しい key のときだけ光らせて、終わったら片付ける
+  const [burst, setBurst] = useState<Flash | null>(null), key = p.flash?.key, flash = useRef(p.flash);
+  flash.current = p.flash;
+  useEffect(() => {
+    if (key === undefined || p.asleep) { setBurst(null); return; }
+    setBurst(flash.current ?? null);
+    const timer = setTimeout(() => setBurst(null), FLASH_MS + 1000);
+    return () => clearTimeout(timer);
+  }, [key]);
   const still = useReducedMotion(), root = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false), shown = useRef(new Set<Side>());
   shown.current.add(p.side);
@@ -164,12 +218,13 @@ export function StillBody(p: StillProps): JSX.Element {
         position: 'absolute', inset: 0, margin: 'auto', width: `min(100cqw, 100cqh * ${FRAME.width} / ${FRAME.height})`, aspectRatio: `${FRAME.width} / ${FRAME.height}`,
         perspective: '1100px', pointerEvents: p.onPick ? 'auto' : 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', WebkitTapHighlightColor: 'transparent',
       }}>
+        {/* 裏返す: 見せていた面が横を向ききってから、次の面が出てくる（backface-visibility は、Safari で効かないことがある） */}
         {SIDES.map(s => (
           <div key={s} style={{
-            ...COVER, backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', pointerEvents: s === p.side ? 'inherit' : 'none',
-            transform: `rotateY(${s === p.side ? 0 : s === 'back' ? -180 : 180}deg)`, transition: still ? 'none' : 'transform .55s cubic-bezier(.3,.9,.3,1)',
+            ...COVER, pointerEvents: s === p.side ? 'inherit' : 'none', visibility: s === p.side ? 'visible' : 'hidden', transform: `rotateY(${s === p.side ? 0 : s === 'back' ? -90 : 90}deg)`,
+            transition: still ? 'none' : s === p.side ? 'transform .32s cubic-bezier(.1,.7,.3,1) .2s, visibility 0s .2s' : 'transform .2s cubic-bezier(.5,0,.9,.5), visibility 0s .2s',
           }}>
-            {shown.current.has(s) && <Face side={s} levels={p.levels} palette={p.palette ?? 'load'} selected={p.selected ?? null} still={still} onReady={() => setReady(true)} />}
+            {shown.current.has(s) && <Face side={s} levels={p.levels} palette={p.palette ?? 'load'} selected={p.selected ?? null} flash={s === p.side ? burst : null} still={still} onReady={() => setReady(true)} />}
           </div>
         ))}
       </div>

@@ -13,7 +13,7 @@ const names = sides.flatMap(([side, art]) => [side, `${side}-dim`, ...Object.key
 test('静止画: データにある絵がすべてあり、余りがなく、合計 500KB 以下', () => {
   const dir = new URL('../src/avatar/still/', import.meta.url);
   assert.deepEqual(readdirSync(dir).filter(f => f.endsWith('.webp')).sort(), names.map(n => `still-${n}.webp`).sort());
-  const total = names.reduce((sum, n) => { const url = new URL(stillUrl(n)); url.search = ''; return sum + statSync(fileURLToPath(url)).size; }, 0);
+  const total = names.reduce((sum, n) => sum + statSync(fileURLToPath(stillUrl(n))).size, 0);
   assert.ok(total <= 500_000, `${total} バイト`);
 });
 
