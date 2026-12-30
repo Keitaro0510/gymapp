@@ -63,7 +63,7 @@ function Rest({ rows }: { rows: MuscleRow[] }) {
   return (
     <p className="an-text an-lead">{longest.length
       ? <>いちばん空いているのは {longest.map(r => <b key={r.muscle}>{r.label}（{formatDaysAgo(r.days ?? 0)}）</b>)}</>
-      : <>この{LONG}日で、やったことのある部位は<b>ひととおり</b>動かしています</>}</p>
+      : `${LONG}日以上空いた部位は、ありません`}</p>
   );
 }
 

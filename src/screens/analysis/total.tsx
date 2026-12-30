@@ -6,7 +6,7 @@ import { formatNumber, GhostButton, Icon, Seg } from '../../react/index.ts';
 import { exerciseTotals } from '../../stats.ts';
 import type { Workout } from '../../types.ts';
 import { cumulative, recapEntries } from './data.ts';
-import { amount, amountText, dateText, emOf, mdw } from './format.ts';
+import { amount, amountText, dateText, emOf, endText, mdw } from './format.ts';
 import { Scene, TableButton, TableSheet } from './parts.tsx';
 
 export function Total({ workouts, now, onPick }: { workouts: Workout[]; now: Date; onPick(name: string): void }) {
@@ -16,7 +16,7 @@ export function Total({ workouts, now, onPick }: { workouts: Workout[]; now: Dat
   const points = useMemo(() => sums.map((p): LinePoint => ({ t: p.date.getTime(), v: p.volume })), [sums]);
   const last = sums.length - 1, cur = sums[picked ?? last], first = sums[0], end = sums[last];
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const spans = useMemo(() => [{ from: first?.date.getTime() ?? 0, to: Math.max(today, end?.date.getTime() ?? 0) }], [first, end, today]);
+  const spans = useMemo(() => [{ from: first?.date.getTime() ?? 0, to: first === end ? first?.date.getTime() ?? 0 : Math.max(today, end?.date.getTime() ?? 0) }], [first, end, today]);
   if (!cur || !first || !end) return null;
   const big = amount(cur.volume, end.volume), quick = picked !== null;
   const recaps = recapEntries(workouts, now);
@@ -24,11 +24,11 @@ export function Total({ workouts, now, onPick }: { workouts: Workout[]; now: Dat
     <Scene id="total" title="はじめから、これまで" right={<TableButton onClick={() => setTable(true)} />}>
       <div className="an-hero" style={{ '--em': emOf([formatNumber(amount(end.volume).value, big.decimals)]) } as CSSProperties}>
         <Figure className="an-number" value={big.value} unit={big.unit} decimals={big.decimals} quick={quick} />
-        <div className="an-side"><span>{quick ? `${dateText(cur.date, now)} まで` : `${dateText(first.date, now)} から`}</span><small>上げた重さの合計</small></div>
+        <div className="an-side"><span>{quick ? `${dateText(cur.date, now)} まで` : `${dateText(first.date, now)} から`}</span><small>{end.volume ? '上げた重さの合計' : '自重の記録だけ'}</small></div>
       </div>
       <div className="an-bleed">
         <LineChart
-          tone="sea" height={176} points={points} spans={spans} span={0} rest={last} selected={picked} onSelect={setPicked} endText="今日"
+          tone="sea" height={176} points={points} spans={spans} span={0} rest={last} selected={picked} onSelect={setPicked} endText={endText(spans[0]?.to ?? today, now)}
           label="ボリュームの積み上げ" textAt={i => { const p = sums[i]; return p ? `${mdw(p.date)}まで ${amountText(p.volume, end.volume)}・${p.sessions}回・${p.sets}セット` : ''; }}
         />
       </div>

@@ -39,7 +39,7 @@ export function Volume({ workouts, now }: { workouts: Workout[]; now: Date }) {
         <Figure className="an-number" value={shown.value} unit={shown.unit} decimals={shown.decimals} quick={picked !== null} />
         <div className="an-side">
           <span>{periodText(kind, cur, now)}</span>
-          <small>{picked === null ? '重さ×回数の合計' : cur.days ? `${cur.days}日トレーニング` : '記録なし'}</small>
+          <small>{!cur.days ? (picked === null ? 'まだ記録なし' : '記録なし') : !cur.volume ? '自重の記録だけ' : picked === null ? '重さ×回数の合計' : `${cur.days}日トレーニング`}</small>
         </div>
       </div>
       <BarChart

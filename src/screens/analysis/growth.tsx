@@ -7,7 +7,7 @@ import { formatNumber, GhostButton, Icon, Seg, Sheet } from '../../react/index.t
 import { daysBetween, exercisesByFrequency } from '../../stats.ts';
 import type { Workout } from '../../types.ts';
 import { bestIn, exerciseSeries, firstVisible, growthOf, recordsOf, windowOf, type BestRange, type DayBest, type ExerciseSeries } from './data.ts';
-import { dateText, emOf, gainText, md, mdw, setText } from './format.ts';
+import { dateText, emOf, endText, gainText, mdw, setText } from './format.ts';
 import { TableButton, TableSheet, type Table } from './parts.tsx';
 import { prefs } from './prefs.ts';
 
@@ -69,7 +69,7 @@ function Hero({ series, report, now }: { series: ExerciseSeries; report: Plateau
           points={points} spans={spans} span={shown === '3m' ? 0 : 1} rest={best} selected={picked} onSelect={setPicked} shade={shade}
           label={`${series.name}の${unit === 'kg' ? '最高重量' : '最多回数'}の推移`} textAt={i => { const d = days[i]; return d ? `${mdw(d.date)} ${setText(series, d)}${d.pr ? ` ${gainText(series, d)}更新` : ''}` : ''; }}
           startText={days.length > 1 ? i => `${formatNumber(days[i]?.v ?? 0)}${unit}` : undefined}
-          endText={end >= new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() ? '今日' : md(new Date(end))}
+          endText={endText(end, now)}
         />
       </div>
       <div className="an-tools">
@@ -115,7 +115,7 @@ function Insight({ workouts, series, report, now }: { workouts: Workout[]; serie
   const left = JUDGE - series.days.length;
   if (left > 0) return <aside className="an-bleed an-band"><h2>あと{left}回で、伸びが見えてきます</h2><p>{JUDGE}回分の記録がそろうと、直近の4回と、その前の4回をくらべます</p></aside>;
   const gap = daysBetween(last.date, now);
-  if (gap > 28) return <aside className="an-bleed an-band"><h2>最後にやったのは {dateText(last.date, now)}</h2><p>{gap}日前の {setText(series, last)} が、次の目安になります</p></aside>;
+  if (gap > 28) return <aside className="an-bleed an-band"><h2>最後にやったのは {gap}日前</h2><p>{dateText(last.date, now)} の {setText(series, last)}</p></aside>;
   return null;
 }
 
@@ -130,10 +130,10 @@ function Steps({ series, now }: { series: ExerciseSeries; now: Date }) {
   if (!list.length) return <p className="an-first">最初の記録 <b>{setText(series, first)}</b>（{dateText(first.date, now)}）を超えると、ここに段ができます</p>;
   const lo = (list[0]?.v ?? 0) - (list[0]?.gain ?? 0), hi = list[list.length - 1]?.v ?? 1;
   return (
-    <ol className="an-steps" aria-label={`${series.unit === 'kg' ? '最高重量' : '最多回数'}を更新した日`}>
+    <ol className="an-steps" data-long={list.some(d => formatNumber(d.v).length > 4) || undefined} aria-label={`${series.unit === 'kg' ? '最高重量' : '最多回数'}を更新した日`}>
       {list.map((d, i) => (
         <li key={d.date.getTime()} style={{ '--up': (d.v - lo) / (hi - lo || 1), '--i': i } as CSSProperties}>
-          <span className="an-step-top"><b className="num">{formatNumber(d.v)}</b><small>{series.unit === 'kg' ? `× ${formatNumber(d.reps)}回` : '回'}</small></span>
+          <span className="an-step-top"><b className="num">{formatNumber(d.v)}{series.unit === '回' && <small>回</small>}</b>{series.unit === 'kg' && <small>× {formatNumber(d.reps)}回</small>}</span>
           <i><em>{gainText(series, d)}</em></i>
           <time>{dateText(d.date, now)}</time>
         </li>

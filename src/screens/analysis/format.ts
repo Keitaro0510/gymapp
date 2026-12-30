@@ -8,6 +8,9 @@ export const mdw = (d: Date): string => `${md(d)}（${WEEKDAYS[d.getDay()]}）`;
 /** 今年でなければ、年も付ける */
 export const dateText = (d: Date, now: Date): string => d.getFullYear() === now.getFullYear() ? md(d) : `${d.getFullYear()}/${md(d)}`;
 
+/** グラフの右の端の字。見せる期間が今日までなら「今日」 */
+export const endText = (t: number, now: Date): string => new Date(t).toDateString() === now.toDateString() ? '今日' : md(new Date(t));
+
 /** 「82.5kg × 8回」。自重だけの種目は「12回」、重さが 0 の日は「自重 × 12回」 */
 export function setText(s: ExerciseSeries, d: DayBest): string {
   if (s.unit === '回') return `${formatNumber(d.reps)}回`;

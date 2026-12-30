@@ -34,6 +34,10 @@
   .an-step-top b { display: block; font-size: 25px; font-weight: 300; }
   .an-step-top small { font-size: 13px; color: var(--color-ice); }
   .an-steps li:last-child .an-step-top b { font-size: 34px; font-weight: 200; }
+  .an-steps[data-long] li:last-child { flex-grow: 1.35; }
+  .an-steps[data-long] .an-step-top b { font-size: 20px; }
+  .an-steps[data-long] li:last-child .an-step-top b { font-size: 28px; }
+  .an-step-top b small { margin-left: 1px; letter-spacing: 0; }
   /* 段の上のふちが明るく、下は消えていく。高さは、上がった重さのとおり（下のふちは 0 ではないので、線で見せる） */
   .an-steps i { position: relative; display: block; height: calc(36px + var(--up) * 64px); border-top: 2px solid #d3e8ff; background: linear-gradient(rgb(105 177 255 / .4), rgb(105 177 255 / 0)); font-style: normal; animation: an-step .55s var(--ease-out) calc(var(--i) * 70ms + .2s) both; }
   .an-steps li + li i::before { content: ""; position: absolute; left: 0; top: -2px; width: 2px; height: 100%; background: linear-gradient(#d3e8ff, rgb(211 232 255 / 0) 90%); }
@@ -84,7 +88,7 @@
   .an-year { margin-top: 44px; }
   .an-year .an-hero { min-height: 74px; margin-bottom: 6px; }
   .an-year .an-number { margin-left: -2px; font-size: 60px; }
-  .an-year .an-side { padding-bottom: 11px; }
+  .an-year .an-side { padding-bottom: 14px; }
   .an-key { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--color-ice); }
   .an-key i { border-radius: 50%; }
 

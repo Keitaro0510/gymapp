@@ -23,7 +23,7 @@
   .ch-line svg { position: absolute; inset: 0; overflow: visible; }
   .ch-view { transition: transform .7s var(--ease-out); }
   .ch-view path { vector-effect: non-scaling-stroke; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-  .ch-area { -webkit-mask-image: linear-gradient(#000, transparent calc(100% - 26px)); mask-image: linear-gradient(#000, transparent calc(100% - 26px)); }
+  .ch-area { -webkit-mask-image: linear-gradient(transparent, #000 34px, transparent calc(100% - 26px)); mask-image: linear-gradient(transparent, #000 34px, transparent calc(100% - 26px)); }
   .ch-area .ch-view path { fill: rgb(88 166 255 / .62); }
   .ch-shade { fill: rgb(190 224 255 / .13); }
   .ch-shade-text { position: absolute; left: 0; bottom: 38px; font-size: 13px; line-height: 20px; color: var(--color-ice); pointer-events: none; transition: transform .7s var(--ease-out), opacity .2s; }
@@ -38,6 +38,7 @@
   .ch-ticks span > i { display: block; font-style: normal; transform: translateX(-50%); }
   .ch-ticks span[data-off] { opacity: 0; }
   .ch-ticks b { position: absolute; right: 24px; top: 0; font-weight: 400; }
+  .ch-ticks[data-solo] b { right: 0; left: 0; text-align: center; }
   .ch-start { position: absolute; left: 0; top: 0; font: 13px/22px var(--font-num); color: var(--color-ice); pointer-events: none; animation: ch-in .5s .35s both; }
   .ch-cross { position: absolute; left: -.5px; top: 6px; bottom: 26px; width: 1px; background: linear-gradient(rgb(255 255 255 / 0), rgb(255 255 255 / .55) 20%, rgb(255 255 255 / .55)); opacity: 0; pointer-events: none; transition: transform var(--go) var(--ease-out), opacity .2s; }
   [data-live] > .ch-cross { opacity: 1; }

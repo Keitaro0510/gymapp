@@ -110,7 +110,7 @@ export function LineChart({ points, spans, span, rest, selected, onSelect, label
             </g>
           </svg>
         </div></div>
-        <div className="ch-ticks" aria-hidden="true">
+        <div className="ch-ticks" data-solo={cur.to <= cur.from || undefined} aria-hidden="true">
           {ticks.map(t => { const x = xOf(t.t); return <span key={t.t} data-off={!on.has(t.t) || x > width - SIDE - TICK_GAP || undefined} style={{ transform: `translateX(${px(x)})` }}><i>{t.text}</i></span>; })}
           <b>{endText}</b>
         </div>
