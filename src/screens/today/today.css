@@ -1,0 +1,29 @@
+/* 今日の画面。体は画面に止まったまま、文字と下の続きが、その上を流れる */
+@layer components {
+  .today { padding: 0; container-type: size; --foot: 236px; }
+  .today > .screen-head { position: absolute; z-index: 3; left: 20px; right: 20px; top: calc(18px + var(--safe-t)); pointer-events: none; }
+  .today > .screen-head button { pointer-events: auto; }
+
+  /* 体。引き出し線の数字（体の枠の上から15%・43%・70%の高さに出る）が、題と、下の文字にかからない大きさにする */
+  .today-stage { position: sticky; top: 0; height: 100cqh; overflow: hidden; }
+  .today-body {
+    --top: calc(38px + var(--safe-t));
+    position: absolute; left: 0; right: 0; top: var(--top);
+    height: min(100cqh - var(--top), (100cqh - var(--foot) - 4px - var(--top)) / .7);
+  }
+  .today-rings { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .today-rings ellipse { fill: none; stroke: #8cc4ff; transform-box: fill-box; transform-origin: center; }
+  /* 部位が灯るときに、輪が1つ広がる */
+  .today-rings .pulse { opacity: 0; stroke-width: 1.5; animation: today-pulse 1.4s var(--ease-out); }
+  @keyframes today-pulse { from { opacity: .7; transform: scale(.45); } to { opacity: 0; transform: scale(1.5); } }
+
+  /* 1画面目の文字。体の上に重ねる */
+  .today-fold { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100cqh; margin-top: -100cqh; pointer-events: none; }
+  .today-foot { padding: 0 20px 22px; background: linear-gradient(rgb(5 21 54 / 0), rgb(5 21 54 / .55) 34%, rgb(5 21 54 / .9) 58%, #05173a 88%); }
+  .today-foot button { pointer-events: auto; }
+  .today-word { font-weight: 300; font-size: clamp(27px, 8.3vw, 36px); line-height: 1.24; letter-spacing: .01em; word-break: keep-all; }
+  @media (max-height: 720px) { .today-word { font-size: clamp(25px, 7.4vw, 30px); } }
+
+  /* 下の続き。深い所へ沈んでいく */
+  .today-more { position: relative; z-index: 1; padding: 0 20px 36px; background: linear-gradient(#05173a, #061a40 30%, #04122e); }
+}
