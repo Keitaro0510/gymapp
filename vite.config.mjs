@@ -84,6 +84,8 @@ export default defineConfig({
       },
     },
   },
+  // 開発サーバーが始めに調べる入口（書かないと、old/ や docs/ の HTML まで調べる）
+  optimizeDeps: { entries: ['index.html', 'parts.html', 'demo.html'] },
   server: { host: '127.0.0.1', port, strictPort: true },
   preview: { host: '127.0.0.1', port, strictPort: true },
   plugins: [tailwindcss(), react(), checkChunks(), copyStaticFiles()],

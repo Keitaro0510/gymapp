@@ -37,3 +37,30 @@ jobs:
       # 公開の手順（deploy.yml）と同じやり方で、公開するファイルを試しに作る（マージする前に失敗に気づけるように）
       - name: 公開するファイルを試しに作る
         run: bash scripts/build-pages.sh "$RUNNER_TEMP/_site"
+
+  screens:
+    name: 画面のテスト
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: 部品を入れる（package-lock.json のとおり）
+        run: npm ci
+      - name: ブラウザを入れる
+        run: npx playwright install --with-deps chromium
+      # 架空の記録と偽の Supabase で動かす（本物には通信しない。tests/screens/app.mjs）
+      - name: 画面のテスト
+        run: npm run test:screens
+      - name: 失敗したときの画像と記録を残す
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens-results
+          path: |
+            test-results/screens-*
+            playwright-report
+          retention-days: 7
