@@ -45,6 +45,10 @@ test('横ばい: 10回ずっと 65×8（週1回）', () => {
   assert.ok(r.reason && r.detail && r.advice);
 });
 
+test('前の最高に届いていなくても、直近8回の中で1%を超えて伸びていれば progress（休んだあとの戻り）', () => {
+  assert.equal(check([...times(2, day(80, 8)), ...times(4, day(60, 8)), ...times(4, day(62.5, 8))]).status, 'progress');
+});
+
 test('2回続いて初めて横ばい: 8回目は steady、9回目は candidate、10回目で plateau', () => {
   const days = [...times(3, day(60, 8)), ...times(7, day(65, 8))];
   assert.deepEqual([8, 9, 10].map(n => check(days.slice(0, n)).status), ['steady', 'candidate', 'plateau']);
@@ -57,6 +61,9 @@ test('回数を伸ばしている間は、横ばいと呼ばない（同じ重�
   // 12回が続いたあと、13・14・15回に伸ばした（13回以上の日は推定1RM が出ない）
   assert.equal(check([...times(9, day(20, 12)), day(20, 13), day(20, 14), day(20, 15)]).status, 'progress');
   assert.equal(check([...times(4, day(60, 8)), ...times(4, day(60, 12))]).status, 'progress', '同じ重さで4回増えたのは、比べられる');
+  // 前に 30kg のアップで 20kg×15回をやっていても、本番の 20kg で伸ばした回数は自己新
+  const withWarmUp = [...day(20, 15, { count: 1 }), ...day(30, 8)];
+  assert.equal(check([...times(3, withWarmUp), ...times(9, day(20, 12)), day(20, 13), day(20, 14)]).status, 'progress', 'アップのセットとは比べない');
 });
 
 test('13回以上が中心の種目は、同じ重さでの回数で比べる: 8kg で 12回 → 15回', () => {
@@ -94,6 +101,7 @@ test('理由 frequency: 間隔が 4日 → 9日', () => {
   assert.deepEqual([r.status, r.reason], ['plateau', 'frequency']);
   assert.equal(r.detail, '間隔が平均4日から9日に空いています');
   assert.equal(r.advice, '間隔を4日くらいに戻してみる');
+  assert.notEqual(check(times(10, day(65, 8)), [3, 3, 3, 3, 3, 5, 5, 5, 5]).reason, 'frequency', '3日 → 5日は、空きすぎではない');
 });
 
 test('理由 sets: 1回のセット数が 4 → 2', () => {
@@ -123,6 +131,7 @@ test('理由 room・variation: 部位のない種目は、量を見ずに次へ�
   assert.equal(same.detail, '前の4回も直近4回も、最高は65kg×8回です');
   assert.match(same.advice, /^8〜12回の帯を、4週間ためす/);
   assert.equal(check(times(10, day(65, 8))).reason, 'variation', 'RPE が1つもなくても、理由は1つ付く');
+  assert.equal(check([...times(9, day(65, 8)), day(65, 8, { rpe: 6 })]).reason, 'variation', '1日だけの RPE で決めない');
 });
 
 test('variation は、いまと違う回数の帯をすすめる。自重で少ない回数の種目には、できない帯をすすめない', () => {
@@ -166,7 +175,9 @@ test('下がっている: 2回続いて初めて decline。文は横ばいと分
 });
 
 test('◯週間: いまの重さになってからの長さ。もっと重い日や、長い空きの前は数えない', () => {
-  assert.equal(check([...times(2, day(70, 5)), ...times(12, day(65, 8))]).headline, '11週間 65kg のまま');
+  assert.equal(check([...times(2, day(65, 8)), day(70, 5), ...times(12, day(65, 8))]).headline, '11週間 65kg のまま');
+  assert.equal(check(times(10, day(65, 8)), 3).headline, '3週間 65kg のまま', '27日 = 3週間');
+  assert.equal(check([...times(4, day(62.5, 8)), ...times(7, day(65, 8))], 3).headline, '直近8回は横ばいです', '3週間に満たなければ、重さは書かない');
   assert.equal(check(times(16, day(65, 8)), [7, 7, 7, 40, ...Array(11).fill(7)]).headline, '11週間 65kg のまま');
   assert.equal(check([...times(4, day(65, 8)), ...times(6, day(62.5, 9))]).headline, '直近8回は横ばいです', '最高の重さが違えば、重さは書かない');
 });
@@ -217,10 +228,10 @@ test('一覧: 直近90日にやった種目だけ。低下 → 横ばい → 伸
     ...log('横ばい少', times(10, day(65, 8)), 8), ...log('横ばい多', times(12, day(65, 8)), 4),
     ...log('低下', [...times(8, day(65, 8)), ...times(4, day(60, 8))]),
     ...log('たまにB', times(2, day(20, 10))), ...log('たまにA', times(2, day(20, 10))),
-    ...log('昔', times(10, day(65, 8)), 7, 27 - 90),
+    ...log('昔', times(10, day(65, 8)), 7, 28 - 90), ...log('ぎりぎり', [day(20, 10)], 7, 28 - 89),
   ];
   const report = plateauReport(workouts, NOW, PARTS);
-  assert.deepEqual(report.map(r => r.exercise), ['低下', '横ばい多', '横ばい少', '伸び', 'たまにA', 'たまにB']);
+  assert.deepEqual(report.map(r => r.exercise), ['低下', '横ばい多', '横ばい少', '伸び', 'たまにA', 'たまにB', 'ぎりぎり']);
   assert.deepEqual(report.find(r => r.exercise === '低下'), detectPlateau(workouts, '低下', NOW, PARTS), '1つずつ見たときと同じ');
   assert.deepEqual(plateauReport([], NOW, PARTS), []);
   assert.deepEqual(plateauReport([{ date: 'いつか', sets: [set('a', 1, 1)] }, { date: NOW.toISOString(), sets: [] }], NOW, PARTS), []);
