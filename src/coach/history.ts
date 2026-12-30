@@ -10,7 +10,7 @@ import type { ExerciseDay } from './types.ts';
 const E1RM_MAX_REPS = 12;
 /** 推定1RM の式（Epley）: 重さ ×（1 + 回数 ÷ 30） */
 const EPLEY = 30;
-/** その日の最高の重さの、この割合以上を本番のセットとみなす（それより軽いものはウォームアップ。記録に印がないため） */
+/** 最高の重さの、この割合以上を本番のセットとみなす（それより軽いものはウォームアップ。記録に印がないため） */
 const WORKING_RATIO = 0.8;
 /** 「いつもの回数」は、直近のこの日数で見る（短いほど、やり方を変えたことに早くついていく） */
 const USUAL_REPS_DAYS = 4;
@@ -52,6 +52,9 @@ export function roundTo(kg: number, step: number): number {
 /** 計算に使えるセットか（重さは 0 以上、回数は 1 以上） */
 export const isUsable = (s: SetEntry): boolean => Number.isFinite(s.kg) && s.kg >= 0 && Number.isFinite(s.reps) && s.reps >= 1;
 
+/** 最高の重さが topKg のときの、本番のセットの重さか（ウォームアップの軽さではないか） */
+export const isWorkingKg = (kg: number, topKg: number): boolean => kg >= topKg * WORKING_RATIO - TINY;
+
 /** ある種目の記録を、端末の日付で1日ずつにまとめる（古い順）。workouts の並びには頼らない */
 export function exerciseDays(workouts: readonly Workout[], exercise: string): ExerciseDay[] {
   const sessions = workouts
@@ -69,7 +72,7 @@ export function exerciseDays(workouts: readonly Workout[], exercise: string): Ex
 
 function summarize(date: Date, sets: SetEntry[]): ExerciseDay {
   const topKg = Math.max(...sets.map(s => s.kg));
-  const working = sets.filter(s => s.kg >= topKg * WORKING_RATIO - TINY);
+  const working = sets.filter(s => isWorkingKg(s.kg, topKg));
   const maxes = working.map(s => e1rm(s.kg, s.reps)).filter(v => v !== null);
   return {
     date, sets, topKg, working,

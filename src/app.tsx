@@ -40,7 +40,7 @@ export function App() {
         {login === 'login' && <LoginScreen />}
         {login === 'app' && <Main />}
       </ErrorBoundary>
-      <NoticeCard />
+      {login === 'app' && <NoticeCard />}
       <ConfirmHost />
       <ToastHost />
     </div>

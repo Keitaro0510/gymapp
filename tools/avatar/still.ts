@@ -251,14 +251,14 @@ export async function makeStills() {
       if (hot.sum < 0.0012) continue; // この向きからは、ほとんど見えない
       const warm = difference(small, some, own), cool = difference(dark, rest, own);
       files[`${side}-${m}-warm`] = await encode(warm, 0.6); files[`${side}-${m}-hot`] = await encode(hot, 0.6); files[`${side}-${m}-cool`] = await encode(cool, 0.6);
-      muscles[m] = { path: trace(shape(v => v === r), gw, gh, 40, 1.1), ...anchor[side][m], warm: place(warm), hot: place(hot), cool: place(cool) };
+      muscles[m] = { area: Math.round(map.filter(v => v === r).length / map.length * 1000) / 10, path: trace(shape(v => v === r), gw, gh, 40, 1.6), ...anchor[side][m], warm: place(warm), hot: place(hot), cool: place(cool) };
       for (let k = 1; k <= 10; k++) {
         const v = k / 10, now = see(v);
         if (v < WARM) fit(fits.warm, k, small, some, now); else fit(fits.hot, k, some, full, now);
         fit(fits.cool, k, dark, rest, see(v, 'recovery'));
       }
     }
-    sides[side] = { base: place(base), dim: place(dim), outline: trace(skin, gw, gh, 200, 0.9), muscles };
+    sides[side] = { base: place(base), dim: place(dim), outline: trace(skin, gw, gh, 200, 1.1), muscles };
   }
   return { files, sides, curves: { warm: curve(fits.warm).map((v, i) => (i / 10 >= WARM ? 1 : v)), hot: curve(fits.hot), cool: curve(fits.cool) } };
 }
