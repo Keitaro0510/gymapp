@@ -169,8 +169,8 @@
 
   /* ---------- まだ記録がない ---------- */
   .an-nothing { display: flex; flex-direction: column; align-items: center; padding-top: 34px; text-align: center; }
-  .an-nothing svg { overflow: visible; }
-  .an-nothing path { fill: none; stroke: rgb(211 232 255 / .5); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: .1 9; }
+  .an-nothing > svg { overflow: visible; }
+  .an-nothing > svg path { fill: none; stroke: rgb(211 232 255 / .5); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: .1 9; }
   .an-nothing h2 { margin-top: 26px; font-size: 19px; font-weight: 600; }
   .an-nothing p { margin: 6px 0 26px; font-size: 15px; color: var(--color-ice); }
 }
