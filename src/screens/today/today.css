@@ -19,10 +19,18 @@
 
   /* 1画面目の文字。体の上に重ねる */
   .today-fold { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100cqh; margin-top: -100cqh; pointer-events: none; }
-  .today-foot { padding: 0 20px 22px; background: linear-gradient(rgb(5 21 54 / 0), rgb(5 21 54 / .55) 34%, rgb(5 21 54 / .9) 58%, #05173a 88%); }
+  .today-foot { position: relative; padding: 0 20px 24px; background: linear-gradient(rgb(5 21 54 / 0), rgb(5 21 54 / .55) 34%, rgb(5 21 54 / .9) 58%, #05173a 88%); }
   .today-foot button { pointer-events: auto; }
   .today-word { font-weight: 300; font-size: clamp(27px, 8.3vw, 36px); line-height: 1.24; letter-spacing: .01em; word-break: keep-all; }
-  @media (max-height: 720px) { .today-word { font-size: clamp(25px, 7.4vw, 30px); } }
+  /* 背の低い iPhone（SE など）: 題のすぐ下に、体の横の数字が来るので、日付は出さない */
+  @media (max-height: 720px) {
+    .today-word { font-size: clamp(25px, 7.4vw, 30px); }
+    .today > .screen-head .sub { display: none; }
+  }
+
+  /* 下に続きがある印。開いたときに、2回だけ揺れる */
+  .today-next { position: absolute; left: 50%; bottom: 3px; margin-left: -9px; color: var(--color-ice); opacity: .6; animation: today-nod 1.6s 1.4s ease-in-out 2; }
+  @keyframes today-nod { 50% { transform: translateY(4px); } }
 
   /* 下の続き。深い所へ沈んでいく */
   .today-more { position: relative; z-index: 1; padding: 0 20px 36px; background: linear-gradient(#05173a, #061a40 30%, #04122e); }
@@ -54,4 +62,44 @@
 
   .menu-total { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: -4px 0 10px; font-size: 15px; color: #d5e8ff; }
   .menu-total b { margin: 0 3px; font-size: 32px; }
+}
+
+/* 下に続くもの */
+@layer components {
+  .year { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; margin-bottom: 28px; padding: 0 20px 0 18px; border-radius: 24px; text-align: left; color: #fff; background: linear-gradient(100deg, rgb(47 125 240 / .5), rgb(20 80 180 / .25) 60%, rgb(20 80 180 / .1)); box-shadow: inset 0 0 0 1px rgb(170 212 255 / .3); }
+  .year .num { font-size: 40px; }
+
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 18px; }
+  .week li { font-size: 13px; line-height: 1.4; text-align: center; color: var(--color-mist); }
+  .week li > span { position: relative; display: block; aspect-ratio: 1; margin-bottom: 6px; overflow: hidden; border-radius: 50%; background: rgb(150 196 255 / .08); isolation: isolate; }
+  .week li > span.done { background: rgb(70 140 240 / .22); }
+  .week .water-body { background: linear-gradient(#3a82e6, #1a55bd); }
+  .week .water svg { height: 5px; }
+  .week .today-dot { color: #fff; font-weight: 700; }
+  .week .today-dot > span::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #cfe6ff; }
+
+  .review { margin-top: 10px; font-size: 17px; font-weight: 300; line-height: 1.95; white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
+
+  .part-row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; width: 100%; padding: 12px 0 10px; text-align: left; }
+  .part-row > i { position: relative; grid-column: 1 / -1; height: 3px; margin-top: 6px; overflow: hidden; border-radius: 2px; background: rgb(150 196 255 / .14); }
+  .part-row > i > i { position: absolute; inset: 0; border-radius: 2px; transform-origin: 0 50%; background: linear-gradient(90deg, #b8341a, var(--color-hot) 60%, #ff8a5c); transition: transform .7s var(--ease-out); }
+  .part-row.cool > i > i { background: linear-gradient(90deg, #1d5cc4, #8cc4ff); }
+  .part-chip { padding: 0 14px; border-radius: 22px; font-size: 15px; color: #c9e0ff; background: rgb(150 196 255 / .1); }
+  .link { color: var(--color-ice); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(169 210 255 / .5); }
+
+  /* 部位のシート */
+  .tank { position: relative; flex: none; display: grid; place-items: center; width: 116px; height: 116px; overflow: hidden; border-radius: 50%; isolation: isolate; background: rgb(4 20 56 / .5); }
+  .tank::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(190 224 255 / .55); }
+  .tank .num { font-size: 44px; }
+  .muscle-fact { display: block; margin-top: 2px; font-size: 15px; color: var(--color-snow); }
+  .muscle-fact .num { margin-right: 3px; font-size: 40px; }
+  .scale { position: relative; height: 34px; margin-top: 14px; }
+  .scale::before, .scale i { content: ""; position: absolute; top: 5px; height: 4px; border-radius: 2px; }
+  .scale::before { left: 0; right: 0; background: rgb(150 196 255 / .16); }
+  .scale .zone { background: rgb(169 210 255 / .5); }
+  .scale .fill { left: 0; background: #fff; }
+  .scale .dot { top: 0; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgb(255 255 255 / .2); }
+  .scale span { position: absolute; top: 17px; transform: translateX(-50%); font-size: 13px; font-weight: 400; color: var(--color-mist); }
+
+  .menu-swap { box-shadow: 0 -24px 60px rgb(2 9 26 / .7), inset 0 1px 0 rgb(190 224 255 / .4); }
 }

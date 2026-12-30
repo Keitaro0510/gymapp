@@ -2,7 +2,8 @@
 import type { Side } from '../../avatar/avatar.ts';
 import { dayKey } from '../../clock.ts';
 import { dayEfforts, effortLevels } from '../../coach/effort.ts';
-import type { Levels, MuscleRecovery, PartsByName } from '../../coach/types.ts';
+import { exerciseDays } from '../../coach/history.ts';
+import type { ExerciseDay, Levels, MuscleRecovery, PartsByName } from '../../coach/types.ts';
 import type { ReviewReading } from '../../coach/week-review.ts';
 import { countSets } from '../../coach/weekly-sets.ts';
 import { intensity, muscleLoadRange } from '../../load.ts';
@@ -89,6 +90,18 @@ export function firstRange(saved: 'day' | 'week' | null, has: { day: boolean; we
   if (saved !== 'week' && has.day) return 'day';
   if (has.week) return 'week';
   return has.any ? 'recovery' : saved ?? 'day';
+}
+
+// ---------- 部位のシート ----------
+
+export interface MuscleExercise { id: string; name: string; /** 主の部位か（false は補助） */ main: boolean; /** いちばん新しい日の記録 */ last: ExerciseDay | null }
+
+/** その部位を使う種目。主の種目が先。その中では、最近やったものから */
+export function muscleExercises(workouts: readonly Workout[], exercises: readonly { id: string; name: string }[], partsByName: PartsByName, muscle: Muscle): MuscleExercise[] {
+  return exercises.flatMap(({ id, name }): MuscleExercise[] => {
+    const parts = partsByName.get(name), main = parts?.primary === muscle;
+    return main || (parts?.primary && parts.secondary.includes(muscle)) ? [{ id, name, main, last: exerciseDays(workouts, name).at(-1) ?? null }] : [];
+  }).sort((a, b) => Number(b.main) - Number(a.main) || (b.last?.date.getTime() ?? 0) - (a.last?.date.getTime() ?? 0));
 }
 
 // ---------- 今週 ----------

@@ -20,7 +20,7 @@ function draftWords(draft: Draft, now: Date): Words {
 
 export function wordsOf(message: CoachMessage, situation: Situation, draft: Draft, now: Date): Words {
   if (draft.sets.length) return draftWords(draft, now);
-  if (situation === 'loading') return { eyebrow: '少しだけ、お待ちください。', headline: '記録を読み込んでいます' };
+  if (situation === 'loading') return { eyebrow: '記録と体の図が、もうすぐ出ます。', headline: '読み込んでいます' };
   if (situation === 'unread') return { eyebrow: '通信できる所で開くと、体と記録が出ます。', headline: 'まだ記録を読めていません' };
   return message;
 }

@@ -12,7 +12,9 @@ import { choiceStore, savedRange } from './choice.ts';
 import { MainButton, wordsOf, type Situation } from './coach.tsx';
 import { Hero, type BodyLook } from './hero.tsx';
 import './today.css';
+import { PartsList } from './parts-list.tsx';
 import { bodyLoad, facing, firstRange, loadLabels, recoveryLabels, recoveryRows } from './view.ts';
+import { WeekGoal, WeekReview, YearEntry } from './week.tsx';
 
 const TITLE = { day: '今日の負荷', week: '今週の負荷', recovery: '回復の目安' };
 const dateText = (d: Date): string => `${d.getMonth() + 1}月${d.getDate()}日 ${'日月火水木金土'.charAt(d.getDay())}曜`;
@@ -61,7 +63,12 @@ export function TodayScreen() {
   return (
     <Screen className="today" title={TITLE[range]} sub={range === 'recovery' ? '明るい所ほど、休めています' : dateText(today)}>
       <Hero look={look} {...words}><MainButton situation={situation} quiet={!message.part} /></Hero>
-      <div className="today-more"><div className="h-[600px]" /></div>
+      <div className="today-more">
+        <YearEntry />
+        <WeekGoal goal={weeklyGoal} />
+        <WeekReview goal={weeklyGoal} plateaus={plateaus} now={now} />
+        <PartsList range={range} load={load} rest={rest} />
+      </div>
     </Screen>
   );
 }

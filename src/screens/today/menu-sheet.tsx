@@ -102,7 +102,7 @@ export function MenuSheet({ part, onClose }: { part?: MenuTarget; onClose(): voi
               ? <Empty title="種目がなくなりました" body="外した種目を戻すと、もう一度組めます" action={{ label: '外した種目を戻す', onClick: () => { setDropped([]); setExcluded([]); setEdit(null); } }} />
               : <Empty title={exerciseInfos.length ? 'この部位の種目がありません' : 'まだ種目がありません'} body={exerciseInfos.length ? '種目に部位を付けると、ここに入ります' : '種目を足すと、メニューを組めます'} action={{ label: '種目の一覧を開く', onClick: () => openOverlay({ kind: 'exercises' }) }} />}
           </div>}
-      <Sheet open={swapping !== null} onClose={() => setSwapping(null)} title={swapping} footer={<GhostButton danger icon="close" onClick={() => { if (swapping) remove(swapping); }}>メニューから外す</GhostButton>}>
+      <Sheet open={swapping !== null} onClose={() => setSwapping(null)} title={swapping} className="menu-swap" footer={<GhostButton danger icon="close" onClick={() => { if (swapping) remove(swapping); }}>メニューから外す</GhostButton>}>
         {options.length > 0 ? <>
           <p className="text-14 text-ice">替えられる種目</p>
           <ul>{options.map(o => (

@@ -4,7 +4,7 @@ import type { Side } from '../../avatar/avatar.ts';
 import { AvatarView } from '../../avatar/avatar-view.tsx';
 import type { Levels } from '../../coach/types.ts';
 import { openOverlay, overlayStore } from '../../navigation.ts';
-import { ErrorBoundary, Seg, useStore } from '../../react/index.ts';
+import { ErrorBoundary, Icon, Seg, useStore } from '../../react/index.ts';
 import { chooseRange, chooseSide } from './choice.ts';
 import { phrases, type BodyRange, type Label } from './view.ts';
 
@@ -61,6 +61,7 @@ export function Hero({ look, eyebrow, headline, children }: { look: BodyLook; ey
         <p className="mt-4 text-14 text-ice short:mt-3">{eyebrow}</p>
         <p className="today-word mt-0.5">{phrases(headline).map((p, i) => <Fragment key={i}>{i > 0 && <wbr />}{p}</Fragment>)}</p>
         <div className="mt-4 short:mt-3">{children}</div>
+        <span className="today-next" aria-hidden="true"><Icon name="down" size={18} /></span>
       </div>
     </div>
   </>;
