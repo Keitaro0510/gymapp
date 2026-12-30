@@ -5,8 +5,10 @@ import { goTab } from '../../navigation.ts';
 import { Icon, Screen, useAppState, useNow } from '../../react/index.ts';
 import { exercisesByFrequency } from '../../stats.ts';
 import { exerciseSeries } from './data.ts';
+import { Days } from './days.tsx';
 import { Growth, Others, Picker } from './growth.tsx';
 import { prefs } from './prefs.ts';
+import { Volume } from './volume.tsx';
 import './analysis.css';
 
 export function AnalysisScreen() {
@@ -37,6 +39,8 @@ export function AnalysisScreen() {
         <Growth workouts={workouts} partsByName={partsByName} now={now} name={name} />
         {rest && <Others workouts={workouts} partsByName={partsByName} now={now} name={name} onPick={pick} />}
       </div>
+      {rest && <Volume workouts={workouts} now={now} />}
+      {rest && <Days workouts={workouts} now={now} />}
       <Picker open={picking} onClose={() => setPicking(false)} workouts={workouts} now={now} name={name} onPick={pick} />
     </Screen>
   );

@@ -19,7 +19,7 @@ export interface Amount { value: number; unit: 'kg' | 't'; decimals: number }
 /** ボリュームの見せ方。top（くらべる中でいちばん大きい値）が 1t 以上なら t。同じグラフの中で、単位が替わらないように */
 export function amount(kg: number, top: number = kg): Amount {
   if (top < 1000) return { value: Math.round(kg), unit: 'kg', decimals: 0 };
-  return { value: kg / 1000, unit: 't', decimals: top >= 100_000 ? 0 : 1 };
+  return { value: kg / 1000, unit: 't', decimals: kg && top < 100_000 ? 1 : 0 };
 }
 export function amountText(kg: number, top?: number): string {
   const a = amount(kg, top);

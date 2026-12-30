@@ -7,7 +7,7 @@ import type { ExerciseDay, PartsByName, VolumeBand } from '../../coach/types.ts'
 import { weeklySets } from '../../coach/weekly-sets.ts';
 import { groupShares, muscleLoadRange, muscleShares } from '../../load.ts';
 import { MUSCLE_LABEL, type Muscle } from '../../muscles.ts';
-import { addDays, bestSeries, daysBetween, muscleGaps, percentile90, periodStart, shiftPeriod, volume, type PeriodKind } from '../../stats.ts';
+import { addDays, bestSeries, daysBetween, formatDiff, muscleGaps, percentile90, periodStart, shiftPeriod, volume, type PeriodComparison, type PeriodKind } from '../../stats.ts';
 import type { Workout } from '../../types.ts';
 
 const startOfDay = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -107,6 +107,27 @@ export function growthOf(workouts: readonly Workout[], name: string): Growth | n
     return { gain: r1 - r0, unit: '回', from: `${at} × ${r0}回`, to: `${at} × ${r1}回` };
   }
   return null;
+}
+
+// ---------- 量 ----------
+
+export interface CompareRow {
+  id: 'days' | 'volume' | 'sets' | 'records';
+  cur: number;
+  prev: number;
+  /** 「+2」「−12.5%」「±0」。前が 0 で、割合にできないときは空 */
+  diff: string;
+  /** 前を 1 としたときの、今の割合。前が 0 なら、記録があれば 2（上のふちまで） */
+  part: number;
+}
+
+/** 今の期間（今日まで）と、前の期間の同じ日数までの、4つの比較 */
+export function compareRows({ cur, prev }: Pick<PeriodComparison, 'cur' | 'prev'>): CompareRow[] {
+  const row = (id: CompareRow['id'], a: number, b: number): CompareRow => {
+    const diff = formatDiff(id === 'volume' ? 'volume' : 'count', a, b);
+    return { id, cur: a, prev: b, diff: diff === 'NEW' ? '' : diff.replace('-', '−'), part: b > 0 ? a / b : a > 0 ? 2 : 0 };
+  };
+  return [row('days', cur.days, prev.days), row('volume', cur.totalWeight, prev.totalWeight), row('sets', cur.totalSets, prev.totalSets), row('records', cur.prCount, prev.prCount)];
 }
 
 // ---------- 1年の濃淡 ----------
