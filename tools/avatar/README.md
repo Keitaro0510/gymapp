@@ -32,6 +32,23 @@ cp "$W/body.glb" src/avatar/body.glb
 | `pack.mjs` | 1つの GLB にまとめて圧縮する |
 | `preview.html` | アプリの画面なしで体だけを確かめるページ。`npx vite` で `/tools/avatar/preview.html` を開く（公開するファイルには入らない） |
 
+## 静止画の体（src/avatar/still/）
+
+3D が来るまで・3D が使えないとき・自己ベストの演出などで使う絵。`body.glb` か、見た目（`src/avatar/body.ts`・`stage.ts`）を変えたら作り直す。Chrome（なければ Playwright の Chromium）が要る。
+
+```sh
+node tools/avatar/still.mjs
+```
+
+- 前と後ろの土台と、部位ごとの光の層（`warm` 赤み・`hot` その上の明るい光・`cool` 回復の水色）を、アプリと同じカメラ（`avatar.ts` の `aim`）で描いて、「灯す前」との差だけを透明の WebP にする。合計が 500KB を超えたら失敗にする
+- 層の位置・引き出し線の先・部位の輪郭・濃さと opacity の対応は、`src/avatar/still/data.ts` に書き出す（手で直さない）
+
+| ファイル | すること |
+|---|---|
+| `still.mjs`・`still.html`・`still.ts` | 静止画を書き出す |
+| `view.html`・`view.tsx` | `AvatarView` と `AvatarStill` を、アプリの画面なしで確かめるページ（`?still` で静止画だけ） |
+| `browser.mjs` | 画面なしのブラウザを開く |
+
 ## 形のデータの中身
 
 - `muscles`・`core`・`skin` の3つのメッシュ。どれも右半身だけ（左は表示するときに鏡で写す）

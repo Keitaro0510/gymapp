@@ -1,11 +1,12 @@
 // 今日の画面の、3Dの体の入口。three.js を読むのはこのフォルダの中だけで、画面からは import('…/avatar.ts') で後から読む。
 // 横になぞると指について回り、離した速さで前か後ろに止まる。縦のなぞりはページのスクロールに渡す。
 import { Raycaster, Vector2, Vector3 } from 'three';
-import type { BufferGeometry, Mesh } from 'three';
+import type { BufferGeometry, Mesh, PerspectiveCamera } from 'three';
 import type { Muscle } from '../muscles.ts';
 import type { Levels } from '../coach/types.ts';
 import { REGIONS, createBody, loadParts } from './body.ts';
 import type { Body, Palette } from './body.ts';
+import { FRAME } from './frame.ts';
 import { createStage } from './stage.ts';
 import type { Stage } from './stage.ts';
 
@@ -17,6 +18,8 @@ export interface AvatarOptions {
   /** 部位を押した（体の、光る部位でない所は null。体の外は呼ばない） */
   onPick(muscle: Muscle | null): void;
   onTurnStart(): void;
+  /** 止まる向きが決まった（指を離した・turnTo）。前／後の切り替えを、止まるのを待たずに変えるときに使う */
+  onHead?(side: Side): void;
   onSettle(side: Side): void;
   /** 使えなくなった（WebGL2 がない・データが読めない・途中で失われた）。1回だけ呼ぶ。このあとは静止画の体に替える */
   onLost(): void;
@@ -26,7 +29,8 @@ export interface AvatarOptions {
 
 export interface Avatar {
   setLevels(levels: Levels, palette: Palette, immediate?: boolean): void;
-  turnTo(side: Side): void;
+  /** 向きを変える。immediate は、動きを見せずに一瞬で（最初の向き） */
+  turnTo(side: Side, immediate?: boolean): void;
   select(muscle: Muscle | null): void;
   /** 自己ベストの光。部位を強く灯して、元の濃さに戻す */
   flash(muscles: readonly Muscle[]): void;
@@ -62,6 +66,14 @@ export async function createAvatar(container: HTMLElement, options: AvatarOption
     lost();
     return INERT;
   }
+}
+
+/** 全身が入るカメラ。体の高さの約1.1倍を写し、横が狭いときは枠（FRAME）の幅に合わせる。静止画も、これで写す */
+export function aim(camera: PerspectiveCamera, bounds: Body['bounds'], width: number, height: number): void {
+  const tall = (bounds.top - bounds.bottom) * 1.095, middle = (bounds.top + bounds.bottom) / 2;
+  const distance = tall * Math.max(1, (FRAME.width / FRAME.height) * (height / width)) / 2 / Math.tan((camera.fov * Math.PI) / 360);
+  camera.position.set(0, middle + 0.02, distance); camera.lookAt(0, middle, 0);
+  camera.near = distance - 1.2; camera.far = distance + 1.2;
 }
 
 function createTurning(container: HTMLElement, options: AvatarOptions, body: Body, lost: () => void): { stage: Stage; avatar: Avatar } {
@@ -101,26 +113,20 @@ function createTurning(container: HTMLElement, options: AvatarOptions, body: Bod
       return busy;
     },
     drawn() { if (moved) { moved = false; options.onMove?.(); } },
-    resized(width, height) {
-      // 全身が入る距離。横が狭いときは、腕の幅に合わせる
-      const { camera } = stage, tall = body.bounds.top - body.bounds.bottom, middle = (body.bounds.top + body.bounds.bottom) / 2;
-      const t = Math.tan((camera.fov * Math.PI) / 360);
-      const distance = Math.max((tall * 1.07) / 2 / t, 0.8 / 2 / (t * (width / height))) + 0.12;
-      camera.position.set(0, middle + 0.02, distance); camera.lookAt(0, middle, 0);
-      camera.near = distance - 1.2; camera.far = distance + 1.2;
-      moved = true;
-    },
+    resized(width, height) { aim(stage.camera, body.bounds, width, height); moved = true; },
   });
   stage.setBody(body);
 
   const sideOf = (a: number): Side => (Math.round(a / HALF) % 2 === 0 ? 'front' : 'back');
   function settle(at: number): void {
+    if (angle !== at) moved = true;
     angle = at; speed = 0; goal = null; swayBase = at; swayTime = 0;
     if (turning) { turning = false; options.onSettle(sideOf(at)); }
   }
   function begin(): void { if (!turning) { turning = true; options.onTurnStart(); } }
-  function goTo(to: number): void {
-    if (options.reducedMotion) { begin(); settle(to); } else { begin(); goal = to; }
+  function goTo(to: number, immediate = false): void {
+    options.onHead?.(sideOf(to));
+    if (options.reducedMotion || immediate) { begin(); settle(to); } else { begin(); goal = to; }
     stage.invalidate();
   }
 
@@ -176,9 +182,9 @@ function createTurning(container: HTMLElement, options: AvatarOptions, body: Bod
   const p = new Vector3(), n = new Vector3(), up3 = new Vector3(0, 1, 0);
   const avatar: Avatar = {
     setLevels(levels, palette, immediate = false) { body.setLevels(levels, palette, immediate || options.reducedMotion); stage.invalidate(); },
-    turnTo(side) {
+    turnTo(side, immediate = false) {
       const now = Math.round((goal ?? angle) / HALF);
-      if (sideOf(now * HALF) !== side) goTo((now + (side === 'back' ? 1 : -1)) * HALF);
+      if (sideOf(now * HALF) !== side) goTo((now + (side === 'back' ? 1 : -1)) * HALF, immediate);
     },
     select(muscle) { body.select(muscle); stage.invalidate(); },
     flash(muscles) {
