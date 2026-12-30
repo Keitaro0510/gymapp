@@ -12,8 +12,8 @@ import { bright, periodEnd, periodName } from './scenes.ts';
 
 export { yearEndRecap } from './scenes.ts';
 
-/** start は、その月・年の最初の日。記録のない期間なら、何も出さない */
-export function RecapDoor({ period, start }: { period: 'month' | 'year'; start: Date }) {
+/** start は、その月・年の最初の日。記録のない期間なら、何も出さない。side は、見せる向き */
+export function RecapDoor({ period, start, side = 'front' }: { period: 'month' | 'year'; start: Date; side?: 'front' | 'back' }) {
   const { workouts, partsByName } = useAppState();
   const today = useNow(), key = dayKey(start);
   const { sum, levels } = useMemo(() => {
@@ -25,7 +25,7 @@ export function RecapDoor({ period, start }: { period: 'month' | 'year'; start: 
   if (!sum.days) return null;
   return (
     <button type="button" className={`recap-door ${period}`} onClick={() => openOverlay({ kind: 'recap', period, start: key })}>
-      <span className="recap-door-body" aria-hidden="true"><span><AvatarStill levels={levels} side="front" /></span></span>
+      <span className="recap-door-body" aria-hidden="true"><span><AvatarStill levels={levels} side={side} /></span></span>
       <span className="recap-door-play"><Icon name="play" size={20} /></span>
       <span className="recap-door-text">
         <b>{periodName(period, start)}のふり返り</b>

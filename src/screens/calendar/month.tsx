@@ -1,5 +1,5 @@
 // 月の表。横になぞると指についてきて、となりの月へめくれる。日の丸には、その日の量だけ水がたまる
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { dayKey } from '../../clock.ts';
 import type { PartsByName } from '../../coach/types.ts';
 import { goTab } from '../../navigation.ts';
@@ -9,9 +9,7 @@ import type { StoredWorkout } from '../../types.ts';
 import { RecapDoor, yearEndRecap } from '../recap/door.tsx';
 import { dateText, dayFromKey, defaultDay, monthIndex, monthStart, partsText, summaryText, timeText, weekRows, type Book } from './book.ts';
 import { DeleteButton, SetList } from './day.tsx';
-import { spring, Swipe, type Motion } from './swipe.ts';
-
-export const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { reducedMotion, spring, Swipe, type Motion } from './swipe.ts';
 
 /** めくる動きと、それについて動くもの（題・表・下の段）をつなぐ */
 export class MonthPager {
@@ -111,7 +109,7 @@ const MonthGrid = memo(function MonthGrid({ month, on, today, selected, book, pa
         return (
           <button
             key={key} type="button" className={`cal-day ${list ? 'did' : ''} ${key === today ? 'today' : ''} ${key === selected ? 'sel' : ''}`}
-            style={{ gridColumnStart: k ? undefined : lead + 1, '--y': `${((1 - (.25 + .6 * level)) * 100).toFixed(1)}%`, '--i': k } as React.CSSProperties}
+            style={{ gridColumnStart: k ? undefined : lead + 1, '--y': `${((1 - (.25 + .6 * level)) * 100).toFixed(1)}%`, '--i': k } as CSSProperties}
             aria-pressed={key === selected} aria-label={`${dateText(date)}${key === today ? '、今日' : ''}${said}`} onClick={() => onPick(key)}
           >
             {list && <i />}<u>{k + 1}</u>
@@ -185,7 +183,7 @@ export function MonthBody({ pager, month, setMonth, book }: { pager: MonthPager;
           <DayPanel key={selected ?? month} date={selected ? dayFromKey(selected) : null} list={list} partsByName={partsByName} todayKey={todayKey} month={first} />
           {hasMonth && <MonthTotals workouts={workouts} month={month} />}
           {hasMonth && <RecapDoor period="month" start={first} />}
-          {!yearEnd && <RecapDoor period="year" start={new Date(year, 0, 1)} />}
+          {!yearEnd && <RecapDoor period="year" start={new Date(year, 0, 1)} side="back" />}
         </>}
     </div>
   </>;
@@ -251,7 +249,7 @@ function MonthTotals({ workouts, month }: { workouts: StoredWorkout[]; month: nu
           <p className="mt-1.5 text-13 text-mist">{prev.totalWeight ? `前の月より ${formatDiff('volume', cur.totalWeight, prev.totalWeight)}` : '重さ×回数の合計'}</p>
         </div>
       </div>
-      <dl className="mt-6 grid grid-cols-4">
+      <dl className="mt-6 flex justify-between gap-3">
         {small.map(([n, unit]) => (
           <div key={unit} className="flex flex-col-reverse">
             <dt className="mt-1 text-13 text-mist">{unit}</dt>

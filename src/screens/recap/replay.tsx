@@ -6,7 +6,8 @@ import type { Levels } from '../../coach/types.ts';
 import type { Muscle } from '../../muscles.ts';
 import { GhostButton } from '../../react/index.ts';
 import { periodStart } from '../../stats.ts';
-import { numberWidth, reducedMotion, Scene } from './parts.tsx';
+import { reducedMotion } from '../calendar/swipe.ts';
+import { numberWidth, Scene } from './parts.tsx';
 import { closing, pace, paceBack, replayMs, replaySide, type Side, type Story } from './scenes.ts';
 import type { Stage } from './stage.ts';
 
@@ -35,6 +36,7 @@ export function Replay({ stage, index, active, story, today, behind, onLook, onC
   const [at, setAt] = useState<At>(() => (reducedMotion() ? 'end' : 'start'));
   const [risen, setRisen] = useState(() => (reducedMotion() ? RISE.length : 0)); // 終わりに、何段目までともったか
   const [turned, setTurned] = useState(false); // 終わったあと、ゆっくり裏返る
+  const [done, setDone] = useState(reducedMotion); // 一度、最後まで見た（ボタンを出す。なぞって戻っても、出したままにする）
   const [run, setRun] = useState(0);           // もう一度見るたびに増える
   const wave = useRef<HTMLDivElement>(null), played = useRef<HTMLSpanElement>(null), playedIn = useRef<HTMLSpanElement>(null), head = useRef<HTMLElement>(null);
   const days = useRef<HTMLElement>(null), weight = useRef<HTMLElement>(null);
@@ -66,12 +68,14 @@ export function Replay({ stage, index, active, story, today, behind, onLook, onC
   // 進める
   useLayoutEffect(() => { seek(reducedMotion() ? 1 : 0); }, [seek]);
   useEffect(() => {
-    if (!active || reducedMotion()) return;
+    if (reducedMotion()) return;
     clock.current = { at: 0, holding: false };
     setAt('start');
     setRisen(0);
     setTurned(false);
+    setDone(false);
     seek(0);
+    if (!active) return;
     let raf = 0, prev = performance.now(), wait = WAIT_MS;
     const step = (now: number): void => {
       const dt = Math.min(80, now - prev), c = clock.current;
@@ -85,6 +89,7 @@ export function Replay({ stage, index, active, story, today, behind, onLook, onC
       if (c.at < ms + HOLD_MS) { setAt(Math.min(n - 1, Math.floor(p * n))); return; }
       cancelAnimationFrame(raf);
       setAt('end');
+      setDone(true);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
@@ -106,7 +111,7 @@ export function Replay({ stage, index, active, story, today, behind, onLook, onC
     const p = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
     clock.current.at = paceBack(p) * ms;
     seek(p);
-    setAt(Math.min(n - 1, Math.floor(p * n)));
+    setAt(done && p > .985 ? 'end' : Math.min(n - 1, Math.floor(p * n))); // 終わったあとは、右の端で、全身がともった姿にもどる
   };
   const hold = (e: PointerEvent<HTMLDivElement>): void => {
     if (e.button !== 0) return;
@@ -114,20 +119,16 @@ export function Replay({ stage, index, active, story, today, behind, onLook, onC
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* もう離している */ }
     scrub(e);
   };
-  const release = (): void => {
-    if (!clock.current.holding) return;
-    clock.current.holding = false;
-    if (ended || reducedMotion()) return;
-  };
+  const release = (): void => { clock.current.holding = false; }; // 途中なら、そこから続きが進む
   const onKey = (e: KeyboardEvent): void => {
     const by = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
     if (!by) return;
     e.preventDefault();
     e.stopPropagation();
     clock.current.holding = true; // 自分で動かしている間は、勝手に進めない
-    const to = Math.min(n - 1, Math.max(0, (typeof at === 'number' ? at : ended ? n : -1) + by));
-    seek((to + 1) / n);
-    setAt(to);
+    const to = Math.max(0, (typeof at === 'number' ? at : ended ? n : -1) + by);
+    seek(Math.min(1, (to + 1) / n));
+    setAt(to < n ? to : done ? 'end' : n - 1);
   };
 
   const i = at === 'start' ? 0 : ended ? n - 1 : at, frame = frames[i];
@@ -138,22 +139,22 @@ export function Replay({ stage, index, active, story, today, behind, onLook, onC
   return (
     <Scene stage={stage} index={index} active={active} label="記録の初日から今日まで" className="replay">
       {behind && createPortal(<BigRoll {...big} />, behind)}
-      <div className="replay-foot" data-end={ended || undefined}>
+      <div className="replay-foot" data-end={done || undefined}>
         <p className="replay-say" data-on={at === 'start' || ended || undefined}>{ended ? end.text : `${dayText(first)}、最初の記録`}</p>
         <div className="replay-sums">
           <p><b ref={days} className="num">0</b><small>日</small></p>
           {total && total.volume > 0 && <p><b ref={weight} className="num">0</b><small>{inKg ? 'kg' : 't'}</small></p>}
         </div>
         <div
-          ref={wave} className="replay-wave" role="slider" tabIndex={0} aria-label="週" aria-valuemin={1} aria-valuemax={n} aria-valuenow={i + 1}
-          aria-valuetext={`${dayText(from)}の週、${frame?.days ?? 0}日目まで`} onPointerDown={hold} onPointerMove={e => { if (clock.current.holding && e.buttons) scrub(e); }}
+          ref={wave} className="replay-wave" data-drag="" role="slider" tabIndex={0} aria-label="週" aria-valuemin={1} aria-valuemax={n} aria-valuenow={i + 1}
+          aria-valuetext={ended ? '全部' : `${dayText(from)}の週、${frame?.days ?? 0}日目まで`} onPointerDown={hold} onPointerMove={e => { if (clock.current.holding && e.buttons) scrub(e); }}
           onPointerUp={release} onPointerCancel={release} onKeyDown={onKey}
         >
           <Bars week={week} />
           <span ref={played} className="replay-played"><span ref={playedIn}><Bars week={week} /></span></span>
           <i ref={head} className="replay-now"><i /></i>
         </div>
-        <div className="replay-ends" inert={!ended}>
+        <div className="replay-ends" inert={!done}>
           <GhostButton small icon="refresh" onClick={() => setRun(r => r + 1)}>もう一度</GhostButton>
           <GhostButton small onClick={onClose}>とじる</GhostButton>
         </div>

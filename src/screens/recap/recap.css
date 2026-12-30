@@ -12,13 +12,13 @@
   .recap-door-text small { display: block; font-size: 14px; color: var(--color-ice); }
   /* 右に、胸から上。端は闇に溶かす */
   .recap-door-body {
-    position: absolute; right: -44px; top: 0; bottom: 0; width: 220px; overflow: hidden; pointer-events: none;
+    position: absolute; right: -58px; top: 0; bottom: 0; width: 220px; overflow: hidden; pointer-events: none;
     mask-image: radial-gradient(48% 50% at 50% 50%, #000 34%, transparent); -webkit-mask-image: radial-gradient(48% 50% at 50% 50%, #000 34%, transparent);
   }
   .recap-door-body > span { position: absolute; left: 50%; top: -72px; height: 480px; aspect-ratio: 600 / 1380; transform: translateX(-50%); }
   .recap-door.year { height: 132px; margin-top: 14px; }
   .recap-door.year .recap-door-text b { font-size: 21px; }
-  .recap-door.year .recap-door-body { width: 244px; right: -54px; }
+  .recap-door.year .recap-door-body { width: 244px; right: -74px; }
   .recap-door.year .recap-door-body > span { height: 560px; top: -78px; }
 
   /* ---------- 舞台 ---------- */
@@ -63,7 +63,8 @@
   .recap-hero { display: flex; align-items: baseline; --fs: min(var(--max), 32cqh, calc((100cqw - var(--room)) / var(--chars))); }
   .recap-hero b { font-size: var(--fs); margin-left: -.05em; }
   .recap-hero small { margin-left: 8px; font-size: max(20px, calc(var(--fs) * .16)); font-weight: 300; color: var(--color-ice); }
-  .recap-name { font-size: clamp(24px, 7.6cqw, 32px); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .recap-name { font-size: clamp(20px, min(7.6cqw, (100cqw - 52px) / var(--len, 1)), 32px); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+  .recap-scene.low > .recap-name { margin-right: -72px; }
   .recap-notes { font-size: 16px; line-height: 1.7; }
   .recap-notes li { opacity: 0; transform: translateY(8px); transition: opacity .5s, transform .6s var(--ease-out); }
   .recap-notes[data-on] li { opacity: 1; transform: none; transition-delay: calc(.35s + var(--i) * .16s); }
@@ -80,7 +81,7 @@
   .recap-scene.days .recap-notes { margin-top: 6px; }
   .recap-scene.deep { padding-top: calc(var(--safe-t) + .17 * var(--sh)); }
   /* 重さの数字は、水の中を沈んでくる */
-  .recap-scene.deep[data-on] .recap-hero b { animation: sink 1.9s cubic-bezier(.16, .8, .3, 1); }
+  .recap-scene.deep[data-on] .recap-hero > * { animation: sink 1.9s cubic-bezier(.16, .8, .3, 1); }
   @keyframes sink { from { transform: translateY(-.62em); } }
   .recap-scene.deep .recap-notes { margin-top: 14px; }
   .recap-scene.low { padding-right: 96px; }

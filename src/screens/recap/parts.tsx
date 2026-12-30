@@ -1,8 +1,7 @@
 // ふり返りの、字の側の部品: 数え上がる数字・場面の1枚・落ちてくる水のしずく
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { reducedMotion } from '../calendar/swipe.ts';
 import type { Stage } from './stage.ts';
-
-export const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const text = (v: number, decimals: number): string => v.toLocaleString('ja-JP', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 

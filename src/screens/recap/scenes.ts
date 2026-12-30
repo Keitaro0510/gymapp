@@ -57,7 +57,7 @@ export interface Shot {
 }
 
 /** 種目ごとの伸び（1つずつ見せる） */
-export interface Growth { name: string; /** 「+40」「+2.5」 */ number: string; from: string; to: string; on: string; side: Side; levels: Levels; shot: Shot; spot: readonly [number, number] | null }
+export interface Growth { name: string; /** 「+40」「+2.5」 */ number: string; from: string; to: string; on: string; side: Side; levels: Levels; primary: Muscle | null; shot: Shot }
 
 export interface Story {
   period: Period;
@@ -165,7 +165,7 @@ export function makeStory(workouts: readonly Workout[], partsByName: PartsByName
     const { levels, primary } = liftLevels(g.name, partsByName);
     return {
       name: g.name, number: `+${g.gain}`, from: kgText(g.from), to: kgText(g.to), on: dayText(g.date),
-      side: primary ? sideOf(primary) : 'front', levels, shot: closeUp(primary), spot: primary && spotOf(primary),
+      side: primary ? sideOf(primary) : 'front', levels, primary, shot: closeUp(primary),
     };
   });
   const top = r.topExercises[0];

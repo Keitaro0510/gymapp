@@ -1,7 +1,11 @@
 // 横になぞって、ページをめくる動き。カレンダーの月と、ふり返りが使う。React は読まない。
 // - 位置 x は、ページの番号（小数）。指についてきて、離すと、ばねで近いページに止まる
 // - 縦のなぞりは、画面のスクロールに渡す（置く所の CSS に touch-action: pan-y を付ける）
+// - 中に、なぞりを自分で使う部品（スライダーなど）があれば、data-drag を付ける。その上では、めくらない
 // - 描くのは、呼んだ側の onFrame。ここは位置と速さだけを決める
+
+/** 端末の「視差効果を減らす」。オンなら、動かさずに、すぐ切り替える */
+export const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** 位置（ページの番号）と速さ（ページ/秒） */
 export interface Motion { x: number; v: number }
@@ -103,6 +107,7 @@ export class Swipe {
   private down = (e: PointerEvent): void => {
     this.swallow = false;
     if (this.drag || e.button !== 0 || (e.pointerType !== 'mouse' && e.clientX < EDGE)) return;
+    if ((e.target as Element | null)?.closest?.('[data-drag]')) return; // なぞりを自分で使う部品の上
     this.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, from: 0, start: this.page, at: e.timeStamp, x: 0, v: 0, on: false };
   };
 

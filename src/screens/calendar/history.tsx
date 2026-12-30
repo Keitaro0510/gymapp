@@ -1,6 +1,6 @@
 // 履歴の一覧（新しい順に全部）。月ごとに区切り、見えている月の前後だけを描く（何百件でも重くならない）。
 // 1行の高さをそろえて、描いていない月も場所だけは取っておく（スクロールの位置がずれない）
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { volumeText } from '../../coach/common.ts';
 import type { PartsByName } from '../../coach/types.ts';
 import { goTab } from '../../navigation.ts';
@@ -36,7 +36,7 @@ const HistoryRow = memo(function HistoryRow({ workout: w, level, twice, partsByN
   const at = new Date(w.date), names = [...groupByExercise(w.sets).keys()], parts = partsText(w.sets, partsByName), total = volume(w);
   return (
     <button type="button" className="hist-row" onClick={() => onOpen(w.id)}>
-      <span className="cal-day did" style={{ '--y': `${((1 - (.25 + .6 * level)) * 100).toFixed(1)}%` } as React.CSSProperties}><i /><u>{at.getDate()}</u></span>
+      <span className="cal-day did" style={{ '--y': `${((1 - (.25 + .6 * level)) * 100).toFixed(1)}%` } as CSSProperties}><i /><u>{at.getDate()}</u></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-16 font-semibold">{parts || names[0] || 'セットなし'}</span>
         <span className="block truncate text-13 text-mist">{weekdayText(at)}{twice ? ` ${timeText(at)}` : ''}　{names.join('、')}</span>

@@ -2,12 +2,13 @@
 // 同じ体と同じ水の中を、めくるのに合わせて、写す場所が動いていく（stage.ts）。最後は、記録の初日からの早送り（replay.tsx）
 import './recap.css';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
-import { AvatarStill, preloadStill } from '../../avatar/avatar-still.tsx';
+import { AvatarStill, preloadStill, type Flash } from '../../avatar/avatar-still.tsx';
 import type { Levels } from '../../coach/types.ts';
 import type { Muscle } from '../../muscles.ts';
 import { closeOverlay } from '../../navigation.ts';
 import { Empty, GhostButton, Icon, SubPage, useActive, useAppState, useNow, Water } from '../../react/index.ts';
-import { Drops, Hero, Notes, numberWidth, reducedMotion, Scene } from './parts.tsx';
+import { reducedMotion } from '../calendar/swipe.ts';
+import { Drops, Hero, Notes, numberWidth, Scene } from './parts.tsx';
 import { Replay, type Look } from './replay.tsx';
 import { makeStory, SHOTS, sideOf, spotOf, YEAR_COVER, type Shot, type Side, type Story } from './scenes.ts';
 import { BODY, project, Stage } from './stage.ts';
@@ -81,6 +82,13 @@ function Show({ story, today }: { story: Story; today: Date }) {
   const look: { levels: Levels; side: Side } = kind === 'growth' && lift ? lift : kind === 'most' && most ? most
     : kind === 'muscle' ? { levels: story.muscleLevels, side: face ?? (top ? sideOf(top.id) : 'front') }
       : kind === 'replay' ? { levels: play.levels, side: play.lit && face ? face : play.side } : { levels: NONE, side: 'front' };
+  // 伸びた種目は、寄ったところで、その部位を光が走る（自己ベストと同じ光）
+  const [flash, setFlash] = useState<Flash | null>(null), hot = kind === 'growth' ? lift?.primary ?? null : null, liftName = lift?.name;
+  useEffect(() => {
+    if (!hot || reducedMotion()) return;
+    const timer = setTimeout(() => setFlash(f => ({ muscles: [hot], key: (f?.key ?? 0) + 1 })), 480);
+    return () => clearTimeout(timer);
+  }, [hot, liftName]);
   const onLook = useCallback((look: Look): void => { setPlay(look); if (!look.lit) setFace(null); }, []);
 
   // ---------- 押す ----------
@@ -109,7 +117,7 @@ function Show({ story, today }: { story: Story; today: Date }) {
       <Water ref={back} level={0} className="recap-water back" />
       <div ref={body} className="recap-body" style={{ height: `${BODY * 100}%` }}>
         <div ref={turn} className="recap-turn"><div className="recap-float">
-          <AvatarStill levels={look.levels} side={look.side} onPick={touch} selected={kind === 'muscle' ? picked : null} />
+          <AvatarStill levels={look.levels} side={look.side} onPick={touch} selected={kind === 'muscle' ? picked : null} flash={kind === 'growth' ? flash : null} />
         </div></div>
       </div>
       <Water ref={front} level={0} className="recap-water front" />
@@ -143,7 +151,7 @@ function Show({ story, today }: { story: Story; today: Date }) {
           case 'growth': return lift && (
             <Scene key={s} {...p} label="伸びた種目" className="low">
               <p className="recap-cap">{liftAt % growth.length ? `伸びた種目の${liftAt % growth.length + 1}番目` : 'いちばん伸びた種目'}</p>
-              <h2 key={`name-${lift.name}`} className="recap-name">{lift.name}</h2>
+              <Name key={`name-${lift.name}`}>{lift.name}</Name>
               <Hero key={`gain-${lift.name}`} value={Number(lift.number.slice(1))} decimals={lift.number.split('.')[1]?.length ?? 0} sign="+" unit="kg" active={p.active} ms={900} max={150} />
               <Notes lines={[`${lift.from} から ${lift.to} へ（${lift.on}）`]} active={p.active} />
               {growth.length > 1 && <GhostButton small className="recap-more" onClick={() => setLiftAt(a => (a + 1) % growth.length)}>ほかの種目も見る</GhostButton>}
@@ -152,14 +160,14 @@ function Show({ story, today }: { story: Story; today: Date }) {
           case 'most': return most && (
             <Scene key={s} {...p} label="いちばんやった種目" className="low">
               <p className="recap-cap">いちばんやった種目</p>
-              <h2 className="recap-name">{most.name}</h2>
+              <Name>{most.name}</Name>
               <Hero value={most.sets} unit="セット" active={p.active} ms={900} max={150} />
             </Scene>
           );
           case 'muscle': return top && (
             <Scene key={s} {...p} label="よく鍛えた部位" className="low">
               <p className="recap-cap">{top === muscles[0] ? 'いちばん鍛えた部位' : `${muscles.indexOf(top) + 1}番目に鍛えた部位`}</p>
-              <h2 key={`name-${top.id}`} className="recap-name">{top.label}</h2>
+              <Name key={`name-${top.id}`}>{top.label}</Name>
               <Hero key={`share-${top.id}`} value={top.percent} unit="%" active={p.active} ms={700} max={150} />
               <Notes lines={['体を押すと、ほかの部位も']} active={p.active} />
               {p.active && <Leader key={`line-${top.id}`} stage={stage} muscle={top.id} />}
@@ -169,8 +177,9 @@ function Show({ story, today }: { story: Story; today: Date }) {
         }
       })}
 
-      <div className="recap-dots" role="img" aria-label={`${n}枚のうち${page + 1}枚目`}>
+      <div className="recap-dots">
         {scenes.map(s => <i key={s} />)}<b ref={dot} />
+        <span className="sr-only" aria-live="polite">{n}枚のうち{page + 1}枚目</span>
       </div>
       <button type="button" className="recap-next pm" data-on={page < n - 1 || undefined} inert={page >= n - 1} aria-label="次へ" onClick={() => go(1)}><Icon name="next" size={28} /></button>
     </div>
@@ -188,6 +197,9 @@ function DaysScene({ stage, index, active, story }: { stage: Stage; index: numbe
     </Scene>
   );
 }
+
+/** 種目・部位の名前。長い名前は、1行に入る大きさまで縮める */
+const Name = ({ children }: { children: string }) => <h2 className="recap-name" style={{ '--len': children.length } as CSSProperties}>{children}</h2>;
 
 /** 部位の名前から、体のその部位へ引く線 */
 function Leader({ stage, muscle }: { stage: Stage; muscle: Muscle }) {
