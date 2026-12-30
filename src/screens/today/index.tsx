@@ -4,15 +4,18 @@ import { dayKey } from '../../clock.ts';
 import { coachMessage } from '../../coach/message.ts';
 import { plateauReport } from '../../coach/plateau.ts';
 import { muscleRecovery, recoveryLevels } from '../../coach/recovery.ts';
-import { goTab, openOverlay } from '../../navigation.ts';
-import { GhostButton, PrimaryButton, Screen, useAppState, useNow, useStore } from '../../react/index.ts';
+import { bannerStore } from '../../navigation.ts';
+import { Screen, useAppState, useNow, useStore } from '../../react/index.ts';
+import { draftStore, loadDraft } from '../../session.ts';
 import { settingsStore } from '../../settings.ts';
 import { choiceStore, savedRange } from './choice.ts';
+import { MainButton, wordsOf, type Situation } from './coach.tsx';
 import { Hero, type BodyLook } from './hero.tsx';
 import './today.css';
 import { bodyLoad, facing, firstRange, loadLabels, recoveryLabels, recoveryRows } from './view.ts';
 
 const TITLE = { day: '今日の負荷', week: '今週の負荷', recovery: '回復の目安' };
+const dateText = (d: Date): string => `${d.getMonth() + 1}月${d.getDate()}日 ${'日月火水木金土'.charAt(d.getDay())}曜`;
 
 /** 起動して最初の1回だけ、暗い体に部位が灯る */
 let opened = false;
@@ -27,7 +30,8 @@ function useLit(): boolean {
 }
 
 export function TodayScreen() {
-  const { workouts, partsByName, exerciseInfos } = useAppState();
+  const { workouts, partsByName, exerciseInfos, server } = useAppState();
+  const banner = useStore(bannerStore), draft = useStore(draftStore);
   const { weeklyGoal } = useStore(settingsStore);
   const today = useNow(), now = useNow(10 * 60_000), lit = useLit();
 
@@ -47,13 +51,16 @@ export function TodayScreen() {
     return { range, side: mine?.side ?? facing(labels), levels: lit ? range === 'recovery' ? recoveryLevels(rest) : load.levels : {}, labels: lit ? labels : [] };
   }, [range, rest, load, lit, mine?.side]);
 
+  // 入力中の記録は、起動のときにも読む（何度呼んでも、同じ人なら1回しか読まない）
+  useEffect(loadDraft, []);
+  const situation: Situation = !server ? banner ? 'unread' : 'loading'
+    : !workouts.length ? 'empty'
+    : message.part || exerciseInfos.some(e => partsByName.get(e.name)?.primary) ? 'ready' : 'no-parts';
+  const words = wordsOf(message, situation, draft, now);
+
   return (
-    <Screen className="today" title={TITLE[range]} sub={today.toLocaleDateString('ja-JP', { month: 'long', day: 'numeric', weekday: 'long' }).replace('曜日', '曜').replace('日', '日 ')}>
-      <Hero look={look} eyebrow={message.eyebrow} headline={message.headline}>
-        {message.part
-          ? <PrimaryButton onClick={() => openOverlay({ kind: 'menu' })}>メニューを組む</PrimaryButton>
-          : <GhostButton onClick={() => goTab('log')}>記録をはじめる</GhostButton>}
-      </Hero>
+    <Screen className="today" title={TITLE[range]} sub={range === 'recovery' ? '明るい所ほど、休めています' : dateText(today)}>
+      <Hero look={look} {...words}><MainButton situation={situation} quiet={!message.part} /></Hero>
       <div className="today-more"><div className="h-[600px]" /></div>
     </Screen>
   );

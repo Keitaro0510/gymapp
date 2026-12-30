@@ -27,15 +27,18 @@ export function Hero({ look, eyebrow, headline, children }: { look: BodyLook; ey
   const stage = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null);
   const picked = useStore(overlayStore).findLast(o => o.kind === 'muscle')?.muscle ?? null;
 
-  // 体の大きさは、下の文字の高さに合わせる（文が2行になっても、数字が重ならないように）
   useLayoutEffect(() => {
-    const el = foot.current, box = stage.current;
-    if (!el || !box) return;
+    const el = foot.current, box = stage.current, scroller = box?.parentElement;
+    if (!el || !box || !scroller) return;
+    // 体の大きさは、下の文字の高さに合わせる（文が2行になっても、数字が重ならないように）
     const measure = () => box.style.setProperty('--foot', `${el.offsetHeight}px`);
     measure();
     const sized = new ResizeObserver(measure);
     sized.observe(el);
-    return () => sized.disconnect();
+    // 下へ流すと、体は深い所へ沈んでいく（上に来た文字と、数字が重ならないように）
+    const sink = () => { box.style.opacity = String(Math.max(0, 1 - scroller.scrollTop / (box.clientHeight * .4))); };
+    scroller.addEventListener('scroll', sink, { passive: true });
+    return () => { sized.disconnect(); scroller.removeEventListener('scroll', sink); };
   }, []);
 
   const lit = Object.keys(look.levels).length > 0;

@@ -27,3 +27,31 @@
   /* 下の続き。深い所へ沈んでいく */
   .today-more { position: relative; z-index: 1; padding: 0 20px 36px; background: linear-gradient(#05173a, #061a40 30%, #04122e); }
 }
+
+/* メニューを組むシート */
+@layer components {
+  .menu-part { display: grid; place-content: center; min-height: 58px; border-radius: 14px; background: var(--color-well); font-size: 16px; line-height: 1.35; color: #d5e8ff; text-align: center; transition: transform .18s var(--ease-out), opacity .18s; }
+  .menu-part small { font-size: 13px; color: var(--color-mist); }
+  .menu-part[aria-checked="true"] { background: #e2f0ff; color: var(--color-ink); font-weight: 700; }
+  .menu-part[aria-checked="true"] small { color: #2c5a9e; font-weight: 400; }
+
+  .menu-time { display: grid; grid-template-columns: repeat(4, 1fr); margin: 10px 0 4px; }
+  .menu-time button { height: 60px; font-size: 14px; color: #8fb8ee; opacity: .7; }
+  .menu-time button[aria-checked="true"] { color: #fff; opacity: 1; }
+  .menu-time .num { margin-right: 3px; font-size: 38px; }
+
+  .menu-list { border-top: 1px solid rgb(180 215 255 / .24); }
+  .menu-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 12px 0; border-bottom: 1px solid rgb(180 215 255 / .14); animation: rise .28s var(--ease-out); }
+  .menu-row:last-child { border-bottom: 0; }
+  .menu-amount { display: flex; align-items: baseline; margin-top: 4px; font-size: 24px; font-weight: 300; }
+  .menu-amount small { margin-left: 1px; font: 400 13px/1 var(--font-sans); letter-spacing: 0; color: var(--color-ice); }
+  .menu-amount small.text-15 { margin-left: 0; font-size: 15px; color: inherit; }
+  .menu-amount i { margin: 0 6px; font-size: 15px; font-style: normal; color: var(--color-mist); }
+  .menu-up { align-self: center; margin-left: 6px; color: var(--color-ice); }
+  .menu-why { width: 100%; margin-top: 4px; font-size: 13px; line-height: 1.5; color: #c0dcff; }
+  .menu-act.btn { flex-direction: column; gap: 1px; width: 56px; min-height: 48px; padding: 0; border: 0; border-radius: 14px; background: none; font-size: 13px; font-weight: 400; color: var(--color-ice); }
+  .menu-act.btn svg { width: 21px; height: 21px; }
+
+  .menu-total { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: -4px 0 10px; font-size: 15px; color: #d5e8ff; }
+  .menu-total b { margin: 0 3px; font-size: 32px; }
+}
