@@ -61,6 +61,9 @@ test('回数を伸ばしている間は、横ばいと呼ばない（同じ重�
   // 12回が続いたあと、13・14・15回に伸ばした（13回以上の日は推定1RM が出ない）
   assert.equal(check([...times(9, day(20, 12)), day(20, 13), day(20, 14), day(20, 15)]).status, 'progress');
   assert.equal(check([...times(4, day(60, 8)), ...times(4, day(60, 12))]).status, 'progress', '同じ重さで4回増えたのは、比べられる');
+  // 前に 30kg のアップで 20kg×15回をやっていても、本番の 20kg で伸ばした回数は自己新
+  const withWarmUp = [...day(20, 15, { count: 1 }), ...day(30, 8)];
+  assert.equal(check([...times(3, withWarmUp), ...times(9, day(20, 12)), day(20, 13), day(20, 14)]).status, 'progress', 'アップのセットとは比べない');
 });
 
 test('13回以上が中心の種目は、同じ重さでの回数で比べる: 8kg で 12回 → 15回', () => {

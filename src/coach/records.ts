@@ -1,7 +1,7 @@
 // 自己ベストの更新の見分け。セットを記録した瞬間の知らせ（設計書の8章）と、停滞の判定の両方で使う。純粋な関数だけ。
 // 実際に上がった重さと回数だけで決める。推定1RM の更新は知らせない（ユーザーの決定。Issue #6）
 import type { SetEntry, Workout } from '../types.ts';
-import { isUsable, kgText } from './history.ts';
+import { isUsable, isWorkingKg, kgText } from './history.ts';
 import type { NewRecord, RecordKind } from './types.ts';
 
 /** before（同じ種目の、それより前のセット）を超えたか。最高の重さ → 同じ重さ以上での最多回数、の順に見る */
@@ -16,14 +16,16 @@ export function beats(before: readonly SetEntry[], set: SetEntry): { kind: Recor
 /**
  * いま記録したセットが自己ベストの更新なら、その中身。
  * prior は保存した記録、earlier は今日の、このセットより前のセット（このセット自身は入れない）。
+ * 回数の更新は、それまでの最高の重さの80%以上のセットだけ（アップの軽いセットでは知らせない。自重だけの種目は、いつも見る）。
  * 初めての種目は、最初の日を基準にするので、その日のうちは知らせない（最高重量の推移の「更新」と同じ数え方）
  */
 export function newRecord(prior: readonly Workout[], earlier: readonly SetEntry[], set: SetEntry): NewRecord | null {
   const sameExercise = (s: SetEntry): boolean => s.ex === set.ex && isUsable(s);
   const saved = prior.flatMap(w => w.sets.filter(sameExercise));
   if (!saved.length || !isUsable(set)) return null;
-  const hit = beats([...saved, ...earlier.filter(sameExercise)], set);
-  if (!hit) return null;
+  const before = [...saved, ...earlier.filter(sameExercise)];
+  const hit = beats(before, set);
+  if (!hit || !isWorkingKg(set.kg, Math.max(...before.map(s => s.kg)))) return null;
   const { kind, value, previous } = hit;
   const text = kind === 'weight'
     ? `最高重量 ${kgText(value)}kg（+${kgText(value - previous)}kg）`

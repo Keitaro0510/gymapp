@@ -14,6 +14,8 @@ import type { ExerciseDay, ExerciseKind, Goal, NextTarget, RepRange } from './ty
 const LAYOFF_DAYS = 15;
 /** これ以上空いたら、もっと軽くする（日） */
 const LONG_LAYOFF_DAYS = 29;
+/** 今回の空きが、前の回の空きのこの倍以内なら、いつもの間隔とみなす */
+const USUAL_GAP_RATIO = 1.5;
 /** 軽くする割合。空いた日数でも、下限の回数に届かない日が続いたときでも同じ */
 const EASE = 0.95;
 const EASE_MORE = 0.9;
@@ -57,11 +59,12 @@ export function nextTarget(
   const all = reps.length > 1 ? '全部' : '', each = reps.length > 1 ? 'ずつ' : '';
   const oneMore = `前回 ${reps.join('・')}回。あと1回${each}`;
 
-  // 間が空いたら、その1回だけ軽く。前の回も空いていて、それでも全部できていたなら、ふつうに進む（3週に1回の種目が、下がり続けないように）
+  // 間が空いたら、その1回だけ軽く。前の回も同じくらい空いていて、それでも全部できていたなら、ふつうに進む（3週に1回の種目が、下がり続けないように）
   const gap = daysBetween(last.date, now);
   const before = days[days.length - 2];
-  const usedToGaps = before !== undefined && daysBetween(before.date, last.date) >= LAYOFF_DAYS && least >= band.lo;
-  const layoff = gap >= LAYOFF_DAYS && !usedToGaps;
+  const lastGap = before ? daysBetween(before.date, last.date) : 0;
+  const usualGap = lastGap >= LAYOFF_DAYS && gap <= lastGap * USUAL_GAP_RATIO && least >= band.lo;
+  const layoff = gap >= LAYOFF_DAYS && !usualGap;
 
   if (kg === 0) { // 自重
     const again = Math.min(REPS_MAX, least);

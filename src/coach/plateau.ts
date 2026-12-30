@@ -152,9 +152,9 @@ function statusOf(look: Look, before: Look | null): PlateauStatus {
   return look.down || look.flat ? 'candidate' : 'steady';
 }
 
-/** それより前の全部の記録と比べて、重さか回数の自己新か（推定1RM は1%を超えたとき） */
+/** それより前の全部の日と比べて、重さか回数の自己新か（推定1RM は1%を超えたとき）。どちらの日も、本番のセットだけを見る */
 function isNewBest(before: readonly ExerciseDay[], day: ExerciseDay): boolean {
-  const sets = before.flatMap(d => d.sets);
+  const sets = workingOf(before);
   if (day.working.some(s => beats(sets, s))) return true;
   const best = maxOf(before.map(d => d.e1rm));
   return best !== null && day.e1rm !== null && day.e1rm > best * GAIN_RATIO;
