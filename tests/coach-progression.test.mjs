@@ -160,6 +160,7 @@ test('刻みを自分で決めていれば、それで上げ下げする', () =>
   assert.equal(next(same(3, 60, 10), 1.25).reason, '前回 60kg を全部10回できたので +1.25kg');
   assert.equal(next(same(3, 60, 10), 5).kg, 65);
   assert.equal(next(same(3, 60, 8), 1.25, 20).kg, 56.25);
+  assert.equal(next(same(3, 47.5, 8), 5, 20).kg, 42.5, '45 ではなく、1刻み（5kg）は軽くする');
 });
 
 test('0kg には下げない: いちばん軽い重さで届かないときは、同じ重さで回数を減らす', () => {

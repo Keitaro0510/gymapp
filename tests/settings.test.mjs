@@ -75,6 +75,7 @@ test('目的: 自分で選んだら goalChosen。最初の値と同じ「筋肉�
   assert.equal(storage.all()['gym:goal'], 'muscle');
   updateSettings({ sound: false });
   assert.equal(settingsStore.get().goalChosen, true);
+  updateSettings({ goal: 'tone' });
   updateSettings({ goalChosen: false }); // 選んでいない状態に戻す
   assert.deepEqual([settingsStore.get().goal, settingsStore.get().goalChosen], ['muscle', false]);
   assert.equal('gym:goal' in storage.all(), false);
