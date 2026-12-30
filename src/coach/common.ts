@@ -49,3 +49,9 @@ export function weightGains(workouts: readonly Workout[], start: Date, end: Date
     .map(([name, g]) => ({ name, from: g.base, to: g.to, gain: round2(g.to - g.base), date: g.date }))
     .sort((a, b) => b.gain - a.gain || b.to - a.to || (a.name < b.name ? -1 : 1));
 }
+
+/** kg の書き方（65・62.5）。不要な 0 を付けない */
+export const kgText = (kg: number): string => `${round2(kg)}kg`;
+
+/** 合計の重さの書き方（850kg・6.3t・6t） */
+export const volumeText = (kg: number): string => (kg < 1000 ? `${Math.round(kg)}kg` : `${Math.round(kg / 100) / 10}t`);
