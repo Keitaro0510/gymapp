@@ -50,7 +50,7 @@ export function roundTo(kg: number, step: number): number {
 }
 
 /** 計算に使えるセットか（重さは 0 以上、回数は 1 以上） */
-const isUsable = (s: SetEntry): boolean => Number.isFinite(s.kg) && s.kg >= 0 && Number.isFinite(s.reps) && s.reps >= 1;
+export const isUsable = (s: SetEntry): boolean => Number.isFinite(s.kg) && s.kg >= 0 && Number.isFinite(s.reps) && s.reps >= 1;
 
 /** ある種目の記録を、端末の日付で1日ずつにまとめる（古い順）。workouts の並びには頼らない */
 export function exerciseDays(workouts: readonly Workout[], exercise: string): ExerciseDay[] {
