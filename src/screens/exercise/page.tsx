@@ -64,7 +64,7 @@ function HowTo({ info }: { info: ExerciseInfo }) {
       <TextArea
         label="やり方のメモ" rows={4} maxLength={NOTES_MAX} placeholder={'例:\n・肩甲骨を寄せて、胸を張る\n・足で床を踏む\n・よくある間違い: 肘を開きすぎる'}
         value={notes.value} onChange={notes.onChange} onBlur={notes.onBlur} error={notes.error}
-        note={left <= 300 ? `あと${left}文字書けます` : notes.done ? '保存しました' : 'フォームや意識すること。書いたら、そのまま保存されます'}
+        note={left <= 300 ? `あと${left}文字書けます` : notes.done ? '保存しました' : '書いたら、そのまま保存されます'}
       />
       <TextField
         label="動画のリンク" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="done" placeholder="https://www.youtube.com/watch?v=…"
@@ -115,7 +115,7 @@ function Recent({ ex, now, bestDate }: { ex: string; now: Date; bestDate: Date |
     <Section title="最近の記録" right={<span className="text-14 text-ice">全部で{days.length}日</span>}>
       <ul>
         {days.slice(0, count).map(({ date, sets }) => (
-          <li key={date.getTime()} className="row items-baseline py-3">
+          <li key={date.getTime()} className="row min-h-0 items-baseline py-3">
             <span className="flex-none text-14 text-ice">{dateText(date, now)}{date.getTime() === bestDate?.getTime() && <span className="ml-1.5 text-13 font-semibold text-snow">最高</span>}</span>
             <span className="min-w-0 flex-1 text-right text-16">{setRuns(sets).map((r, i) => <span key={i} className="block">{r.weight} × {r.reps}</span>)}</span>
           </li>

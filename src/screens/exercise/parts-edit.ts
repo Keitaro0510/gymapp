@@ -20,10 +20,6 @@ export function partLevels({ primary, secondary }: Parts): Levels {
   return Object.fromEntries([...secondary.map(m => [m, .5] as const), ...(primary ? [[primary, 1] as const] : [])]);
 }
 
-const BACK: readonly Muscle[] = ['delt_rear', 'lats', 'upper_back', 'triceps', 'glutes', 'hamstrings', 'calves'];
-/** その部位がよく見える向き */
-export const sideOf = (muscle: Muscle | null): 'front' | 'back' => (muscle && BACK.includes(muscle) ? 'back' : 'front');
-
 /** 同じ選び方か（補助の順はちがってもよい） */
 export const sameParts = (a: Parts, b: Parts): boolean =>
   a.primary === b.primary && a.secondary.length === b.secondary.length && a.secondary.every(m => b.secondary.includes(m));

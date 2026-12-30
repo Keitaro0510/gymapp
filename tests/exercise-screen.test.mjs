@@ -9,7 +9,7 @@ import { notesChanges, videoChanges } from '../src/screens/exercise/detail.ts';
 import { dropIndex, moved, reorderChanges } from '../src/screens/exercise/order.ts';
 import { durationText, without } from '../src/screens/exercise/pace-core.ts';
 import { bestOf, dateText, runsText } from '../src/screens/exercise/recent.ts';
-import { partLevels, sameParts, sideOf, toggleSecondary, withPrimary } from '../src/screens/exercise/parts-edit.ts';
+import { partLevels, sameParts, toggleSecondary, withPrimary } from '../src/screens/exercise/parts-edit.ts';
 
 let n = 0;
 const newId = () => `new-${++n}`;
@@ -134,13 +134,9 @@ test('部位を選ぶ: 主と同じ部位は、補助から外す。もう一度
   assert.ok(!sameParts(p, { primary: 'chest', secondary: ['triceps'] }) && !sameParts(p, { ...p, primary: null }));
 });
 
-test('体の光り方: 主は1、補助は0.5。向きは、主の部位がよく見えるほう', () => {
+test('体の光り方: 主は1、補助は0.5', () => {
   assert.deepEqual(partLevels({ primary: 'chest', secondary: ['triceps'] }), { chest: 1, triceps: .5 });
   assert.deepEqual(partLevels({ primary: null, secondary: [] }), {});
-  assert.equal(sideOf('chest'), 'front');
-  assert.equal(sideOf('lats'), 'back');
-  assert.equal(sideOf('triceps'), 'back');
-  assert.equal(sideOf(null), 'front');
 });
 
 // ---------- 最近の記録・最高 ----------

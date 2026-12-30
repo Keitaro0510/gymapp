@@ -64,8 +64,7 @@ export function ExercisesPage() {
                   : <button type="button" className="row gap-3.5 border-b-0" onClick={() => openOverlay({ kind: 'exercise', id: e.id })}>
                     <PartMark muscle={e.primary} />
                     <Label info={e} />
-                    <Marks info={e} />
-                    <span className="-mr-1 text-ice opacity-70"><Icon name="next" size={20} /></span>
+                    <span className="-mr-1 flex w-[38px] flex-none justify-end text-ice opacity-70"><Icon name="next" size={20} /></span>
                   </button>}
               </li>
             ))}
@@ -80,7 +79,7 @@ export function ExercisesPage() {
 function Label({ info }: { info: ExerciseInfo }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="row-title block">{info.name}</span>
+      <span className="row-title block">{info.name}<Marks info={info} /></span>
       <span className={`row-sub block ${info.primary ? '' : 'text-ice'}`}>{describeParts(info) ?? '部位: 未設定'}</span>
     </span>
   );
@@ -90,7 +89,7 @@ function Label({ info }: { info: ExerciseInfo }) {
 function Marks({ info }: { info: ExerciseInfo }) {
   if (!info.notes && !info.videoUrl) return null;
   return (
-    <span className="flex flex-none gap-1.5 text-ice opacity-80">
+    <span className="ml-2 inline-flex gap-1 align-[-3px] text-ice opacity-80">
       {info.notes && <><Icon name="note" size={18} /><span className="sr-only">メモあり</span></>}
       {info.videoUrl && <><Icon name="play" size={18} /><span className="sr-only">動画あり</span></>}
     </span>

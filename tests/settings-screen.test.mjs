@@ -30,10 +30,14 @@ test('読み込む前の見積もり: 足す記録と種目だけを数える。
   assert.deepEqual(importPlan(now, parseBackup('{"workouts":[]}')), { workouts: 0, exercises: 0, from: null, to: null });
 });
 
-test('読み込む前の見積もり: 中身が記録の形でなければ、断る', () => {
-  for (const text of ['{"workouts":[{}]}', '{"workouts":[null]}', '{"workouts":[{"date":"x","sets":[]}]}', '{"workouts":[{"date":"2026-12-01","sets":[null]}]}', '{"workouts":[{"date":"2026-12-01","sets":[{"ex":"a","kg":"x","reps":1}]}]}', '{"workouts":[],"exercises":[1]}']) {
-    assert.equal(importPlan(now, parseBackup(text)), null, text);
+test('読み込む前の見積もり: 読めないファイル・記録の形でないファイルは、理由を伝えて断る', () => {
+  assert.throws(() => importPlan(now, parseBackup('これは JSON ではない')), /^Error: ファイルを読み込めませんでした$/);
+  for (const text of ['[]', '{"app":"ほかのアプリ"}', '{"workouts":[{}]}', '{"workouts":[null]}', '{"workouts":[{"date":"x","sets":[]}]}', '{"workouts":[{"date":"2026-12-01","sets":[null]}]}', '{"workouts":[],"exercises":[1]}']) {
+    assert.throws(() => importPlan(now, parseBackup(text)), /^Error: バックアップ形式が正しくありません$/, text);
   }
+  const bad = kg => parseBackup(JSON.stringify({ workouts: [{ date: '2026-12-01T00:00:00Z', sets: [{ ex: 'ベンチ', kg, reps: 5 }] }] }));
+  assert.throws(() => importPlan(now, bad(-1)), /重量が範囲外です（ベンチ/);
+  assert.equal(importPlan(now, bad(60)).workouts, 1, 'RPE やメモのない古い形も読める');
 });
 
 test('書き出し → 読み込みで、記録も種目も二重にならない（所要時間・RPE・メモ・0kg・消した種目も戻る）', () => {
