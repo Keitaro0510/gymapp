@@ -36,6 +36,7 @@ test('一度開けば、圏外でも開けて、記録が見える。前の版�
 test('入れてあるファイルが消えていても、次に開いたときに取り直す（同じ住所の別のアプリが消すことがあるため）', async ({ page, context, server }) => {
   await open(page);
   await expect.poll(async () => Object.keys(await cached(page)).sort(), { timeout: 15_000 }).toEqual(['gymapp', 'gymapp-old']);
+  await expect.poll(async () => (await cached(page))['gymapp-old'].length).toBeGreaterThan(2); // 前の版を入れ終わるまで待つ（途中で数えると、あとの比べ方が合わない）
   const before = await cached(page);
   await page.evaluate(async () => { for (const name of await caches.keys()) await caches.delete(name); });
   await page.reload();

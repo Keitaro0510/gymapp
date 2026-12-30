@@ -2,11 +2,11 @@
 // - 本物の Supabase には通信しない: 外への通信はすべて tests/screens/app.mjs が受け、知らない通信が1つでもあれば失敗にする。
 //   念のため、ブラウザの側でも、手元（127.0.0.1）のほかの住所には、つながらないようにしてある
 // - 動かす場所は2つ。site: 公開と同じ形のビルド。dev: 開発サーバー（部品の一覧と、アプリの中の関数を直接呼ぶテスト）
-// - 1つだけ動かすときは npm run test:screens -- shell。ほかの作業フォルダと同時に動かすときは SCREENS_PORT を変える
+// - 1つだけ動かすときは npm run test:screens -- shell。ほかの作業フォルダと同時に動かすときは SCREENS_PORT を変える（開発サーバーは、その 1000 上を使う）
 import { defineConfig } from '@playwright/test';
 
 const PORT = Number(process.env.SCREENS_PORT || 8795);
-const DEV_PORT = PORT + 1;
+const DEV_PORT = PORT + 1000;
 const ci = Boolean(process.env.CI);
 const site = `test-results/site-${PORT}`;
 

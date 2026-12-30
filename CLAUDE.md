@@ -8,7 +8,8 @@
 
 ## 最初に読むもの
 
-- [docs/PLAN.md](docs/PLAN.md): 方針・決めたこと・進める順番。作業の前に読む
+- [docs/PLAN.md](docs/PLAN.md): 方針・決めたこと・進める順番。作業の前に読む（今の作りは、いちばん下の「v2」）
+- [src/react/README.md](src/react/README.md): 画面の部品と、画面のテストの書き方。画面を直す前に読む
 - 姉妹アプリ [maney-app](https://github.com/Keitaro0510/maney-app)（家計・予定・タスク）と、同じ Supabase プロジェクトを使う。作り方の手本は maney-app（`docs/DECISIONS.md`・`docs/db/`・`CLAUDE.md`）
 
 ## 役割分担
@@ -24,3 +25,7 @@
 - ユーザーはブランチの運用を学んでいる。Git の操作をするときは、何をなぜするのかを短く説明する
 - **DB の変更（マイグレーション）は、maney-app リポジトリの `supabase/migrations/` に置く**（同じ Supabase プロジェクトの窓口を1つにするため）。ここには置かない。テーブルは `gym_` で始まる名前にする
 - 保存データの形を変える前に、ユーザーにバックアップ JSON を書き出してもらう（アプリの「バックアップ」）
+- 計算の決まり（停滞・次の重さ・回復など）は `src/coach/` に置き、画面に触れない関数にして、テストを先に書く
+- 3D（three.js）は、最初に読む JavaScript に入れない（`src/avatar/` の外から `three` を読まない）。入るとビルドが失敗する
+- テストと手元の確認では、本物の Supabase に通信しない（`/demo.html` と `tests/screens/` は、架空の記録と偽の Supabase で動く）
+- `old/` は作り直す前の版。手で直さず、`scripts/build-old.sh` で作る
