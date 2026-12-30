@@ -154,6 +154,7 @@ test('量: 週と月を替えられて、棒を押すと、その期間の値が
   const october = await page.getByRole('dialog').locator('tbody tr').nth(1).locator('td').first().textContent();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await show(page, 'volume'); // 「表で見る」を押すときに、画面が下へ送られていることがある
   const box = await scene.locator('.ch-bars').boundingBox();
   await page.touchscreen.tap(box.x + box.width * 10.5 / 12, box.y + 80);
   await expect(scene.locator('.an-side span')).toHaveText('10月');
