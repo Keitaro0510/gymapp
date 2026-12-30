@@ -1,0 +1,118 @@
+/* 記録の画面だけの形。大きさと間は、見本 A（docs/superpowers/specs/2026-12-30-mock-a.html）の「記録」に合わせる */
+@layer components {
+  .log { padding-bottom: 12px; }
+  .log > :not(.log-water, .log-flash, .screen-head) { position: relative; }
+
+  /* ---------- 上: 種目・前回 ---------- */
+  .log .screen-head > :first-child { flex: 1; container-type: inline-size; }
+  /* 長い名前は、1行に入るまで小さくする（16px より小さくはしない。入らなければ折り返す） */
+  .log-name { display: flex; align-items: center; gap: 6px; max-width: 100%; margin: -7px 0; text-align: left; font-size: clamp(16px, calc((100cqi - 25px) / var(--chars)), 23px); line-height: 1.25; }
+  .log-name span { overflow-wrap: anywhere; }
+  .log-name svg { color: var(--color-ice); }
+  .log-end { display: grid; justify-items: center; align-content: center; min-width: 64px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--color-rim); font-size: 14px; font-weight: 600; line-height: 1.25; background: var(--color-glass); }
+  .log-end .num { font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--color-ice); line-height: 1.2; }
+
+  .log-prev { flex: none; display: flex; align-items: center; min-height: 44px; font-size: 14px; line-height: 1.5; color: var(--color-ice); font-feature-settings: "palt"; }
+  .log-prev p > span { display: inline-block; margin-right: .7em; }
+  .log-prev p:first-child > span { margin-left: .5em; }
+  .log-prev .num { font-size: 16px; font-weight: 400; letter-spacing: 0; line-height: 1.35; font-feature-settings: normal; }
+  .log-prev .top { color: #fff; font-weight: 600; }
+  .log-form { flex: none; min-height: 44px; padding: 0 12px; gap: 4px; border: 0; background: none; font-size: 14px; font-weight: 400; color: var(--color-ice); }
+  .log-prev .icon-btn { flex: none; margin-right: -10px; }
+  .log-has { color: #fff; }
+  .log-unsaved { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 8px 12px; border-radius: 14px; background: rgb(4 20 56 / .7); font-size: 14px; color: var(--color-warn); }
+
+  /* ---------- セットの一覧 ---------- */
+  .log-sets { flex: 0 1 auto; min-height: 45px; margin-top: 6px; overflow: hidden auto; overscroll-behavior: contain; }
+  .log-set { display: grid; grid-template-columns: 78px 1fr auto; align-items: center; width: 100%; height: 44px; border-bottom: 1px solid var(--color-line); font-size: 14px; text-align: left; color: var(--color-ice); }
+  button.log-set:active { transform: none; opacity: .6; }
+  .log-set > .num { font-size: 20px; font-weight: 400; letter-spacing: 0; color: #fff; }
+  .log-set.new { animation: log-in .38s var(--ease-out); }
+  @keyframes log-in { from { opacity: 0; transform: translateY(24px); } }
+  .log-set.now { border-color: transparent; color: #fff; }
+  .log-set.now > span:nth-child(2) { color: var(--color-ice); }
+  .log-marks { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #bfe0ff; }
+  .log-marks > :last-child { stroke-width: 2; }
+  .log-length { display: flex; align-items: center; gap: 5px; min-height: 44px; font-size: 14px; color: var(--color-ice); }
+  .log-target { position: relative; justify-self: start; margin-left: -12px; padding: 0 12px; font-size: 14px; color: var(--color-ice); }
+  .log-target::before { content: ""; position: absolute; inset: 6px 0; border-radius: 16px; border: 1px solid var(--color-rim); }
+  .log-target[aria-pressed="true"]::before { border-color: transparent; }
+  .log-reason { padding-bottom: 6px; font-size: 13px; color: var(--color-mist); }
+
+  /* ---------- 中央: 数字・休憩・次の種目 ---------- */
+  .log-stage { flex: 1 0 216px; min-height: 0; }
+  .log-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; transition: opacity .3s, transform .4s var(--ease-out); }
+  .log-face[inert] { opacity: 0; pointer-events: none; }
+  .log-entry[inert] { transform: scale(1.06); }
+  .log-rest[inert], .log-turn[inert] { transform: scale(.9); }
+  .log-entry .dial { flex: 0 1 142px; }
+  .log-over, .log-peek { position: absolute; top: 0; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 14px; color: var(--color-ice); }
+  .log-over .num, .log-peek .num { font-size: 16px; font-weight: 400; color: #fff; }
+  .log-peek { padding: 0 16px; border-radius: 22px; background: rgb(4 22 62 / .42); }
+  .log-peek:active { transform: translateX(-50%) scale(.94); }
+  .log-rest, .log-turn { align-items: center; text-align: center; }
+  .log-count { flex: 0 1 200px; min-height: 0; width: 100%; container-type: size; display: grid; place-items: center; }
+  .log-count b { font-size: min(44cqw, 92cqh, 190px); }
+  .log-count b[data-length="4"] { font-size: min(40cqw, 92cqh); }
+  .log-count b[data-length="5"] { font-size: min(33cqw, 92cqh); }
+  .log-after { display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 16px; }
+  .log-after svg { color: var(--color-ice); }
+  .log-turn { gap: 6px; }
+  .log-turn-name { font-size: 28px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+
+  /* ---------- 下: 押すもの ---------- */
+  .log-act { flex: none; height: 62px; margin-top: 8px; }
+  .log-act > div { position: absolute; inset: 0; transition: opacity .25s; }
+  .log-act > [inert] { opacity: 0; pointer-events: none; }
+  .log-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .log-pair.wide { grid-template-columns: 1fr 1.5fr; }
+  .log-pair .btn { padding-inline: 12px; }
+  .log-pair small { font-size: 13px; font-weight: 400; }
+  .log-next { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 10px 2px 0; text-align: left; }
+  .log-next svg { color: var(--color-ice); }
+  .log-next small { display: block; font-size: 13px; color: var(--color-ice); }
+  .log-next b { display: block; font-size: 16px; font-weight: 600; }
+
+  /* ---------- 水と光 ---------- */
+  .log-water, .log-flash { position: absolute; inset: 0 0 calc(-1 * var(--tab-h)); pointer-events: none; }
+  .log-water { overflow: hidden; }
+  .log-water .water { transform: translateY(106%); }
+  .log-water:not([data-on]) svg { animation-play-state: paused; }
+  .resting :is(.log-prev, .log-set, .log-target, .log-length, .log-reason, .log-next small, .log-end .num) { color: #dcecff; }
+  /* 休憩の終わり。1秒に3回より多くは光らせない */
+  .log-flash { opacity: 0; background: radial-gradient(90% 60% at 50% 55%, rgb(190 224 255 / .75), rgb(120 180 255 / .25)); animation: log-flash .62s ease-in-out 3; }
+  @keyframes log-flash { 45% { opacity: 1; } }
+
+  /* ---------- 種目を選ぶ ---------- */
+  .log-search { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 25px; border: 1px solid rgb(160 205 255 / .3); background: var(--color-well); color: var(--color-ice); }
+  .log-search input { flex: 1; min-width: 0; height: 50px; background: none; outline: none; color: var(--color-snow); appearance: none; }
+  .log-search input::placeholder { color: rgb(143 180 230 / .85); }
+  .log-search:focus-within { border-color: var(--color-ice); }
+  .log-parts { display: flex; gap: 8px; margin: 12px -20px 6px; padding: 0 20px; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .log-parts .chip { flex: none; }
+  .log-pick-last { flex: none; font-size: 24px; color: #fff; }
+  .log-pick-last small { margin-left: 2px; font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--color-ice); }
+  .log-pick-last em { font: 300 17px var(--font-sans); letter-spacing: 0; }
+  .log-pick-last i { margin: 0 5px; font-style: normal; font-size: 15px; color: var(--color-mist); }
+  .log-add { color: var(--color-ice); }
+  .log-add .row-title { font-weight: 400; }
+  .log-list-head { margin-top: 20px; font-size: 14px; color: var(--color-ice); }
+
+  /* ---------- シート ---------- */
+  .log-tall { height: 88%; }
+  .log-sum { display: flex; align-items: center; gap: 22px; margin: 10px 0 6px; }
+  .log-sum-body { flex: none; width: 112px; }
+  .log-sum-big { display: block; font-size: clamp(44px, 15vw, 64px); }
+  .log-sum-big.long { font-size: clamp(36px, 12vw, 50px); }
+  .log-sum-list { margin-top: 12px; font-size: 15px; }
+  .log-sum-list div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--color-line); }
+  .log-sum-list dt { flex: none; color: var(--color-ice); }
+  .log-sum-list dd { text-align: right; }
+  .log-best { margin-top: 14px; font-size: 14px; color: var(--color-ice); }
+  .log-best h2, .log-done h2 { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600; color: #fff; }
+  .log-best p { padding: 4px 0; }
+  .log-best b { margin-right: 10px; font-weight: 600; color: #fff; }
+  .log-done { margin-top: 18px; }
+  .log-done > div { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .log-done .num { min-height: 44px; font-size: 19px; font-weight: 400; letter-spacing: 0; }
+}
