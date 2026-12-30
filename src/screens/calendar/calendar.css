@@ -44,9 +44,9 @@
 
   /* ---------- 履歴の一覧 ---------- */
   /* 左の列に月（スクロールしても、その月の間は残る）、右の列に記録 */
-  .hist-month { display: flex; gap: 14px; padding: 10px 0 14px; box-sizing: content-box; border-top: 1px solid var(--color-line); }
-  .hist-label { position: sticky; top: calc(var(--safe-t) + 14px); align-self: flex-start; flex: none; width: 54px; padding-top: 8px; font-size: 13px; line-height: 1.5; }
-  .hist-label .num { margin-right: 2px; font-size: 34px; }
+  .hist-month { display: flex; gap: 10px; padding: 10px 0 14px; box-sizing: content-box; border-top: 1px solid var(--color-line); }
+  .hist-label { position: sticky; top: calc(var(--safe-t) + 14px); align-self: flex-start; flex: none; width: 60px; padding-top: 8px; font-size: 13px; line-height: 1.5; }
+  .hist-label .num { margin: 0 2px 0 -2px; font-size: 34px; }
   .hist-label small { display: block; font-size: 13px; font-weight: 400; color: var(--color-mist); }
   .hist-row { display: flex; align-items: center; gap: 12px; width: 100%; height: 78px; text-align: left; }
   .hist-row:active { transform: none; opacity: .6; }

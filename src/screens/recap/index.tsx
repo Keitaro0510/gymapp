@@ -8,8 +8,8 @@ import type { Muscle } from '../../muscles.ts';
 import { closeOverlay } from '../../navigation.ts';
 import { Empty, GhostButton, Icon, SubPage, useActive, useAppState, useNow, Water } from '../../react/index.ts';
 import { Drops, Hero, Notes, numberWidth, reducedMotion, Scene } from './parts.tsx';
-import { Replay } from './replay.tsx';
-import { makeStory, periodName, SHOTS, sideOf, spotOf, type Shot, type Side, type Story } from './scenes.ts';
+import { Replay, type Look } from './replay.tsx';
+import { makeStory, SHOTS, sideOf, spotOf, YEAR_COVER, type Shot, type Side, type Story } from './scenes.ts';
 import { BODY, project, Stage } from './stage.ts';
 
 export function RecapPage({ period, start }: { period: 'month' | 'year'; start: string }) {
@@ -39,21 +39,30 @@ function Show({ story, today }: { story: Story; today: Date }) {
   const [liftAt, setLiftAt] = useState(0);       // 伸びた種目の、何番目を見せているか
   const [picked, setPicked] = useState<Muscle | null>(null); // 部位の場面で、押した部位
   const [face, setFace] = useState<Side | null>(null);       // 体を押して、裏返した向き
-  const [play, setPlay] = useState<{ levels: Levels; side: Side; lit: boolean }>({ levels: NONE, side: 'front', lit: false });
+  const [play, setPlay] = useState<Look>({ levels: NONE, side: 'front', lit: false });
+  const [behind, setBehind] = useState<HTMLElement | null>(null); // 早送りの月の数字を置く、体の後ろの層
   const kind = scenes[Math.min(page, n - 1)] ?? 'cover', lift = growth[liftAt % Math.max(1, growth.length)];
   const top = muscles.find(m => m.id === picked) ?? muscles[0];
 
   // 場面ごとの写し方
-  const shots = useMemo(() => scenes.map((s): Shot => (s === 'growth' && lift ? lift.shot : s === 'most' && most ? most.shot : SHOTS[s === 'growth' || s === 'most' ? 'muscle' : s])), [scenes, lift, most]);
+  const year = story.period === 'year';
+  const shots = useMemo(() => scenes.map((s): Shot => {
+    if (s === 'growth') return lift?.shot ?? SHOTS.muscle;
+    if (s === 'most') return most?.shot ?? SHOTS.muscle;
+    return s === 'cover' && year ? YEAR_COVER : SHOTS[s];
+  }), [scenes, lift, most, year]);
   useLayoutEffect(() => stage.setShots(shots), [stage, shots]);
 
-  const root = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), turn = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null), safe = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), turn = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null), front = useRef<HTMLDivElement>(null), shade = useRef<HTMLDivElement>(null), dot = useRef<HTMLElement>(null), title = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
-    if (!root.current || !body.current || !turn.current || !back.current || !front.current || !shade.current || !dot.current) return;
-    return stage.mount(root.current, { body: body.current, turn: turn.current, back: back.current, front: front.current, shade: shade.current, dot: dot.current });
+    if (!root.current || !safe.current || !body.current || !turn.current || !back.current || !front.current || !shade.current || !dot.current) return;
+    // 開いた瞬間は水でいっぱい。引いていくと、表紙が現れる
+    if (!reducedMotion()) { stage.fill(0, 1.04); setTimeout(() => stage.fill(0, SHOTS.cover.water), 260); }
+    return stage.mount(root.current, safe.current, { body: body.current, turn: turn.current, back: back.current, front: front.current, shade: shade.current, dot: dot.current });
   }, [stage]);
   useLayoutEffect(() => (title.current ? stage.page(title.current, 0) : undefined), [stage]);
+  useLayoutEffect(() => (behind ? stage.page(behind, n - 1) : undefined), [stage, behind, n]);
   useEffect(() => { preloadStill(); }, []);
 
   const go = useCallback((by: 1 | -1): void => stage.swipe.go(stage.swipe.page + by), [stage]);
@@ -72,7 +81,7 @@ function Show({ story, today }: { story: Story; today: Date }) {
   const look: { levels: Levels; side: Side } = kind === 'growth' && lift ? lift : kind === 'most' && most ? most
     : kind === 'muscle' ? { levels: story.muscleLevels, side: face ?? (top ? sideOf(top.id) : 'front') }
       : kind === 'replay' ? { levels: play.levels, side: play.lit && face ? face : play.side } : { levels: NONE, side: 'front' };
-  const onLook = useCallback((levels: Levels, side: Side, lit: boolean): void => { setPlay({ levels, side, lit }); if (!lit) setFace(null); }, []);
+  const onLook = useCallback((look: Look): void => { setPlay(look); if (!look.lit) setFace(null); }, []);
 
   // ---------- 押す ----------
   const own = useRef(false); // 体が受けた
@@ -90,11 +99,13 @@ function Show({ story, today }: { story: Story; today: Date }) {
   };
 
   const touch = (kind === 'muscle' || kind === 'replay' && play.lit) ? onPick : undefined;
-  const big = story.period === 'year' ? String(story.recap.start.getFullYear()) : String(story.recap.start.getMonth() + 1);
+  const start = story.recap.start, y = String(start.getFullYear()), big = year ? [y.slice(0, 2), y.slice(2)] : [String(start.getMonth() + 1)];
   return (
     <div ref={root} className="recap-stage" data-busy="" onClick={onTap} data-scene={kind}>
       <div className="recap-light" aria-hidden="true"><i /><i /><i /></div>
-      <p ref={title} className="recap-title num" aria-hidden="true" style={{ '--chars': numberWidth(big) } as CSSProperties}>{big}</p>
+      <div ref={safe} className="recap-safe" aria-hidden="true" />
+      <p ref={title} className={`recap-title num ${story.period}`} aria-hidden="true">{big.map((b, i) => <b key={i} style={{ '--chars': numberWidth(b) } as CSSProperties}>{b}</b>)}</p>
+      <div ref={setBehind} className="recap-behind" />
       <Water ref={back} level={0} className="recap-water back" />
       <div ref={body} className="recap-body" style={{ height: `${BODY * 100}%` }}>
         <div ref={turn} className="recap-turn"><div className="recap-float">
@@ -132,8 +143,8 @@ function Show({ story, today }: { story: Story; today: Date }) {
           case 'growth': return lift && (
             <Scene key={s} {...p} label="伸びた種目" className="low">
               <p className="recap-cap">{liftAt % growth.length ? `伸びた種目の${liftAt % growth.length + 1}番目` : 'いちばん伸びた種目'}</p>
-              <h2 key={lift.name} className="recap-name">{lift.name}</h2>
-              <Hero key={lift.name + lift.number} value={Number(lift.number.slice(1))} decimals={lift.number.split('.')[1]?.length ?? 0} sign="+" unit="kg" active={p.active} ms={900} max={150} />
+              <h2 key={`name-${lift.name}`} className="recap-name">{lift.name}</h2>
+              <Hero key={`gain-${lift.name}`} value={Number(lift.number.slice(1))} decimals={lift.number.split('.')[1]?.length ?? 0} sign="+" unit="kg" active={p.active} ms={900} max={150} />
               <Notes lines={[`${lift.from} から ${lift.to} へ（${lift.on}）`]} active={p.active} />
               {growth.length > 1 && <GhostButton small className="recap-more" onClick={() => setLiftAt(a => (a + 1) % growth.length)}>ほかの種目も見る</GhostButton>}
             </Scene>
@@ -148,12 +159,13 @@ function Show({ story, today }: { story: Story; today: Date }) {
           case 'muscle': return top && (
             <Scene key={s} {...p} label="よく鍛えた部位" className="low">
               <p className="recap-cap">{top === muscles[0] ? 'いちばん鍛えた部位' : `${muscles.indexOf(top) + 1}番目に鍛えた部位`}</p>
-              <h2 key={top.id} className="recap-name">{top.label}</h2>
-              <Hero key={top.id + '%'} value={top.percent} unit="%" active={p.active} ms={700} max={150} />
-              <Notes lines={['体を押すと、ほかの部位も見られます']} active={p.active} />
+              <h2 key={`name-${top.id}`} className="recap-name">{top.label}</h2>
+              <Hero key={`share-${top.id}`} value={top.percent} unit="%" active={p.active} ms={700} max={150} />
+              <Notes lines={['体を押すと、ほかの部位も']} active={p.active} />
+              {p.active && <Leader key={`line-${top.id}`} stage={stage} muscle={top.id} />}
             </Scene>
           );
-          case 'replay': return <Replay key={s} {...p} story={story} today={today} onLook={onLook} onClose={closeOverlay} />;
+          case 'replay': return <Replay key={s} {...p} story={story} today={today} behind={behind} onLook={onLook} onClose={closeOverlay} />;
         }
       })}
 
@@ -177,4 +189,16 @@ function DaysScene({ stage, index, active, story }: { stage: Stage; index: numbe
   );
 }
 
-export { periodName, project, spotOf };
+/** 部位の名前から、体のその部位へ引く線 */
+function Leader({ stage, muscle }: { stage: Stage; muscle: Muscle }) {
+  const ref = useRef<SVGSVGElement>(null), [line, setLine] = useState<{ d: string; x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const cap = ref.current?.parentElement?.querySelector<HTMLElement>('.recap-cap'), spot = spotOf(muscle);
+    if (!cap || !spot) return;
+    const tip = project(SHOTS.muscle, stage.view, spot), y = cap.offsetTop - 10, bend = Math.min(24 + cap.offsetWidth, tip.x - 14);
+    if (tip.y > y - 16) return; // 字より下の部位は、光だけで見せる
+    const far = Math.hypot(tip.x - bend, tip.y - y), k = 1 - 5.5 / far;
+    setLine({ d: `M24 ${y}H${bend.toFixed(1)}L${(bend + (tip.x - bend) * k).toFixed(1)} ${(y + (tip.y - y) * k).toFixed(1)}`, ...tip });
+  }, [stage, muscle]);
+  return <svg ref={ref} className="recap-leader" aria-hidden="true">{line && <><path d={line.d} pathLength={1} /><circle cx={line.x} cy={line.y} r={5.5} /></>}</svg>;
+}

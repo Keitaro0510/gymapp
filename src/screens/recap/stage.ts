@@ -4,24 +4,25 @@ import { FRAME } from '../../avatar/frame.ts';
 import { spring, Swipe, type Motion } from '../calendar/swipe.ts';
 import type { Shot } from './scenes.ts';
 
-/** 体の箱の高さ（画面の高さを1とする）。いちばん寄った大きさで置いて、縮めて使う（拡大すると、ぼける） */
+/** 体の箱の高さ（画面全体の高さを1とする）。いちばん寄った大きさで置いて、縮めて使う（拡大すると、ぼける） */
 export const BODY = 1.42;
 
-export interface View { w: number; h: number }
+/** 画面の大きさ。top と safe は、上下の安全な余白（iPhone の時計や下の線）を除いた、上の端と高さ */
+export interface View { w: number; h: number; top: number; safe: number }
 interface Place { x: number; y: number; s: number }
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** 体の箱の左上の場所と、縮める割合 */
-export function place(shot: Shot, { w, h }: View): Place {
-  const unit = shot.size * h / FRAME.height;
-  return { x: shot.to[0] * w - shot.at[0] * unit, y: shot.to[1] * h - shot.at[1] * unit, s: shot.size / BODY };
+export function place(shot: Shot, { w, h, top, safe }: View): Place {
+  const unit = shot.size * safe / FRAME.height;
+  return { x: shot.to[0] * w - shot.at[0] * unit, y: top + shot.to[1] * safe - shot.at[1] * unit, s: shot.size * safe / (BODY * h) };
 }
 
 /** 体の中の点（体の枠の単位）が、画面のどこに出るか */
 export function project(shot: Shot, view: View, [px, py]: readonly [number, number]): { x: number; y: number } {
-  const p = place(shot, view), unit = shot.size * view.h / FRAME.height;
+  const p = place(shot, view), unit = shot.size * view.safe / FRAME.height;
   return { x: p.x + px * unit, y: p.y + py * unit };
 }
 
@@ -39,7 +40,7 @@ export interface StageElements {
 
 export class Stage {
   readonly swipe: Swipe;
-  view: View = { w: 390, h: 844 };
+  view: View = { w: 390, h: 844, top: 0, safe: 844 };
   private els: StageElements | null = null;
   private pages = new Map<HTMLElement, number>();
   private shots: readonly Shot[] = [];
@@ -59,10 +60,14 @@ export class Stage {
     });
   }
 
-  /** 舞台の部品を渡す。戻り値で片付ける */
-  mount(root: HTMLElement, els: StageElements): () => void {
+  /** 舞台の部品を渡す。safe は、安全な余白の内側に置いた箱（高さを測る）。戻り値で片付ける */
+  mount(root: HTMLElement, safe: HTMLElement, els: StageElements): () => void {
     this.els = els;
-    const measure = (): void => { this.view = { w: root.clientWidth, h: root.clientHeight }; this.now = []; this.swipe.wake(); };
+    const measure = (): void => {
+      this.view = { w: root.clientWidth, h: root.clientHeight, top: safe.offsetTop, safe: safe.clientHeight };
+      this.now = [];
+      this.swipe.wake();
+    };
     measure();
     const size = new ResizeObserver(measure), off = this.swipe.attach(root);
     size.observe(root);

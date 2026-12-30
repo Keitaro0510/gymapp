@@ -3,22 +3,29 @@
 @layer components {
   /* ---------- 入口の帯 ---------- */
   /* 暗い海から、その期間に光った体の胸のあたりが見えている */
-  .recap-door { position: relative; display: flex; align-items: center; width: calc(100% + 40px); height: 104px; margin: 26px -20px 0; padding: 0 20px; overflow: hidden; text-align: left; }
-  .recap-door:active { transform: none; opacity: .75; }
-  .recap-door-body {
-    position: absolute; right: 26px; top: -112px; width: 252px; height: 580px; pointer-events: none;
-    mask-image: radial-gradient(58% 13% at 50% 28.5%, #000 35%, transparent); -webkit-mask-image: radial-gradient(58% 13% at 50% 28.5%, #000 35%, transparent);
-  }
-  .recap-door-text { position: relative; flex: 1; }
-  .recap-door-text b { display: block; font-size: 19px; font-weight: 600; line-height: 1.4; }
+  .recap-door { position: relative; display: flex; align-items: center; gap: 13px; width: calc(100% + 40px); height: 108px; margin: 22px -20px 0; padding: 0 20px; overflow: hidden; text-align: left; }
+  .recap-door:active { transform: none; opacity: .7; }
+  .recap-door-play { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--color-rim); background: radial-gradient(circle at 40% 30%, rgb(80 150 245 / .55), rgb(20 66 150 / .4)); color: #fff; }
+  .recap-door-play svg { fill: currentColor; transform: translateX(1px); }
+  .recap-door-text { position: relative; }
+  .recap-door-text b { display: block; font-size: 19px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
   .recap-door-text small { display: block; font-size: 14px; color: var(--color-ice); }
-  .recap-door-play { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--color-rim); background: rgb(6 26 66 / .55); color: #fff; }
-  .recap-door-play svg { fill: currentColor; }
+  /* 右に、胸から上。端は闇に溶かす */
+  .recap-door-body {
+    position: absolute; right: -44px; top: 0; bottom: 0; width: 220px; overflow: hidden; pointer-events: none;
+    mask-image: radial-gradient(48% 50% at 50% 50%, #000 34%, transparent); -webkit-mask-image: radial-gradient(48% 50% at 50% 50%, #000 34%, transparent);
+  }
+  .recap-door-body > span { position: absolute; left: 50%; top: -72px; height: 480px; aspect-ratio: 600 / 1380; transform: translateX(-50%); }
+  .recap-door.year { height: 132px; margin-top: 14px; }
+  .recap-door.year .recap-door-text b { font-size: 21px; }
+  .recap-door.year .recap-door-body { width: 244px; right: -54px; }
+  .recap-door.year .recap-door-body > span { height: 560px; top: -78px; }
 
   /* ---------- 舞台 ---------- */
   .page.recap { background: radial-gradient(125% 60% at 50% 30%, #1450b4 0%, #0c3580 36%, #0a2a63 56%, rgb(4 18 46 / 0) 100%), linear-gradient(#071d49, var(--color-deep)); }
   .page.recap .page-body { overflow: hidden; }
-  .recap-stage { position: relative; height: 100%; overflow: hidden; container-type: size; touch-action: none; outline: none; }
+  .recap-stage { --sh: calc(100cqh - var(--safe-t) - var(--safe-b)); position: relative; height: 100%; overflow: hidden; container-type: size; touch-action: none; outline: none; }
+  .recap-safe { position: absolute; left: 0; width: 1px; top: var(--safe-t); bottom: var(--safe-b); visibility: hidden; }
 
   /* 上から差す光 */
   .recap-light i { position: absolute; top: -12%; width: 42%; height: 96%; transform-origin: 50% 0; background: linear-gradient(90deg, transparent, rgb(150 200 255 / .13) 45%, rgb(170 212 255 / .16) 55%, transparent); mask-image: linear-gradient(#000, transparent 88%); -webkit-mask-image: linear-gradient(#000, transparent 88%); animation: beam 11s ease-in-out infinite alternate; }
@@ -35,7 +42,8 @@
 
   /* 体の後ろの水と、前の水。間に体が立つ */
   .recap-water.back { opacity: .9; }
-  .recap-water.front { opacity: .5; }
+  .recap-water.front { opacity: .5; transition: opacity .6s; }
+  .recap-stage[data-scene="replay"] .recap-water.front { opacity: .3; }
 
   .recap-bubbles i { position: absolute; bottom: -12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / .75), rgb(170 212 255 / .22) 55%, rgb(170 212 255 / .35)); animation: bubble linear infinite; opacity: 0; }
   @keyframes bubble { 0% { transform: translateY(0); opacity: 0; } 12% { opacity: .55; } 80% { opacity: .35; } 100% { transform: translate(14px, -100cqh); opacity: 0; } }
@@ -60,14 +68,20 @@
   .recap-notes li { opacity: 0; transform: translateY(8px); transition: opacity .5s, transform .6s var(--ease-out); }
   .recap-notes[data-on] li { opacity: 1; transform: none; transition-delay: calc(.35s + var(--i) * .16s); }
 
-  /* 表紙: 大きな数字は、体の後ろに置く */
-  .recap-title { position: absolute; left: 0; right: 0; top: calc(var(--safe-t) + 74px); text-align: center; font-size: min(36cqh, calc((100cqw - 26px) / var(--chars))); color: #dcebff; transform: translateX(calc(var(--d, 0) * 46cqw)); }
+  /* 表紙: 大きな数字は、体の後ろに置く。年は、2けたずつ2段 */
+  .recap-title { position: absolute; left: 0; right: 0; top: calc(var(--safe-t) + .1 * var(--sh)); text-align: center; color: #dcebff; transform: translateX(calc(var(--d, 0) * 46cqw)); }
+  .recap-title b { display: block; margin-left: -.04em; font-weight: 100; line-height: .74; font-size: min(.36 * var(--sh), (100cqw - 26px) / var(--chars)); }
+  .recap-title.year { top: calc(var(--safe-t) + .088 * var(--sh)); }
+  .recap-title.year b { line-height: .78; font-size: min(.275 * var(--sh), (100cqw - 40px) / var(--chars)); }
   .recap-scene.cover h2 { font-size: clamp(30px, 9.4cqw, 40px); font-weight: 600; line-height: 1.25; }
   .recap-scene.cover .recap-cap { margin-top: 10px; }
 
   .recap-scene.days .recap-hero, .recap-scene.deep .recap-hero { margin-top: 2px; }
   .recap-scene.days .recap-notes { margin-top: 6px; }
-  .recap-scene.deep { padding-top: calc(var(--safe-t) + 21cqh); }
+  .recap-scene.deep { padding-top: calc(var(--safe-t) + .17 * var(--sh)); }
+  /* 重さの数字は、水の中を沈んでくる */
+  .recap-scene.deep[data-on] .recap-hero b { animation: sink 1.9s cubic-bezier(.16, .8, .3, 1); }
+  @keyframes sink { from { transform: translateY(-.62em); } }
   .recap-scene.deep .recap-notes { margin-top: 14px; }
   .recap-scene.low { padding-right: 96px; }
   .recap-scene.low .recap-hero { margin-top: -4px; }
@@ -78,15 +92,40 @@
   .recap-drops i { position: absolute; top: 0; width: 5px; height: 15px; margin: -15px 0 0 -2.5px; border-radius: 60% 60% 50% 50% / 90% 90% 26% 26%; background: linear-gradient(rgb(220 238 255 / .1), #e6f3ff); opacity: 0; }
   .recap-drops s { position: absolute; width: 74px; height: 17px; border-radius: 50%; border: 1.5px solid #d9ecff; opacity: 0; transform: translate(-50%, -50%); }
 
+  /* 部位の名前から引く線 */
+  .recap-scene > .recap-leader { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: #cfe6ff; stroke-width: 1; opacity: .9; }
+  .recap-leader path { stroke-dasharray: 1; animation: draw .7s var(--ease-out) .35s backwards; }
+  .recap-leader circle { stroke-width: 1.5; animation: appear .3s .85s backwards; }
+  @keyframes draw { from { stroke-dashoffset: 1; } }
+  @keyframes appear { from { opacity: 0; } }
+
   /* ---------- 早送り ---------- */
-  .recap-scene.replay { display: flex; flex-direction: column; justify-content: space-between; padding-top: calc(var(--safe-t) + 62px); padding-bottom: calc(var(--safe-b) + 22px); }
-  .replay-month { display: flex; align-items: flex-end; gap: 10px; }
-  .replay-month .num { margin-left: -4px; }
-  .replay-month > span:last-child { padding-bottom: 9px; font-size: 18px; line-height: 1.45; }
-  .replay-month small:not(.num small) { display: block; font-size: 14px; color: var(--color-ice); }
-  .replay-say { margin-top: 6px; font-size: 17px; opacity: 0; transition: opacity .5s; }
+  /* 体の後ろで進む、月の大きな数字 */
+  .recap-behind { position: absolute; inset: 0; transform: translateX(calc(var(--d, 0) * 46cqw)); }
+  .recap-roll { position: absolute; inset: calc(var(--safe-t) + 54px) 0 auto; text-align: center; color: #dcebff; }
+  .recap-roll-year { display: block; height: 24px; font-size: 15px; line-height: 24px; color: var(--color-ice); }
+  .recap-roll > div { position: relative; height: calc(.235 * var(--sh)); }
+  .recap-roll b { position: absolute; inset: 0; display: grid; place-content: center; font-weight: 100; line-height: .74; font-size: min(.29 * var(--sh), (100cqw - 30px) / var(--chars)); }
+  .recap-roll b { grid-auto-flow: column; align-items: end; }
+  .recap-roll b small { width: 0; font-size: 18px; font-weight: 600; line-height: 1.3; letter-spacing: 0; white-space: nowrap; }
+  .recap-roll .in { animation: roll-in .42s var(--ease-out); }
+  .recap-roll .out { opacity: 0; animation: roll-out .3s ease-in; }
+  .recap-roll .in[data-back] { animation-name: roll-in-back; }
+  .recap-roll .out[data-back] { animation-name: roll-out-back; }
+  @keyframes roll-in { from { opacity: 0; transform: translateY(38%); } }
+  @keyframes roll-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-38%); } }
+  @keyframes roll-in-back { from { opacity: 0; transform: translateY(-38%); } }
+  @keyframes roll-out-back { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(38%); } }
+
+  .recap-scene.replay { display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: calc(var(--safe-b) + 22px); }
+  /* 終わると、2つのボタンの分だけ上がる */
+  .replay-foot { transform: translateX(calc(var(--d, 0) * 62cqw)) translateY(58px); transition: transform .6s var(--ease-out); }
+  .replay-foot[data-end] { transform: translateX(calc(var(--d, 0) * 62cqw)); }
+  .replay-say { font-size: clamp(20px, 6cqw, 25px); font-weight: 600; opacity: 0; transition: opacity .45s; }
   .replay-say[data-on] { opacity: 1; }
-  .replay-sums { display: flex; justify-content: space-between; align-items: baseline; }
+  .replay-sums { display: flex; justify-content: space-between; align-items: baseline; margin-top: 2px; }
+  .replay-sums .num { font-size: 46px; font-variant-numeric: tabular-nums; }
+  .replay-sums small { margin-left: 4px; font-size: 17px; color: var(--color-ice); }
   .replay-wave { position: relative; height: 68px; margin-top: 4px; touch-action: none; pointer-events: auto; cursor: ew-resize; }
   .replay-wave svg { position: absolute; inset: 10px 0; width: 100%; height: 48px; fill: rgb(150 196 255 / .34); }
   .replay-played, .replay-played > span { position: absolute; inset: 0; display: block; }
@@ -94,8 +133,8 @@
   .replay-played svg { fill: #d9ecff; }
   .replay-now { position: absolute; inset: 4px 0; pointer-events: none; }
   .replay-now i { position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: #fff; }
-  .replay-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; opacity: 0; transition: opacity .5s .3s; }
-  .replay-ends[data-on] { opacity: 1; }
+  .replay-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; opacity: 0; transition: opacity .4s; }
+  .replay-foot[data-end] .replay-ends { opacity: 1; transition-delay: .5s; }
   .replay-ends .btn { width: 100%; min-height: 50px; border-radius: 25px; }
 
   /* ---------- 今どこか・次へ ---------- */

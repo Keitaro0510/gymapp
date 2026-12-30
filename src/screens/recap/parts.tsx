@@ -18,7 +18,7 @@ export function Scene({ stage, index, active, label, className = '', children }:
 }) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => (ref.current ? stage.page(ref.current, index) : undefined), [stage, index]);
-  return <section ref={ref} className={`recap-scene ${className}`} aria-label={label} inert={!active}>{children}</section>;
+  return <section ref={ref} className={`recap-scene ${className}`} data-on={active || undefined} aria-label={label} inert={!active}>{children}</section>;
 }
 
 /** 大きな数字。active になったら、0 から数え上がる（1回だけ）。sign は頭に付ける「+」。ms が 0 なら、渡した value をそのまま出す（goal は、最後の数） */

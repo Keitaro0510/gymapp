@@ -44,11 +44,11 @@ export type Side = 'front' | 'back';
 
 /** 体の写し方と、水の高さ */
 export interface Shot {
-  /** 体の高さ（画面の高さを1とする） */
+  /** 体の枠の高さ（安全な余白を除いた、画面の高さを1とする） */
   size: number;
   /** 体の中の、見せたい所（体の枠 600×1380 の中の点） */
   at: readonly [x: number, y: number];
-  /** それを置く所（画面の幅・高さを1とする） */
+  /** それを置く所（画面の幅と、安全な余白を除いた高さを1とする） */
   to: readonly [x: number, y: number];
   /** 水の高さ。0 で底、1 でいっぱい。マイナスは、水面も見えない */
   water: number;
@@ -91,14 +91,18 @@ export function spotOf(m: Muscle): readonly [number, number] | null {
 /** 部位に寄った写し方。部位の分からない種目は、胸のあたり */
 const closeUp = (m: Muscle | null): Shot => ({ size: 1.42, at: [300, (m && spotOf(m)?.[1]) ?? 420], to: [.5, .3], water: -.05, shade: 1 });
 
+/** 頭のてっぺん（体の枠の中） */
+const HEAD: readonly [number, number] = [300, 48];
 export const SHOTS: Record<Exclude<SceneKind, 'growth' | 'most'>, Shot> = {
-  cover: { size: 1.3, at: [300, 60], to: [.5, .335], water: .16, shade: .75 },
-  days: { size: .78, at: [300, 60], to: [.5, .5], water: .3, shade: 0 },
-  weight: { size: 1.05, at: [300, 420], to: [.5, .62], water: 1.02, shade: 0 },
-  reps: { size: 1.05, at: [300, 420], to: [.5, .62], water: 1.02, shade: 0 },
-  muscle: { size: .86, at: [300, 690], to: [.5, .47], water: -.05, shade: .9 },
-  replay: { size: .64, at: [300, 690], to: [.5, .475], water: -.02, shade: .55 },
+  cover: { size: 1.3, at: HEAD, to: [.5, .325], water: .16, shade: .8 },
+  days: { size: .8, at: HEAD, to: [.5, .52], water: .3, shade: 0 },
+  weight: { size: 1, at: HEAD, to: [.5, .56], water: 1.02, shade: 0 },
+  reps: { size: 1, at: HEAD, to: [.5, .56], water: 1.02, shade: 0 },
+  muscle: { size: .86, at: HEAD, to: [.5, .07], water: -.05, shade: .9 },
+  replay: { size: .62, at: HEAD, to: [.5, .205], water: -.02, shade: .62 },
 };
+/** 年の表紙は、数字が2段なので、体を少し下げる */
+export const YEAR_COVER: Shot = { ...SHOTS.cover, size: 1.24, to: [.5, .415] };
 
 /** 種目の部位の光り方: 主を1、補助を弱く */
 function liftLevels(name: string, partsByName: PartsByName): { levels: Levels; primary: Muscle | null } {
@@ -138,7 +142,13 @@ function daysNotesOf(r: Recap, current: boolean): string[] {
   if (more) notes.push(more);
   if (r.streakWeeks >= 2) notes.push(`いちばん長く続いたのは${r.streakWeeks}週`);
   if (r.busiestWeekday !== null && r.days >= 3) notes.push(`いちばん多いのは${WEEKDAYS[r.busiestWeekday]}`);
-  return notes;
+  return notes.slice(0, 2);
+}
+
+/** 全部がともる場面の濃さ: 一度でも鍛えた部位は、はっきり光らせる（多い部位ほど強く） */
+export function bright(levels: Levels): Levels {
+  const list = Object.entries(levels) as [Muscle, number][], max = Math.max(0, ...list.map(([, v]) => v));
+  return Object.fromEntries(list.filter(([, v]) => v > 0).map(([m, v]) => [m, .6 + .4 * v / max])) as Levels;
 }
 
 /** start（YYYY-MM-DD）を含む月・年の筋書き。その期間に記録がなければ null */
@@ -183,7 +193,7 @@ export function makeStory(workouts: readonly Workout[], partsByName: PartsByName
     growth, most,
     muscles: r.muscles.map(m => ({ id: m.muscle, label: MUSCLE_LABEL[m.muscle], percent: Math.round(m.share * 100) })),
     muscleLevels: Object.fromEntries(r.muscles.map(m => [m.muscle, max > 0 ? m.share / max : 0])),
-    replay: { frames, first, last, final: effortLevels(workouts, partsByName, first, r.end), week: weekHeights(frames) },
+    replay: { frames, first, last, final: bright(effortLevels(workouts, partsByName, first, r.end)), week: weekHeights(frames) },
   };
 }
 
@@ -191,11 +201,20 @@ export function makeStory(workouts: readonly Workout[], partsByName: PartsByName
 export function weekHeights(frames: readonly LoadFrame[]): number[] {
   const made = frames.map((f, i) => ({ volume: f.volume - (frames[i - 1]?.volume ?? 0), days: f.days - (frames[i - 1]?.days ?? 0) }));
   const max = Math.max(0, ...made.map(w => w.volume));
-  return made.map(w => (w.days <= 0 ? 0 : max > 0 ? Math.max(.12, Math.sqrt(w.volume / max)) : .5));
+  return made.map(w => (w.days <= 0 ? 0 : max > 0 ? Math.max(.12, (w.volume / max) ** .8) : .5));
 }
 
 /** 早送りの長さ（ミリ秒）。短い記録はゆっくり、長い記録は速く */
-export const replayMs = (weeks: number): number => Math.round(Math.min(13000, Math.max(2400, 1600 + weeks * 330)));
+export const replayMs = (weeks: number): number => Math.round(Math.min(13000, Math.max(2400, 2200 + weeks * 330)));
+
+/** 時間（0〜1）から、進み具合（0〜1）へ。初めと終わりはゆっくり、間は速く */
+export const pace = (t: number): number => t - .55 * Math.sin(2 * Math.PI * t) / (2 * Math.PI);
+/** pace の逆（なぞった所から、続きを進めるため） */
+export function paceBack(p: number): number {
+  let a = 0, b = 1;
+  for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (pace(m) < p) a = m; else b = m; }
+  return (a + b) / 2;
+}
 
 /** 早送りの間に、体を何回見せる向きを変えるか（前で始まって、前で終わる） */
 export function replaySide(progress: number, ms: number): Side {
@@ -203,9 +222,13 @@ export function replaySide(progress: number, ms: number): Side {
   return Math.min(turns - 1, Math.floor(progress * turns)) % 2 ? 'back' : 'front';
 }
 
-/** しめくくりの1行。次の月・年が近いときだけ、その名前を入れる */
-export function closingText(story: Pick<Story, 'period' | 'recap'>, now: Date): string {
-  const next = periodEnd(story.period, story.recap.start), ahead = daysBetween(now, next);
-  if (ahead > 16 || ahead < -31) return '続きは、これから。';
-  return `${periodName(story.period, next)}も、この続きから。`;
+/** しめくくりの1行と、体の後ろの数字の進む先。次の月・年が近いときだけ、その名前を入れる */
+export function closing(story: Pick<Story, 'period' | 'recap'>, now: Date): { text: string; next: { text: string; unit: string; year: number | null; order: number } | null } {
+  const next = periodEnd(story.period, story.recap.start), ahead = daysBetween(now, next), y = next.getFullYear(), m = next.getMonth();
+  if (ahead > 16 || ahead < -31) return { text: '続きは、これから。', next: null };
+  const order = y * 12 + m;
+  return {
+    text: `${periodName(story.period, next)}も、この続きから。`,
+    next: story.period === 'year' ? { text: String(y), unit: '', year: null, order } : { text: String(m + 1), unit: '月', year: y, order },
+  };
 }
