@@ -62,7 +62,7 @@ export function RestOver({ endsAt }: { endsAt: number }) {
 
 /** いま記録したセットのきつさ。1回押すと付き、もう一度押すと外れる */
 export function Effort({ set, other, onMemo }: { set: DraftSet; other: boolean; onMemo(): void }) {
-  const about = other ? `${set.ex}の最後のセット。` : ''; // 次の種目に移ったあとも、付けられる
+  const scale = other ? `${set.ex}の最後のセット。10は「もう限界」` : '6は「あと4回できた」、10は「もう限界」'; // 次の種目に移ったあとも、付けられる
   return (
     <div className="log-effort">
       <div role="group" aria-label={`${set.ex}の、いま記録したセットのきつさ`}>
@@ -70,7 +70,7 @@ export function Effort({ set, other, onMemo }: { set: DraftSet; other: boolean; 
         {[6, 7, 8, 9, 10].map(v => <Chip key={v} className="num" selected={set.rpe === v} aria-label={`きつさ ${v}、${rpeText(v)}`} onClick={() => updateSet(set.id, { rpe: set.rpe === v ? null : v })}>{v}</Chip>)}
         <IconButton name="note" label="いまのセットのメモを書く" className={set.note ? 'log-has' : ''} onClick={onMemo} />
       </div>
-      <p>{about}{set.rpe === null ? '6は「あと4回できた」、10は「もう限界」' : `${set.rpe}: ${rpeText(set.rpe)}`}</p>
+      <p>{set.rpe === null ? scale : `${set.rpe}: ${rpeText(set.rpe)}`}</p>
     </div>
   );
 }

@@ -5,9 +5,9 @@
 
   /* ---------- 上: 種目・前回 ---------- */
   .log .screen-head > :first-child { flex: 1; container-type: inline-size; }
-  /* 長い名前は、1行に入るまで小さくする（16px より小さくはしない。入らなければ折り返す） */
-  .log-name { display: flex; align-items: center; gap: 6px; max-width: 100%; margin: -7px 0; text-align: left; font-size: clamp(16px, calc((100cqi - 25px) / var(--chars)), 23px); line-height: 1.25; }
-  .log-name span { overflow-wrap: anywhere; }
+  /* 長い名前は、1行に入るまで小さくする（15px より小さくはしない。入らなければ折り返す） */
+  .log-name { display: flex; align-items: center; gap: 6px; max-width: 100%; margin: -7px 0; text-align: left; font-size: clamp(15px, calc((100cqi - 25px) / var(--chars)), 23px); line-height: 1.25; }
+  .log-name span { overflow-wrap: anywhere; text-wrap: balance; }
   .log-name svg { color: var(--color-ice); }
   .log-end { display: grid; justify-items: center; align-content: center; min-width: 64px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--color-rim); font-size: 14px; font-weight: 600; line-height: 1.25; background: var(--color-glass); }
   .log-end .num { font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--color-ice); line-height: 1.2; }
@@ -34,7 +34,7 @@
   .log-marks { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #bfe0ff; }
   .log-marks > :last-child { stroke-width: 2; }
   .log-length { display: flex; align-items: center; gap: 5px; min-height: 44px; font-size: 14px; color: var(--color-ice); }
-  .log-target { position: relative; justify-self: start; margin-left: -12px; padding: 0 12px; font-size: 14px; color: var(--color-ice); }
+  .log-target { position: relative; justify-self: start; margin-left: -4px; padding: 0 12px; font-size: 14px; color: var(--color-ice); }
   .log-target::before { content: ""; position: absolute; inset: 6px 0; border-radius: 16px; border: 1px solid var(--color-rim); }
   .log-target[aria-pressed="true"]::before { border-color: transparent; }
   .log-reason { padding-bottom: 6px; font-size: 13px; color: var(--color-mist); }

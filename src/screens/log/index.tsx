@@ -112,7 +112,7 @@ function SetView({ draft, ex, onFinish, onEdit }: { draft: Draft; ex: string; on
   const phase = restPhase(rest, now), on = phase === 'on';
   const face = on && (!peek || done) ? 'rest' : done ? 'done' : 'entry';
   const bar = done ? 'done' : face;
-  const guard = useGuard(`${ex}/${face}/${bar}`);
+  const guard = useGuard(`${face}/${bar}`);
   const rang = useStore(restEndStore), [heard] = useState(rang);
 
   const [entry, setEntry] = useEntry(draft, ex, workouts);
