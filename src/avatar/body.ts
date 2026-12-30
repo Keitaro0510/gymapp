@@ -1,0 +1,418 @@
+// 3Dの体。形のデータ（body.glb。右半身だけ）を読み、鏡で写して全身にし、青く透けるガラスの見た目で描けるようにする。
+// 今日の画面（avatar.ts）と、フォームの動き（form-stage.ts）の両方が使う。
+// 部位の濃さは、部位の番号で引く uniform の配列で渡す（部位ごとにメッシュを分けない）。
+// 形のデータの出典とライセンスは CREDITS.md
+import {
+  BufferAttribute, BufferGeometry, CustomBlending, FrontSide, Group, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor,
+  Quaternion, ShaderMaterial, Vector3,
+} from 'three';
+import type { InterleavedBufferAttribute, Material, Object3D } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { MUSCLES } from '../muscles.ts';
+import type { Muscle } from '../muscles.ts';
+import type { Levels } from '../coach/types.ts';
+
+/** 部位の並び。body.glb の中の部位の番号と同じ（tools/avatar/parts.py の REGIONS） */
+export const REGIONS: readonly Muscle[] = MUSCLES.map(m => m.id);
+const N = 14;
+
+export type Palette = 'load' | 'recovery';
+
+// ---------- データ ----------
+export interface BodyParts { muscles: BufferGeometry; core: BufferGeometry; skin: BufferGeometry }
+
+let loading: Promise<BodyParts> | null = null;
+
+/** 形のデータを読む。一度読んだら、画面を作り直しても使い回す（失敗したら、次はもう一度読む） */
+export function loadParts(): Promise<BodyParts> {
+  loading ??= readParts().catch((e: unknown) => { loading = null; throw e; });
+  return loading;
+}
+
+async function readParts(): Promise<BodyParts> {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.loadAsync(new URL('./body.glb', import.meta.url).href);
+  gltf.scene.updateMatrixWorld(true);
+  const get = (name: string): BufferGeometry => {
+    const o = gltf.scene.getObjectByName(name);
+    if (!(o instanceof Mesh)) throw new Error(`体のデータに ${name} がない`);
+    const offset = new Vector3(), scale = new Vector3();
+    o.matrixWorld.decompose(offset, new Quaternion(), scale);
+    return mirror(o.geometry as BufferGeometry, scale, offset);
+  };
+  return { muscles: get('muscles'), core: get('core'), skin: get('skin') };
+}
+
+type Raw = Uint8Array | Uint16Array | Int16Array | Float32Array;
+
+/** 右半身を x で鏡に写して、1つの全身のメッシュにする */
+function mirror(g: BufferGeometry, scale: Vector3, offset: Vector3): BufferGeometry {
+  const out = new BufferGeometry();
+  const index = g.index;
+  const n = g.getAttribute('position').count;
+  if (!index) throw new Error('体のデータに面の並びがない');
+  for (const [name, a] of Object.entries(g.attributes) as [string, BufferAttribute | InterleavedBufferAttribute][]) {
+    if (name === 'position' || name === 'normal') {
+      const o = new Float32Array(n * 6);
+      for (let i = 0; i < n; i++) {
+        let x = a.getX(i), y = a.getY(i), z = a.getZ(i);
+        if (name === 'position') {
+          x = x * scale.x + offset.x; y = y * scale.y + offset.y; z = z * scale.z + offset.z;
+          if (x > -0.00012) x = 0; // 真ん中の継ぎ目をぴったり合わせる
+        }
+        const j = i * 3, k = (i + n) * 3;
+        o[j] = x; o[j + 1] = y; o[j + 2] = z;
+        o[k] = -x; o[k + 1] = y; o[k + 2] = z;
+      }
+      out.setAttribute(name, new BufferAttribute(o, 3));
+    } else {
+      const size = a.itemSize;
+      const interleaved = 'isInterleavedBufferAttribute' in a;
+      const src = (interleaved ? a.data.array : a.array) as Raw;
+      const stride = interleaved ? a.data.stride : size, start = interleaved ? a.offset : 0;
+      const o = new (src.constructor as new (length: number) => Raw)(n * 2 * size);
+      for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) o[i * size + c] = o[(i + n) * size + c] = src[start + i * stride + c] ?? 0;
+      out.setAttribute(name, new BufferAttribute(o, size, a.normalized));
+    }
+  }
+  const m = index.count;
+  const tri = n * 2 > 65535 ? new Uint32Array(m * 2) : new Uint16Array(m * 2);
+  for (let i = 0; i < m; i += 3) {
+    const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+    tri[i] = a; tri[i + 1] = b; tri[i + 2] = c;
+    tri[m + i] = a + n; tri[m + i + 1] = c + n; tri[m + i + 2] = b + n;
+  }
+  out.setIndex(new BufferAttribute(tri, 1));
+  out.computeBoundingSphere();
+  out.computeBoundingBox();
+  return out;
+}
+
+/** 頂点のデータは共有したまま、入れ物だけを作る。捨てるときに、ほかの画面の分まで消さないため */
+function share(g: BufferGeometry): BufferGeometry {
+  const o = new BufferGeometry();
+  o.setIndex(g.index);
+  for (const [name, a] of Object.entries(g.attributes)) o.setAttribute(name, a);
+  o.boundingBox = g.boundingBox; o.boundingSphere = g.boundingSphere;
+  return o;
+}
+
+// ---------- 見た目 ----------
+const COMMON = /* glsl */`
+precision highp float;
+uniform float uLevel[${N}];
+uniform float uPulse[${N}];
+uniform float uFocus[${N}];
+uniform float uFlash[${N}];   // 自己ベストの光の強さ
+uniform vec3 uCenter[${N}];   // 部位の中心（右半身。左は鏡）
+uniform vec3 uSigma[${N}];    // 部位の広がり
+uniform float uFocusOn;
+uniform float uRecovery;      // 0=負荷の色 1=回復の色
+uniform float uTime;
+
+// 温度 → 熱の色。だいだいから、中心は明るいクリーム色へ
+vec3 heatColor(float e) {
+  vec3 c = mix(vec3(0.88, 0.25, 0.10), vec3(0.93, 0.29, 0.13), smoothstep(0.20, 0.50, e));
+  c = mix(c, vec3(0.99, 0.42, 0.18), smoothstep(0.55, 0.95, e));
+  return mix(c, vec3(1.00, 0.80, 0.56), smoothstep(0.95, 1.36, e));
+}
+float heatAmount(float e) { return smoothstep(0.23, 0.78, e); }
+`;
+
+const HEAT_VERTEX = /* glsl */`
+attribute vec4 _reg;   // x=部位 y=となりの部位 z=筋肉の番号
+attribute vec4 _wgt;   // x=部位の重み y=となりの重み z=肉づき w=くぼみの暗さ
+varying float vTemp;   // この場所の温度（濃さ × 中心への近さ）
+varying float vCool;   // 回復の色の濃さ
+varying float vPulse;
+varying float vFocus;
+void heat() {
+  int a = int(_reg.x + 0.5), b = int(_reg.y + 0.5);
+  float la = uLevel[a] + uFlash[a], lb = uLevel[b] + uFlash[b];
+  float ha = la * _wgt.x, hb = lb * _wgt.y;
+  vec3 q = vec3(-abs(position.x), position.yz);
+  vec3 da = (q - uCenter[a]) / uSigma[a], db = (q - uCenter[b]) / uSigma[b];
+  float ta = ha * (0.58 + 0.72 * exp(-0.62 * dot(da, da))), tb = hb * (0.58 + 0.72 * exp(-0.62 * dot(db, db)));
+  float t = max(ta, tb) + min(ta, tb) * 0.35;
+  vTemp = t * (1.0 - uRecovery);
+  vCool = max(uLevel[a] * _wgt.x, uLevel[b] * _wgt.y * 0.5) * uRecovery;
+  vPulse = ha >= hb ? uPulse[a] : uPulse[b];
+  vFocus = uFocus[a] * smoothstep(0.05, 0.5, _wgt.x);
+}
+`;
+
+const BODY_VERTEX = /* glsl */`
+${COMMON}
+${HEAT_VERTEX}
+#ifdef FIBER
+attribute vec2 _fib;
+#endif
+varying vec3 vN; varying vec3 vP;
+varying vec4 vA;       // x=筋の横方向の位置 y=縦方向の位置 z=肉づき w=くぼみの暗さ
+varying float vId;
+void main() {
+  heat();
+#ifdef FIBER
+  vA = vec4(_fib.x * 0.25, _fib.y / 32767.0, _wgt.z, _wgt.w);
+  vId = _reg.z;
+#else
+  vA = vec4(0.0, 0.0, 0.0, _wgt.w);
+  vId = 0.0;
+#endif
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vN = normalMatrix * normal; vP = mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}`;
+
+// 筋肉と芯
+const BODY_FRAGMENT = /* glsl */`
+${COMMON}
+varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
+varying vec3 vN; varying vec3 vP; varying vec4 vA; varying float vId;
+float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h11(i), h11(i + 1.0), f); }
+void main() {
+  vec3 n = normalize(vN);
+  vec3 v = normalize(-vP);
+  float strand = 0.5;
+#ifdef FIBER
+  // 筋の流れ: 横方向の位置から、やわらかい束の濃淡を作る（細かすぎる所では自然に消える）
+  float s = vA.x + (n1(vA.y * 7.0 + vId * 3.1) - 0.5) * 0.5;
+  float fw = fwidth(vA.x);
+  float fa = n1(s * 0.62 + vId * 7.7), fb = n1(s * 0.21 + vId * 3.3);
+  strand = mix(0.5, fa, (1.0 - smoothstep(0.45, 1.1, fw)) * 0.75);
+  strand = mix(strand, fb, 0.45 * (1.0 - smoothstep(1.2, 3.0, fw)));
+#endif
+  float ndv = clamp(dot(n, v), 0.0, 1.0);
+  float fr = pow(1.0 - ndv, 2.2);
+  float ao = vA.w;
+
+  // 光: 左上のやわらかい主光と、両わきの縁の光
+  vec3 L1 = normalize(vec3(-0.40, 0.70, 0.60));
+  float d1 = dot(n, L1) * 0.5 + 0.5;
+  float side = pow(clamp(dot(n, normalize(vec3(0.9, 0.2, -0.3))), 0.0, 1.0), 1.5) + pow(clamp(dot(n, normalize(vec3(-0.9, 0.1, -0.3))), 0.0, 1.0), 1.5);
+  vec3 H = normalize(L1 + v); float sp = pow(clamp(dot(n, H), 0.0, 1.0), 22.0);
+
+  // 透けるガラスのような青: 正面は深く、縁へ向かって明るい（ここから下は、光の量で計算する）
+  vec3 deep = vec3(0.003, 0.028, 0.150), mid = vec3(0.018, 0.180, 0.640), hi = vec3(0.260, 0.680, 1.000);
+#ifdef FIBER
+  float tint = 0.90 + 0.20 * h11(vId + 2.0);
+  vec3 col = mix(deep, mid * tint, d1 * d1 * (0.45 + 0.55 * ao));
+  col = mix(col, hi * 0.42, (1.0 - vA.z) * 0.22 * d1);
+  col *= 0.88 + 0.24 * strand;
+#else
+  vec3 col = mix(deep * 0.75, mid * 0.60, d1 * d1 * (0.4 + 0.6 * ao));
+#endif
+  col += hi * (fr * 0.50 + side * 0.10 + sp * 0.16) * (0.25 + 0.75 * ao);
+  col = mix(deep * 0.45, col, 0.18 + 0.82 * ao);
+
+  // 回復: まだの部位は暗く、休めた部位ほど明るい水色
+  col *= 1.0 - 0.45 * uRecovery;
+  col += hi * vCool * (0.10 + 0.42 * d1 * d1 + 0.45 * fr) * (0.35 + 0.65 * ao);
+
+  // 負荷: 内側から灯る。中心ほど明るい
+  float puls = 1.0 + vPulse * 0.13 * sin(uTime * 2.4);
+  float e = vTemp * puls * (0.92 + 0.16 * strand);
+  float amt = heatAmount(e);
+  vec3 hc = pow(heatColor(e), vec3(2.2));
+  vec3 hot = hc * (0.72 + 0.34 * ndv + 0.18 * d1) * (0.55 + 0.45 * ao) + hc * fr * 0.35 + vec3(1.0, 0.80, 0.55) * sp * 0.12;
+  col.g *= 1.0 - 1.1 * amt * (1.0 - amt);               // 青と橙の間を、灰色ではなく紫みに通す
+  col += vec3(0.070, 0.022, 0.0) * min(e, 0.5) * 2.0 * (0.4 + 0.6 * ndv);   // 弱い負荷は、青のまま少し暖かく
+  col = mix(col, hot, amt);
+
+  // 選んだ部位を明るく、ほかを少し沈める
+  float fo = clamp(vFocus, 0.0, 1.0);
+  col = mix(col, col * 0.50, uFocusOn * (1.0 - fo));
+  col += (hi * (0.10 + fr * 0.75) * (1.0 - amt) + vec3(1.0, 0.7, 0.45) * fr * 0.4 * amt) * uFocusOn * fo;
+
+#ifdef GLOWPASS
+  gl_FragColor = vec4(heatColor(min(e, 0.9)) * max(e - 0.22, 0.0) * (0.55 + 0.45 * ndv), 1.0);
+#else
+  gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+#endif
+}`;
+
+// 皮ふ（ガラスの殻。正面は薄い青の膜、縁は明るい）
+const SKIN_VERTEX = /* glsl */`
+${COMMON}
+${HEAT_VERTEX}
+varying vec3 vN; varying vec3 vP;
+void main() {
+  heat();
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vN = normalMatrix * normal; vP = mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const SKIN_FRAGMENT = /* glsl */`
+${COMMON}
+varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
+varying vec3 vN; varying vec3 vP;
+void main() {
+  vec3 n = normalize(vN), v = normalize(-vP);
+  float ndv = clamp(dot(n, v), 0.0, 1.0);
+  float f = 1.0 - ndv;
+  float rim = pow(f, 3.4), wide = pow(f, 1.6);
+  // スタジオの細長い照明が映り込んだような、やわらかい光沢
+  vec3 r = reflect(-v, n);
+  float boxL = smoothstep(0.42, 0.62, -r.x) * (1.0 - smoothstep(0.70, 0.92, -r.x)) * smoothstep(-0.55, 0.25, r.y);
+  float boxR = smoothstep(0.66, 0.80, r.x) * (1.0 - smoothstep(0.86, 0.98, r.x)) * smoothstep(-0.60, 0.10, r.y);
+  float top = smoothstep(0.70, 0.97, r.y);
+  float gloss = boxL * 0.17 + boxR * 0.13 + top * 0.20;
+  vec3 c = mix(vec3(0.07, 0.30, 0.82), vec3(0.70, 0.92, 1.00), smoothstep(0.05, 0.85, rim + wide * 0.35));
+  float a = 0.11 + wide * 0.36 + rim * 0.85;
+  float puls = 1.0 + vPulse * 0.13 * sin(uTime * 2.4);
+  float e = vTemp * puls;
+  float w = heatAmount(e);
+  c = mix(c, mix(heatColor(e), vec3(1.0, 0.84, 0.66), rim * 0.7), w * 0.92);
+  a = mix(a, a * 0.80 + 0.10 * w, w);
+  a *= 1.0 - 0.35 * uFocusOn * (1.0 - clamp(vFocus, 0.0, 1.0));
+  a = clamp(a, 0.0, 1.0);
+  // 乗算済みアルファ。光沢は足し算にする
+  gl_FragColor = vec4(c * a + vec3(0.72, 0.90, 1.0) * gloss, clamp(a + gloss * 0.3, 0.0, 1.0));
+}`;
+
+// ---------- 体 ----------
+export interface Body {
+  readonly object: Group;
+  readonly uniforms: BodyUniforms;
+  /** 光っている部位のうち、いちばん濃い値。0 に近ければ、にじみを描かなくてよい */
+  readonly hottest: number;
+  /** 立ち姿の、上下の端（m） */
+  readonly bounds: { bottom: number; top: number; centerZ: number };
+  /** 部位を押したかの判定に使う（筋肉と芯） */
+  readonly pickable: readonly Mesh[];
+  /** にじみのもとを描く間だけ、熱だけの見た目に替える */
+  glowOnly(on: boolean): void;
+  setLevels(levels: Levels, palette: Palette, immediate: boolean): void;
+  select(muscle: Muscle | null): void;
+  /** 時間を進める。まだ描き続ける必要があれば true */
+  step(seconds: number, pulse: boolean): boolean;
+  dispose(): void;
+}
+
+export interface BodyUniforms {
+  uLevel: { value: Float32Array };
+  uPulse: { value: Float32Array };
+  uFocus: { value: Float32Array };
+  uFlash: { value: Float32Array };
+  uCenter: { value: Vector3[] };
+  uSigma: { value: Vector3[] };
+  uFocusOn: { value: number };
+  uRecovery: { value: number };
+  uTime: { value: number };
+}
+
+/** 部位ごとの中心と広がり（右半身）。熱が中心から灯るように見せるため */
+function measure(g: BufferGeometry, centers: Vector3[], sigmas: Vector3[]): void {
+  const p = g.getAttribute('position'), r = g.getAttribute('_reg'), w = g.getAttribute('_wgt');
+  const n = p.count / 2;
+  const sum = REGIONS.map(() => ({ n: 0, m: new Vector3(), q: new Vector3() }));
+  const v = new Vector3();
+  for (let i = 0; i < n; i++) {
+    const o = sum[Math.round(r.getX(i))];
+    if (!o || w.getX(i) < 0.5) continue;
+    v.fromBufferAttribute(p, i);
+    o.n++; o.m.add(v); o.q.add(v.multiply(v));
+  }
+  sum.forEach((o, i) => {
+    if (!o.n) return;
+    const m = o.m.divideScalar(o.n), q = o.q.divideScalar(o.n);
+    const sd = (a: number, b: number) => Math.max(0.022, Math.sqrt(Math.max(0, a - b * b)));
+    centers[i]?.copy(m);
+    sigmas[i]?.set(sd(q.x, m.x), sd(q.y, m.y), sd(q.z, m.z));
+  });
+}
+
+const CHANGE_SECONDS = 0.6;
+const easeInOut = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+
+export function createBody(parts: BodyParts): Body {
+  const uniforms: BodyUniforms = {
+    uLevel: { value: new Float32Array(N) }, uPulse: { value: new Float32Array(N) }, uFocus: { value: new Float32Array(N) }, uFlash: { value: new Float32Array(N) },
+    uCenter: { value: REGIONS.map(() => new Vector3()) }, uSigma: { value: REGIONS.map(() => new Vector3(0.1, 0.1, 0.1)) },
+    uFocusOn: { value: 0 }, uRecovery: { value: 0 }, uTime: { value: 0 },
+  };
+  const bodyMaterial = (fiber: boolean, glow: boolean) => new ShaderMaterial({
+    uniforms: uniforms as unknown as ShaderMaterial['uniforms'], vertexShader: BODY_VERTEX, fragmentShader: BODY_FRAGMENT, side: FrontSide,
+    defines: { ...(fiber ? { FIBER: 1 } : {}), ...(glow ? { GLOWPASS: 1 } : {}) },
+  });
+  const look = { muscles: bodyMaterial(true, false), core: bodyMaterial(false, false) };
+  const glow = { muscles: bodyMaterial(true, true), core: bodyMaterial(false, true) };
+  // 皮ふは、いちばん手前の1枚だけを見せる（先に奥行きだけを描く）
+  const skinDepth = new ShaderMaterial({ uniforms: uniforms as unknown as ShaderMaterial['uniforms'], vertexShader: SKIN_VERTEX, fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }', colorWrite: false });
+  const skinLook = new ShaderMaterial({
+    uniforms: uniforms as unknown as ShaderMaterial['uniforms'], vertexShader: SKIN_VERTEX, fragmentShader: SKIN_FRAGMENT,
+    transparent: true, depthWrite: false, depthFunc: LessEqualDepth,
+    blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
+  });
+  const materials: Material[] = [look.muscles, look.core, glow.muscles, glow.core, skinDepth, skinLook];
+
+  const skinShape = share(parts.skin);
+  const muscles = new Mesh(share(parts.muscles), look.muscles), core = new Mesh(share(parts.core), look.core);
+  const skinBack = new Mesh(skinShape, skinDepth), skin = new Mesh(skinShape, skinLook);
+  muscles.renderOrder = 0; core.renderOrder = 1; skinBack.renderOrder = 2; skin.renderOrder = 3;
+  const object = new Group();
+  object.add(muscles, core, skinBack, skin);
+  measure(parts.muscles, uniforms.uCenter.value, uniforms.uSigma.value);
+
+  const box = parts.skin.boundingBox;
+  const bounds = { bottom: box?.min.y ?? 0, top: box?.max.y ?? 1.72, centerZ: box ? (box.min.z + box.max.z) / 2 : 0 };
+
+  const from = new Float32Array(N), to = new Float32Array(N), focus = new Float32Array(N);
+  let progress = 1, fromRecovery = 0, toRecovery = 0, hottest = 0;
+  let selected = -1;
+
+  const level = uniforms.uLevel.value;
+  function apply(t: number): void {
+    hottest = 0;
+    for (let i = 0; i < N; i++) {
+      const v = (from[i] ?? 0) + ((to[i] ?? 0) - (from[i] ?? 0)) * t;
+      level[i] = v; hottest = Math.max(hottest, v);
+    }
+    uniforms.uRecovery.value = fromRecovery + (toRecovery - fromRecovery) * t;
+  }
+
+  return {
+    object, uniforms, bounds, pickable: [muscles, core],
+    get hottest() { return hottest * (1 - uniforms.uRecovery.value) + Math.max(...uniforms.uFlash.value); },
+    glowOnly(on) {
+      muscles.material = on ? glow.muscles : look.muscles; core.material = on ? glow.core : look.core;
+      skin.visible = skinBack.visible = !on;
+    },
+    setLevels(levels, palette, immediate) {
+      from.set(level); fromRecovery = uniforms.uRecovery.value; toRecovery = palette === 'recovery' ? 1 : 0;
+      REGIONS.forEach((r, i) => { const v = levels[r] ?? 0; to[i] = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0; });
+      progress = immediate ? 1 : 0;
+      if (immediate) apply(1);
+    },
+    select(muscle) { selected = muscle ? REGIONS.indexOf(muscle) : -1; },
+    step(seconds, pulse) {
+      let busy = false;
+      if (progress < 1) { progress = Math.min(1, progress + seconds / CHANGE_SECONDS); apply(easeInOut(progress)); busy = true; }
+      // 強い部位は、ゆっくり脈打つ
+      for (let i = 0; i < N; i++) {
+        const p = pulse ? Math.max(0, ((level[i] ?? 0) - 0.6) / 0.4) * (1 - uniforms.uRecovery.value) : 0;
+        uniforms.uPulse.value[i] = p;
+        if (p > 0) busy = true;
+      }
+      uniforms.uTime.value = (uniforms.uTime.value + seconds) % (Math.PI * 20);
+      const k = 1 - Math.exp(-seconds * 9);
+      const on = selected >= 0 ? 1 : 0;
+      if (Math.abs(on - uniforms.uFocusOn.value) > 0.002) { uniforms.uFocusOn.value += (on - uniforms.uFocusOn.value) * k; busy = true; } else uniforms.uFocusOn.value = on;
+      for (let i = 0; i < N; i++) {
+        const t = i === selected ? 1 : 0, now = focus[i] ?? 0;
+        if (Math.abs(now - t) > 0.002) { focus[i] = now + (t - now) * k; busy = true; } else focus[i] = t;
+        uniforms.uFocus.value[i] = focus[i] ?? 0;
+      }
+      return busy;
+    },
+    dispose() {
+      for (const o of [muscles, core, skin] as Object3D[]) (o as Mesh).geometry.dispose();
+      for (const m of materials) m.dispose();
+      object.clear();
+    },
+  };
+}
