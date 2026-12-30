@@ -65,7 +65,7 @@ export interface PlateauResult {
   headline: string | null;
   /** そう言える理由（例: 「間隔が平均4日から9日に空いています」） */
   detail: string | null;
-  /** 次にやってみること（例: 「62.5kg×8回×3に落として、回数から戻す」） */
+  /** 次にやってみること（例: 「8〜12回の帯を、4週間ためす」）。重さを落とす案は出さない */
   advice: string | null;
 }
 
@@ -133,7 +133,8 @@ export interface Menu {
   why: string;
 }
 
-export type RecordKind = 'weight' | 'e1rm' | 'reps';
+/** 推定1RM の更新は知らせない（Issue #6: 実際に上がったわけではない推定値はいらない） */
+export type RecordKind = 'weight' | 'reps';
 export interface NewRecord {
   kind: RecordKind;
   ex: string;
