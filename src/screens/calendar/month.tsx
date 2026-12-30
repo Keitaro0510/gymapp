@@ -3,7 +3,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { dayKey } from '../../clock.ts';
 import type { PartsByName } from '../../coach/types.ts';
 import { goTab } from '../../navigation.ts';
-import { BigNumber, GhostButton, IconButton, useAppState, useNow } from '../../react/index.ts';
+import { BigNumber, GhostButton, Icon, IconButton, useAppState, useNow } from '../../react/index.ts';
 import { computeMonthStats, formatDiff } from '../../stats.ts';
 import type { StoredWorkout } from '../../types.ts';
 import { RecapDoor, yearEndRecap } from '../recap/door.tsx';
@@ -120,7 +120,7 @@ const MonthGrid = memo(function MonthGrid({ month, on, today, selected, book, pa
   );
 });
 
-export function MonthBody({ pager, month, setMonth, book }: { pager: MonthPager; month: number; setMonth(i: number): void; book: Book }) {
+export function MonthBody({ pager, month, setMonth, book, onList }: { pager: MonthPager; month: number; setMonth(i: number): void; book: Book; /** 履歴の一覧に切り替える */ onList(): void }) {
   const { workouts, partsByName, server, loadingRemote } = useAppState();
   const today = useNow(), now = monthIndex(today), todayKey = dayKey(today);
   // 自分で押した日。押していなければ、その月で最後にやった日を見せる
@@ -184,6 +184,7 @@ export function MonthBody({ pager, month, setMonth, book }: { pager: MonthPager;
           {hasMonth && <MonthTotals workouts={workouts} month={month} />}
           {hasMonth && <RecapDoor period="month" start={first} />}
           {!yearEnd && <RecapDoor period="year" start={new Date(year, 0, 1)} side="back" />}
+          <button type="button" className="cal-all" onClick={onList}><span>これまでの記録 {workouts.length}回</span><Icon name="next" size={20} /></button>
         </>}
     </div>
   </>;

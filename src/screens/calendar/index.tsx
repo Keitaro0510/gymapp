@@ -39,7 +39,7 @@ export function CalendarScreen() {
       )}
     >
       <div key={view} ref={body} className="cal-body">
-        {view === 'list' ? <HistoryBody book={book} /> : <MonthBody pager={pager} month={month} setMonth={setMonth} book={book} />}
+        {view === 'list' ? <HistoryBody book={book} /> : <MonthBody pager={pager} month={month} setMonth={setMonth} book={book} onList={() => viewStore.set('list')} />}
       </div>
     </Screen>
   );

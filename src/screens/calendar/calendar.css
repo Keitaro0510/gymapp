@@ -42,6 +42,10 @@
   .cal-lower { transform: translateY(calc((var(--rows, 6) - 6) * (var(--cell) + 3px))); }
   .cal-day-panel { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--color-line); animation: rise .28s var(--ease-out); }
 
+  /* いちばん下の、一覧への行 */
+  .cal-all { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 56px; margin-top: 28px; border-top: 1px solid var(--color-line); font-size: 16px; color: var(--color-ice); }
+  .cal-all:active { transform: none; opacity: .6; }
+
   /* ---------- 履歴の一覧 ---------- */
   /* 左の列に月（スクロールしても、その月の間は残る）、右の列に記録 */
   .hist-month { display: flex; gap: 10px; padding: 10px 0 14px; box-sizing: content-box; border-top: 1px solid var(--color-line); }

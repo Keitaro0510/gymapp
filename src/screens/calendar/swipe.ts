@@ -118,12 +118,12 @@ export class Swipe {
       const dx = Math.abs(e.clientX - d.x0), dy = Math.abs(e.clientY - d.y0);
       if (Math.max(dx, dy) < SLOP) return;
       if (dy > dx) { this.drag = null; return; } // 縦はスクロール
-      // ここから、指についていく。いま動いている途中でも、その場所からつかむ
-      Object.assign(d, { on: true, x0: e.clientX, from: this.motion.x, x: this.motion.x, at: e.timeStamp });
+      // ここから、指についていく。いま動いている途中でも、その場所からつかむ。
+      // 端末が重いと、指の動きが1回にまとまって届くので、ここまでに動いた分も捨てない（素早くはじいたときに、めくれるように）
+      Object.assign(d, { on: true, x0: d.x0 + Math.sign(e.clientX - d.x0) * SLOP, from: this.motion.x, x: this.motion.x });
       this.swallow = true;
       try { (e.target as Element | null)?.setPointerCapture?.(e.pointerId); } catch { /* もう離している */ }
       this.wake();
-      return;
     }
     const [min, max] = this.o.range();
     const x = resist(d.from - (e.clientX - d.x0) / Math.max(1, this.o.width()), min, max);
