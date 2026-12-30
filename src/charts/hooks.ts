@@ -42,6 +42,8 @@ interface Press { id: number; box: DOMRect; x0: number; y0: number; x: number; y
 export interface Scrub {
   /** いくつ選べるか */
   count: number;
+  /** 選べる、いちばん小さい番号（見せていない期間の点を、キーで選ばないように） */
+  min?: number;
   selected: number | null;
   /** 選んでいないときに出しているもの（キーで動かし始める所）。なければ -1 */
   rest: number;
@@ -123,13 +125,13 @@ export function useScrub(ref: RefObject<HTMLElement | null>, scrub: Scrub) {
     },
     onPointerLeave(e: PointerEvent<HTMLElement>) { if (e.pointerType === 'mouse' && !press.current) select(null); },
     onKeyDown(e: KeyboardEvent<HTMLElement>) {
-      const { count, selected, rest, keyStep = { x: 1, y: 1 } } = now.current;
+      const { count, min = 0, selected, rest, keyStep = { x: 1, y: 1 } } = now.current;
       const from = selected ?? rest;
-      const to = { ArrowRight: from + keyStep.x, ArrowLeft: from - keyStep.x, ArrowUp: from + (keyStep.y > 0 ? keyStep.y : 1), ArrowDown: from - (keyStep.y > 0 ? keyStep.y : 1), Home: 0, End: count - 1 }[e.key];
+      const to = { ArrowRight: from + keyStep.x, ArrowLeft: from - keyStep.x, ArrowUp: from + keyStep.y, ArrowDown: from - keyStep.y, Home: min, End: count - 1 }[e.key];
       if (e.key === 'Escape' && selected !== null) { e.preventDefault(); select(null); return; }
-      if (to === undefined || !count) return;
+      if (to === undefined || count <= min) return;
       e.preventDefault();
-      select(Math.min(count - 1, Math.max(0, to)));
+      select(Math.min(count - 1, Math.max(min, to)));
     },
     onBlur() { select(null); },
     onContextMenu(e: { preventDefault(): void }) { e.preventDefault(); },

@@ -40,8 +40,8 @@ export function LineChart({ points, spans, span, rest, selected, onSelect, label
   endText: string;
   /** 左の端の点に添える字。null なら出さない */
   startText?: ((i: number) => string) | undefined;
-  /** うすく照らす期間（判定に使った回など） */
-  shade?: Span | null | undefined;
+  /** うすく照らす期間（判定に使った回など）と、その説明 */
+  shade?: Span & { text: string } | null | undefined;
   height?: number;
   /** sea は、深い水のような面（積み上げのグラフ） */
   tone?: 'light' | 'sea';
@@ -70,7 +70,7 @@ export function LineChart({ points, spans, span, rest, selected, onSelect, label
   const first = cur ? points.findIndex(p => p.t >= cur.from) : -1;
   const at = selected ?? rest;
   const scrub = useScrub(ref, {
-    count: points.length, selected, rest, onSelect,
+    count: points.length, min: Math.max(0, first), selected, rest, onSelect,
     indexAt: x => first < 0 ? -1 : first + nearest(xs.slice(first), x),
   });
   if (!cur) return null;
@@ -114,6 +114,7 @@ export function LineChart({ points, spans, span, rest, selected, onSelect, label
         {start && startText && (
           <span key={`${first}`} className="ch-start" aria-hidden="true" style={{ transform: `translate(${px(Math.max(SIDE - 4, view.tx + view.sx * start.x))}, ${px(view.ty + view.sy * start.y + (goesUp ? 8 : -30))})` }}>{startText(first)}</span>
         )}
+        {shade && <span className="ch-shade-text" aria-hidden="true" data-off={selected !== null || undefined} style={{ transform: `translateX(${px(Math.min(width - SIDE - 90, Math.max(SIDE, xOf(shade.from)) + 8))})` }}>{shade.text}</span>}
         {dot && <i className="ch-cross" aria-hidden="true" style={{ transform: `translateX(${px(dot.x)})` }} />}
         {dot && <i className="ch-dot" aria-hidden="true" style={{ transform: `translate(${px(dot.x)}, ${px(dot.y)})` }}><i /></i>}
       </>}
