@@ -92,7 +92,7 @@ export function LineChart({ points, spans, span, rest, selected, onSelect, label
 
   return (
     <div
-      ref={ref} className="ch-scrub ch-line" data-tone={tone} data-live={selected !== null || undefined} data-seen={seen || undefined} style={{ height }}
+      ref={ref} className="ch-scrub ch-line" data-tone={tone} data-dense={points.filter(p => p.mark).length > 24 || undefined} data-live={selected !== null || undefined} data-seen={seen || undefined} style={{ height }}
       {...sliderProps(label, points.length, at, points[at] ? textAt(at) : '')} {...scrub}
     >
       {width > 0 && <>

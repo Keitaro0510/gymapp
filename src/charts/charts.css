@@ -32,6 +32,8 @@
   .ch-glow { stroke: rgb(120 185 255 / .2); stroke-width: 9px; }
   .ch-ring { stroke: #134699; stroke-width: 10px; }
   .ch-mark { stroke: #fff; stroke-width: 5.5px; }
+  .ch-line[data-dense] .ch-ring { stroke: none; }
+  .ch-line[data-dense] .ch-mark { stroke-width: 4px; }
 
   .ch-ticks { position: absolute; inset: auto 0 0; height: 24px; overflow: hidden; font: 13px/24px var(--font-num); color: var(--color-ice); white-space: nowrap; pointer-events: none; }
   .ch-ticks span { position: absolute; left: 0; top: 0; transition: transform .7s var(--ease-out), opacity .35s; }

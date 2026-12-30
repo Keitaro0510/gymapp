@@ -1,5 +1,5 @@
 // 伸び: 選んだ種目の最高重量。指でなぞると、上の大きな数字がその日の値に変わる
-import { useDeferredValue, useMemo, useState, type CSSProperties } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Figure, LineChart, Sparkline, type LinePoint } from '../../charts/index.ts';
 import { detectPlateau, plateauReport } from '../../coach/plateau.ts';
 import type { PartsByName, PlateauResult } from '../../coach/types.ts';
@@ -34,6 +34,10 @@ function Hero({ series, report, now }: { series: ExerciseSeries; report: Plateau
   const [range, setRange] = useState<BestRange>(prefs.range);
   const [picked, setPicked] = useState<number | null>(null);
   const [table, setTable] = useState(false);
+  const [hint, setHint] = useState(() => !prefs.knowsScrub());
+  // 開いた直後は、最初の値から。線が引かれるのに合わせて、数字が今の最高まで上がる
+  const [risen, setRisen] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setRisen(true), 120); return () => clearTimeout(t); }, []);
 
   const from3m = firstVisible(days, '3m', now);
   const both = from3m > 0 && from3m < days.length; // どちらも同じ記録になるときは、切り替えを出さない
@@ -50,6 +54,10 @@ function Hero({ series, report, now }: { series: ExerciseSeries; report: Plateau
   const shade = stuck && judged ? { from: judged.date.getTime(), to: days[days.length - 1]?.date.getTime() ?? 0, text: `直近の${report.sessions}回` } : null;
   if (!day) return null;
 
+  const select = (i: number | null): void => {
+    setPicked(i);
+    if (hint && i !== null) { setHint(false); prefs.setKnowsScrub(); }
+  };
   const rows = (): Table => ({
     title: `${series.name}の記録`, head: ['日付', unit === 'kg' ? '最高重量' : '最多回数', '更新'],
     rows: [...days].reverse().map(d => [dateText(d.date, now), setText(series, d), d.pr ? gainText(series, d) : '']),
@@ -57,7 +65,7 @@ function Hero({ series, report, now }: { series: ExerciseSeries; report: Plateau
   return (
     <>
       <div className="an-hero" style={{ '--em': emOf(days.map(d => formatNumber(d.v))) } as CSSProperties}>
-        <Figure className="an-number" value={day.v} unit={unit} maxDecimals={2} quick={picked !== null} />
+        <Figure className="an-number" value={risen || picked !== null ? day.v : days[from]?.v ?? day.v} unit={unit} maxDecimals={2} quick={picked !== null} />
         <div className="an-side">
           {picked !== null && day.pr && <b>{gainText(series, day)} 更新</b>}
           <span>{picked !== null ? dateText(day.date, now) : `${dateText(day.date, now)} ${day.pr ? 'に更新' : 'の記録'}`}</span>
@@ -66,7 +74,7 @@ function Hero({ series, report, now }: { series: ExerciseSeries; report: Plateau
       </div>
       <div className="an-bleed">
         <LineChart
-          points={points} spans={spans} span={shown === '3m' ? 0 : 1} rest={best} selected={picked} onSelect={setPicked} shade={shade}
+          points={points} spans={spans} span={shown === '3m' ? 0 : 1} rest={best} selected={picked} onSelect={select} shade={shade}
           label={`${series.name}の${unit === 'kg' ? '最高重量' : '最多回数'}の推移`} textAt={i => { const d = days[i]; return d ? `${mdw(d.date)} ${setText(series, d)}${d.pr ? ` ${gainText(series, d)}更新` : ''}` : ''; }}
           startText={days.length > 1 ? i => `${formatNumber(days[i]?.v ?? 0)}${unit}` : undefined}
           endText={endText(end, now)}
@@ -74,7 +82,7 @@ function Hero({ series, report, now }: { series: ExerciseSeries; report: Plateau
       </div>
       <div className="an-tools">
         {both ? <Seg value={range} options={RANGES} label="見る期間" onChange={v => { setPicked(null); setRange(v); prefs.setRange(v); }} /> : <span />}
-        <Outside days={days} series={series} from={from} best={best} now={now} />
+        {hint && days.length > 1 ? <p className="an-outside">線をなぞると、その日の値が出ます</p> : <Outside days={days} series={series} from={from} best={best} now={now} />}
         <TableButton onClick={() => setTable(true)} />
       </div>
       <TableSheet open={table} onClose={() => setTable(false)} table={rows} />

@@ -44,6 +44,7 @@ export function Muscles({ workouts, partsByName, now }: { workouts: Workout[]; p
       <Seg className="mt-2" wide value={view} options={VIEWS} label="見るもの" onChange={setView} />
       {share ? <Groups share={share} word={view === 'week' ? '今週' : '今月'} /> : <Rest rows={rows} />}
       <Rows rows={rows} share={share} />
+      <p className="an-foot">「◯日前」は、主に使う部位だけで数えています。{share ? '割合' : 'セット数'}は、補助の部位も半分で数えています</p>
       {unset.length > 0 && (
         <button type="button" className="an-unset" onClick={() => openOverlay({ kind: 'exercises' })}>
           <span>部位が未設定の種目は、数えていません<small>{unset.join('・')}</small></span><Icon name="next" size={20} />

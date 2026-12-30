@@ -112,6 +112,7 @@
   .an-muscles[data-share] .an-zone { opacity: 0; }
   .an-muscles ul { position: relative; padding-top: 46px; transition: transform .5s var(--ease-out); }
   .an-muscles[data-share] ul { transform: translateY(-40px); margin-bottom: -40px; }
+  .an-foot { margin-top: 12px; font-size: 13px; line-height: 1.55; color: var(--color-mist); }
   .an-groups { margin-top: 24px; }
   .an-groups ul { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; margin-top: 12px; }
   .an-groups li { display: grid; grid-template-columns: auto auto; column-gap: 7px; align-items: center; font-size: 14px; color: var(--color-ice); }
