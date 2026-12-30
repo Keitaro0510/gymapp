@@ -41,21 +41,21 @@ test('下限に届かない: 1日目は同じ重さ、2日続けば5%、3日以�
   const one = bench([10, ...same(2, 60, 7)], miss(3));
   assert.deepEqual(pick(one), [60, 6, 10, 2, 'same']);
   const two = bench([17, ...same(2, 60, 7)], miss(10), miss(3));
-  assert.deepEqual(pick(two), [55, 7, 10, 2, 'down'], '60 の5%引き 57 → 刻みで 55。届かなくなる前の日にできた7回から');
+  assert.deepEqual(pick(two), [55, 7, 10, 2, 'down'], '60 の5%引き 57 → 刻みで 55');
   assert.equal(two.reason, '2回続けて6回に届かなかったので −5kg');
   const three = bench(miss(17), miss(10), miss(3));
-  assert.deepEqual(pick(three), [52.5, 6, 10, 2, 'down'], '60 の10%引き 54 → 52.5');
+  assert.deepEqual(pick(three), [52.5, 8, 10, 2, 'down'], '60 の10%引き 54 → 52.5');
   assert.equal(three.reason, '3回続けて6回に届かなかったので −7.5kg');
 });
 
-test('届かずに軽くしたとき、できていた回数より、ずっと少ない回数からやり直させない', () => {
-  const miss = ago => [ago, [60, 5], [60, 4]];
-  const after = kg => bench([24, ...same(3, kg, 10)], [17, ...same(3, kg, 10)], miss(10), miss(3));
-  assert.deepEqual(pick(after(57.5)).slice(0, 2), [55, 10]);
-  assert.deepEqual(pick(after(50)).slice(0, 2), [55, 6], '55kg より軽い日の回数は、当てにしない');
-  const SIDE = { primary: 'delt_side', secondary: [] };
-  const raise = log('ダンベルサイドレイズ', [24, ...same(3, 8, 17)], [17, ...same(3, 8, 17)], [10, [10, 9], [10, 8]], [3, [10, 9], [10, 7]]);
-  assert.deepEqual(pick(nextTarget(raise, 'ダンベルサイドレイズ', SIDE, 'muscle', NOW)), [8, 15, 17, 2, 'down']);
+test('届かずに軽くするときは、軽くした分だけ回数を増やす（約3%で1回。帯の中で）', () => {
+  const CURL = 'ダンベルカール', BICEPS = { primary: 'biceps', secondary: ['forearm'] }; // 刻み2・10〜15回
+  const curl = (kg, ...reps) => nextTarget(log(CURL, ...[17, 10, 3].map(ago => [ago, ...reps.map(n => [kg, n])])), CURL, BICEPS, 'muscle', NOW, undefined, true);
+  const t = curl(10, 10, 10, 9);
+  assert.deepEqual(pick(t), [8, 15, 17, 3, 'down'], '刻みが大きく、2割軽くなる。10kg を9回できる人に「8kg を10回」とは言わない');
+  assert.equal(t.reason, '3回続けて10回に届かなかったので −2kg');
+  assert.deepEqual(pick(curl(20, 9, 8)).slice(0, 2), [18, 11]);
+  assert.deepEqual(pick(curl(10, 3, 2)).slice(0, 2), [8, 10], '帯の下限より少なくはしない');
 });
 
 test('下限に届かない: 重さを変えたら数え直す。間に別の重さの日があれば、そこで切れる', () => {
@@ -131,7 +131,9 @@ test('自重: 0kg のまま、いちばん少なかった回数+1（20回まで�
   const top = pull([3, ...same(3, 0, 20)]);
   assert.deepEqual([top.kg, top.reps, top.repsHi], [0, 20, 20]);
   assert.match(top.reason, /重り/);
-  assert.equal(pull([3, ...same(3, 0, 35)]).reps, 20);
+  const over = pull([3, ...same(3, 0, 35)]);
+  assert.equal(over.reps, 20);
+  assert.equal(over.reason, '前回 全部35回できたので、重りを足すのも手');
   const long = pull([40, ...same(3, 0, 10)]);
   assert.deepEqual([long.kg, long.reps, long.change], [0, 10, 'same'], '自重は軽くできないので、前と同じ回数から');
   assert.equal(long.reason, '40日ぶりなので、前と同じ10回から');

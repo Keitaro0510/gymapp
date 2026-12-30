@@ -139,7 +139,7 @@ function lookAt(all: readonly ExerciseDay[], used: readonly ExerciseDay[], byRep
   return {
     prev, recent, incomparable, progress, slopePct,
     flat: open && longEnough && slopePct <= FLAT_SLOPE_PCT,
-    down: open && level(values.slice(-DECLINE_SESSIONS)) <= level(values.slice(0, HALF)) * DECLINE_RATIO,
+    down: open && level(values.slice(-DECLINE_SESSIONS)) <= level(values.slice(0, HALF)) * DECLINE_RATIO + 1e-9, // 小数の誤差で、ちょうどの所を外さない
   };
 }
 

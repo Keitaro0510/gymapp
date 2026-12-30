@@ -160,6 +160,9 @@ test('下がっている: 2回続いて初めて decline。文は横ばいと分
   assert.equal(r.headline, '直近の記録が下がっています');
   assert.ok(r.reason && r.detail && r.advice);
   assert.equal(check([...times(6, day(65, 8)), ...times(2, day(60, 8))]).status, 'candidate', '1回目は知らせない');
+  // ちょうど5%下がった所（推定1RM の中央値 16 → 15.2）も、小数の誤差で外さない
+  const drop = (...reps) => reps.map(n => ({ kg: 12, reps: n, rpe: null }));
+  assert.equal(check([...times(9, drop(12, 11, 10)), ...times(6, drop(8, 7, 7))]).status, 'decline');
 });
 
 test('◯週間: いまの重さになってからの長さ。もっと重い日や、長い空きの前は数えない', () => {

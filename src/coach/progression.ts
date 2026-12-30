@@ -20,6 +20,8 @@ const EASE_MORE = 0.9;
 /** 下限の回数に、続けて何日届かなかったら軽くするか */
 const MISSES_TO_EASE = 2;
 const MISSES_TO_EASE_MORE = 3;
+/** 重さをこの割合だけ軽くするごとに、1回多くできるとみなす */
+const WEIGHT_PER_REP = 1 / 30;
 /** 1回に上げるのは、ここまで。刻みがこれより大きい軽い種目は、回数を EXTRA_REPS 回多くできてから上げる */
 const MAX_RAISE = 0.1;
 const EXTRA_REPS = 2;
@@ -50,7 +52,7 @@ export function nextTarget(
     change: toKg > kg ? 'up' : toKg < kg ? 'down' : 'same',
     reason,
   });
-  const each = reps.length > 1 ? 'ずつ' : '';
+  const all = reps.length > 1 ? '全部' : '', each = reps.length > 1 ? 'ずつ' : '';
   const oneMore = `前回 ${reps.join('・')}回。あと1回${each}`;
 
   // 間が空いたら、その1回だけ軽く。前の回も空いていて、それでも全部できていたなら、ふつうに進む（3週に1回の種目が、下がり続けないように）
@@ -62,7 +64,7 @@ export function nextTarget(
   if (kg === 0) { // 自重
     const again = Math.min(REPS_MAX, least);
     if (layoff) return target(0, again, `${gap}日ぶりなので、前と同じ${again}回から`);
-    if (least >= REPS_MAX) return target(0, REPS_MAX, `前回 ${REPS_MAX}回できたので、重りを足すのも手`);
+    if (least >= REPS_MAX) return target(0, REPS_MAX, `前回 ${all}${least}回できたので、重りを足すのも手`);
     return target(0, least + 1, oneMore);
   }
   if (layoff) {
@@ -79,11 +81,9 @@ export function nextTarget(
     if (misses < MISSES_TO_EASE) return target(kg, band.lo, `前回 ${reps.join('・')}回。まず${band.lo}回${each}`);
     const lighter = ease(kg, misses >= MISSES_TO_EASE_MORE ? EASE_MORE : EASE, step);
     if (lighter === null) return target(kg, least + 1, oneMore); // これより軽い重さがない
-    // 届かなくなる前の日に、その重さ以上でできていた回数から（8kg を17回できた人に、8kg を10回からやり直させない）
+    // 刻みの大きい種目は一気に軽くなるので、その分だけ回数を増やす（10kg を9回できる人に「8kg を10回」と言わない）
     const { lo, hi } = bandAt(goal, kind, usual, lighter, step);
-    const okDay = days[days.length - 1 - misses];
-    const ok = okDay && mainSets(okDay);
-    return target(lighter, ok && ok.kg >= lighter ? clamp(Math.min(...ok.reps), lo, hi) : lo,
+    return target(lighter, clamp(least + Math.floor((1 - lighter / kg) / WEIGHT_PER_REP + 1e-9), lo, hi),
       `${misses}回続けて${band.lo}回に届かなかったので −${kgText(kg - lighter)}kg`);
   }
   const lastRpe = rpeValue(last.working.filter(s => s.kg === kg).pop()?.rpe);
@@ -92,7 +92,7 @@ export function nextTarget(
   }
   if (least >= band.top) {
     const heavier = round2(kg + step);
-    return target(heavier, bandAt(goal, kind, usual, heavier, step).lo, `前回 ${kgText(kg)}kg を${reps.length > 1 ? '全部' : ''}${least}回できたので +${kgText(step)}kg`);
+    return target(heavier, bandAt(goal, kind, usual, heavier, step).lo, `前回 ${kgText(kg)}kg を${all}${least}回できたので +${kgText(step)}kg`);
   }
   if (least >= band.hi) return target(kg, least + 1, `刻みが大きいので、全部${band.top}回まで回数を増やす`);
   return target(kg, least + 1, oneMore);
