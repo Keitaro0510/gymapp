@@ -1,0 +1,48 @@
+// 画面のテスト（npm run test:screens）。架空の記録と、偽の Supabase で、アプリを本物のブラウザで動かす。
+// - 本物の Supabase には通信しない: 外への通信はすべて tests/screens/app.mjs が受け、知らない通信が1つでもあれば失敗にする。
+//   念のため、ブラウザの側でも、手元（127.0.0.1）のほかの住所には、つながらないようにしてある
+// - 動かす場所は2つ。site: 公開と同じ形のビルド。dev: 開発サーバー（部品の一覧と、アプリの中の関数を直接呼ぶテスト）
+// - 1つだけ動かすときは npm run test:screens -- shell。ほかの作業フォルダと同時に動かすときは SCREENS_PORT を変える
+import { defineConfig } from '@playwright/test';
+
+const PORT = Number(process.env.SCREENS_PORT || 8795);
+const DEV_PORT = PORT + 1;
+const ci = Boolean(process.env.CI);
+const site = `test-results/site-${PORT}`;
+
+export default defineConfig({
+  testDir: 'tests/screens',
+  testMatch: '*.spec.mjs',
+  outputDir: `test-results/screens-${PORT}`,
+  fullyParallel: true,
+  workers: ci ? 2 : 4,
+  forbidOnly: ci,
+  retries: ci ? 1 : 0,
+  timeout: 30_000,
+  reporter: ci ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}/`,
+    channel: ci ? undefined : 'chrome', // 手元は、入っている Google Chrome を使う
+    launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] },
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+    locale: 'ja-JP',
+    timezoneId: 'Asia/Tokyo',
+    serviceWorkers: 'block', // Service Worker のテストだけ、許す
+    screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    { name: 'site', testIgnore: '*.dev.spec.mjs' },
+    { name: 'dev', testMatch: '*.dev.spec.mjs', use: { baseURL: `http://127.0.0.1:${DEV_PORT}/` } },
+  ],
+  webServer: [
+    {
+      command: `bash scripts/build-pages.sh ${site} && npx vite preview --outDir ${site} --port ${PORT} --strictPort`,
+      url: `http://127.0.0.1:${PORT}/`, reuseExistingServer: false, timeout: 180_000, stdout: 'ignore',
+    },
+    { command: `npx vite --port ${DEV_PORT} --strictPort`, url: `http://127.0.0.1:${DEV_PORT}/parts.html`, reuseExistingServer: false, timeout: 60_000, stdout: 'ignore', stderr: 'ignore' },
+  ],
+});
