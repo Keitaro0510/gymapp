@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 410" width="683" height="1400"><style>.base{fill:#1f6fd6;fill-opacity:.55;stroke:#8fd0ff;stroke-width:1}.mu{fill:#ff4a2e}</style>
+    <circle class="base" cx="100" cy="28" r="18"/>
+    <rect class="base" x="91" y="42" width="18" height="18" rx="6"/>
+    <g>
+  <path class="base" d="M100 62 L136 64 Q141 118 131 168 L129 204 L100 204 Z"/>
+  <rect class="base" x="138" y="68" width="24" height="86" rx="12"/>
+  <rect class="base" x="144" y="156" width="20" height="80" rx="10"/>
+  <ellipse class="base" cx="154" cy="244" rx="8" ry="10"/>
+  <rect class="base" x="101" y="204" width="34" height="96" rx="15"/>
+  <rect class="base" x="106" y="302" width="26" height="82" rx="12"/>
+  <ellipse class="base" cx="119" cy="392" rx="14" ry="6"/><ellipse class="mu" data-muscle="chest" data-t="1.00" cx="118" cy="88" rx="21" ry="17" style="fill-opacity:1.00"><title>胸</title></ellipse><ellipse class="mu" data-muscle="abs" data-t="0.20" cx="115" cy="140" rx="12" ry="31" style="fill-opacity:0.36"><title>腹</title></ellipse><ellipse class="mu" data-muscle="delt_front" data-t="0.70" cx="142" cy="76" rx="11" ry="12" style="fill-opacity:0.76"><title>肩（前部）</title></ellipse><ellipse class="mu" data-muscle="delt_side" data-t="0.30" cx="154" cy="86" rx="8" ry="12" style="fill-opacity:0.44"><title>肩（中部）</title></ellipse><ellipse class="mu" data-muscle="biceps" data-t="0.00" cx="150" cy="118" rx="9" ry="20" style="fill-opacity:0"><title>上腕二頭筋</title></ellipse><ellipse class="mu" data-muscle="forearm" data-t="0.00" cx="154" cy="192" rx="8.5" ry="28" style="fill-opacity:0"><title>前腕</title></ellipse><ellipse class="mu" data-muscle="quads" data-t="0.00" cx="118" cy="252" rx="16" ry="44" style="fill-opacity:0"><title>大腿四頭筋</title></ellipse></g>
+    <g transform="translate(200 0) scale(-1 1)">
+  <path class="base" d="M100 62 L136 64 Q141 118 131 168 L129 204 L100 204 Z"/>
+  <rect class="base" x="138" y="68" width="24" height="86" rx="12"/>
+  <rect class="base" x="144" y="156" width="20" height="80" rx="10"/>
+  <ellipse class="base" cx="154" cy="244" rx="8" ry="10"/>
+  <rect class="base" x="101" y="204" width="34" height="96" rx="15"/>
+  <rect class="base" x="106" y="302" width="26" height="82" rx="12"/>
+  <ellipse class="base" cx="119" cy="392" rx="14" ry="6"/><ellipse class="mu" data-muscle="chest" data-t="1.00" cx="118" cy="88" rx="21" ry="17" style="fill-opacity:1.00"><title>胸</title></ellipse><ellipse class="mu" data-muscle="abs" data-t="0.20" cx="115" cy="140" rx="12" ry="31" style="fill-opacity:0.36"><title>腹</title></ellipse><ellipse class="mu" data-muscle="delt_front" data-t="0.70" cx="142" cy="76" rx="11" ry="12" style="fill-opacity:0.76"><title>肩（前部）</title></ellipse><ellipse class="mu" data-muscle="delt_side" data-t="0.30" cx="154" cy="86" rx="8" ry="12" style="fill-opacity:0.44"><title>肩（中部）</title></ellipse><ellipse class="mu" data-muscle="biceps" data-t="0.00" cx="150" cy="118" rx="9" ry="20" style="fill-opacity:0"><title>上腕二頭筋</title></ellipse><ellipse class="mu" data-muscle="forearm" data-t="0.00" cx="154" cy="192" rx="8.5" ry="28" style="fill-opacity:0"><title>前腕</title></ellipse><ellipse class="mu" data-muscle="quads" data-t="0.00" cx="118" cy="252" rx="16" ry="44" style="fill-opacity:0"><title>大腿四頭筋</title></ellipse></g>
+  </svg>
