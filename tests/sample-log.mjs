@@ -88,6 +88,32 @@ export function oddLog(now = NOW) {
   ];
 }
 
+// ---------- タスク2（次の重さ・種目の種類）の関数の代わり。決まりを簡単にしたもの ----------
+
+const SMALL = ['abs', 'calves', 'forearm', 'biceps', 'triceps'];
+const kindIn = parts => ex => {
+  const p = parts.get(ex);
+  if (p && SMALL.includes(p.primary)) return 'small';
+  if (!/レイズ|フライ|カール|エクステンション/.test(ex) && ((p?.secondary.length ?? 0) >= 2 || /プレス|スクワット|デッドリフト|ロウ|懸垂|プルダウン|ディップ|スラスト/.test(ex))) return 'compound';
+  return p && ['delt_side', 'delt_rear'].includes(p.primary) ? 'small' : 'isolation';
+};
+const REPS = { compound: { lo: 6, hi: 10 }, isolation: { lo: 8, hi: 12 }, small: { lo: 10, hi: 15 } };
+/** buildMenu に渡すもの。next は、前回と同じ重さ（全部上限の回数までできていれば +2.5kg）。やったことのない種目は null */
+export function menuInput({ workouts = [], exercises = EXERCISES, partsByName = partsOf(exercises), target = 'auto', minutes = 45, now = NOW, ...rest } = {}) {
+  const kindOf = kindIn(partsByName);
+  const repsOf = ex => REPS[kindOf(ex)];
+  const next = ex => {
+    const past = workouts.filter(w => new Date(w.date) <= now && w.sets.some(s => s.ex === ex)).sort((a, b) => (a.date < b.date ? 1 : -1));
+    if (!past.length) return null;
+    const last = past[0].sets.filter(s => s.ex === ex);
+    const { hi, lo } = repsOf(ex), kg = Math.max(...last.map(s => s.kg)), reps = last.map(s => s.reps), least = Math.min(...reps);
+    const sets = Math.min(5, Math.max(2, last.length));
+    if (kg > 0 && least >= hi) return { kg: kg + 2.5, reps: lo, repsHi: hi, sets, change: 'up', reason: `前回 ${kg}kg を全部${hi}回できたので +2.5kg` };
+    return { kg, reps: Math.min(kg > 0 ? hi : 20, least + 1), repsHi: hi, sets, change: 'same', reason: `前回 ${reps.join('・')}回。あと1回ずつ` };
+  };
+  return { workouts, exercises, partsByName, target, minutes, now, next, kindOf, repsOf, restOf: ex => (kindOf(ex) === 'compound' ? 150 : 90), ...rest };
+}
+
 // ---------- 確かめ ----------
 
 /** 中に NaN・Infinity・読めない日付・「undefined」などの文字が1つでもあれば、その場所を返す（なければ null） */
