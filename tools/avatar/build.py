@@ -219,11 +219,12 @@ if FORM:   # ここから先は、わきと股を開いた皮ふ（carve.py）�
     over = s_ - at(Fcore, p_.reshape(-1, 3)).reshape(s_.shape) - plump(*np.moveaxis(p_, -1, 0)); over = np.where(over > 3, over, np.maximum(over + 3, 0) ** 2 / 12)   # いちばん外の筋肉が、plump よりどれだけ奥か
     d_ = np.stack(np.gradient(ndi.gaussian_filter(s_, 2)), -1); d_ /= np.linalg.norm(d_, axis=-1, keepdims=True) + 1e-6; SWELL = [ndi.gaussian_filter(-d_[..., k] * over, 1.5) for k in range(3)]
     def swell(v): i = ((v - [a[0] for a in a_]) / 4).T; return np.stack([ndi.map_coordinates(f, i, order=1, mode='constant') for f in SWELL], 1)
+    CORNER = [45, 60, 75, 85, 95, 105, 115, 125, 135], [700, 708, 723, 740, 762, 786, 809, 832, 860]   # 大臀筋の外の縁の線。正中から外へ（mm）と、高さ（mm）
     def buttock(m):   # 大臀筋を、正中と股の下まで続く1枚の面にする。左右が離れたままだと、前に倒れたとき、間が逆さの V 字の穴に見える
         b = tuple(slice(int((p - o) / h), int((q - o) / h)) for (p, q), o in zip(((-170, 16), (-160, 60), (600, 980)), lo)); x, y, z = np.meshgrid(*[lo[k] + h * np.arange(b[k].start, b[k].stop) for k in range(3)], indexing='ij', sparse=True)
         o = [x[0, 0, 0], y[0, 0, 0], z[0, 0, 0]]; shape = np.broadcast_shapes(x.shape, y.shape, z.shape); p = np.vstack([trimesh.sample.sample_surface(m, int(m.area), seed=1)[0], m.vertices]); i = np.round((np.vstack([p, p * [-1, 1, 1]]) - o) / h).astype(int); i = i[np.all((i >= 0) & (i < shape), 1)]
         occ = np.zeros(shape, bool); occ[tuple(i.T)] = True; d = ndi.distance_transform_edt(~occ) * h; lab, _ = ndi.label(d > 3); out = lab == lab[0, 0, 0]; A = ndi.gaussian_filter(np.where(out, -ndi.distance_transform_edt(out), ndi.distance_transform_edt(~out)) * h - 3, 1.)
-        A = A - 45 * smoothstep(-6, 32, np.interp(-x, [45, 60, 75, 85, 95, 105, 115, 125, 135], [700, 708, 723, 740, 762, 786, 809, 832, 860]) - z) - 14 * smoothstep(-4, 18, z - np.interp(-x, [0, 10, 20, 30, 40, 48, 56], [812, 820, 838, 858, 880, 910, 960]))   # 外の下のかどは丸く、仙骨のわきの V 字の縁はまっすぐに、もぐらせる
+        A = A - 45 * smoothstep(-6, 32, np.interp(-x, *CORNER) - z) - 14 * smoothstep(-4, 18, z - np.interp(-x, [0, 10, 20, 30, 40, 48, 56], [812, 820, 838, 858, 880, 910, 960]))   # 外の下のかどは丸く、仙骨のわきの V 字の縁はまっすぐに、もぐらせる
         u = z - np.interp(-x, *BUTTOCK); deep = plump(x, y, z) - 1 + 8 * smoothstep(4, -8, np.where(x < -30, u, 9)) + 50 * smoothstep(-20, -30, x) * smoothstep(-40, -60, y) + 14 * smoothstep(-122, -142, y) + 50 * smoothstep(-8, -28, u) * (x < -30) + 50 * smoothstep(20, 60, u) + 50 * smoothstep(-58, -78, x)
         # 股の下をまたいで、内ももの上の端まで（内転筋の上の端の、切れ端のような先をおおう）
         web = 9 - 1.5 * smoothstep(-60, -95, y) + 16 * smoothstep(748, 724, z - 22 * smoothstep(-100, -132, y)) + (5 + 11 * smoothstep(-10, -22, x)) * smoothstep(-126, -144, y) + 50 * smoothstep(-30, -44, x) + 50 * smoothstep(795, 835, z) + 20 * smoothstep(-30, -5, y)
@@ -255,6 +256,7 @@ def make_core():
             if up: q = (z - np.interp(-x, *BELLY)) / abs(up); d = d + more * np.clip(q if up > 0 else 1 - q, 0, 1)
             a = np.minimum(Fskin[b] - d, r[0] * (1 - np.sqrt(((x - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2))); F[b] = np.maximum(F[b], a) + np.maximum(8 - np.abs(F[b] - a), 0) ** 2 / 32
         b = tuple(slice(int((p - o) / h), int((q - o) / h)) for (p, q), o in zip(((-160, 16), (-170, 58), (540, 900)), lo)); a = Fskin[b] - plump(X[b[0]], Y[:, b[1]], Z[:, :, b[2]]) - 3 - 3 * smoothstep(6, 30, Z[:, :, b[2]] - np.interp(-X[b[0]], *BUTTOCK)); F[b] = np.maximum(F[b], a) + np.maximum(8 - np.abs(F[b] - a), 0) ** 2 / 32   # おしりの下
+        x, y, z = X[b[0]], Y[:, b[1]], Z[:, :, b[2]]; F[b] -= 5 * smoothstep(4, 16, z - np.interp(-x, *CORNER)) * smoothstep(-55, -75, x) * smoothstep(-138, -126, x) * smoothstep(-80, -62, y)   # 大臀筋の外の縁から中では、芯を深くする。浅い角度で交わると、曲げたとき、境の線が波うつ
     F = np.minimum(F, Fskin - (2.6 - 0.6 * (hand > 0) if FORM else 2.6))
     if FORM: b = (slice(0, 84), slice(None), slice(360, 476)); fingers = ndi.gaussian_filter(F[b].astype(np.float32), 0.6)
     F = ndi.gaussian_filter(F.astype(np.float32), 1.1)
