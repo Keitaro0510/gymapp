@@ -287,8 +287,10 @@ export const stack = (at: Vec3, height = 1.5, q: Quat = IDENTITY): Gear => gear(
   ...mirrorParts([strut([0.17, 0, 0], [0.17, height, 0], 0.045), rod([0.075, 0.05, 0], [0.075, height, 0], 0.008, 'steel', { ghost: true })]),
   box([0, height, 0], [0.4, 0.05, 0.09], 'dark', undefined, { ghost: true }), box([0, 0.03, 0], [0.4, 0.06, 0.2], 'dark', undefined, { ghost: true }), ...slabs(0.075, 7),
 ]), at, q);
-/** 重りの束の、持ち上がる板。lift は持ち上がった高さ（m） */
-export const weight = (at: Vec3, lift: number, q: Quat = IDENTITY): Gear => gear('持ち上がる重り', WEIGHT, [at[0], at[1] + lift, at[2]], q);
+/** 始めの姿勢で、持ち上がる板が、残る板から浮いている高さ。下に着くと力が抜けるので、少し浮かせた所から始める */
+const FLOAT = 0.035;
+/** 重りの束の、持ち上がる板。lift は、始めの姿勢から持ち上がった高さ（m）。0 でも、下には着いていない */
+export const weight = (at: Vec3, lift: number, q: Quat = IDENTITY): Gear => gear('持ち上がる重り', WEIGHT, [at[0], at[1] + FLOAT + lift, at[2]], q);
 const slabs = (y: number, n: number): Part[] => Array.from({ length: n }, (_, i) => box([0, y + 0.016 + i * 0.034, 0], [0.27, 0.03, 0.12], 'dark', undefined, { ghost: true }));
 const WEIGHT = [...slabs(0.075 + 7 * 0.034, 4), rod([0, 0.45, 0], [0, 0.6, 0], 0.01, 'steel', { ghost: true })];
 

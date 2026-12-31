@@ -137,6 +137,15 @@ test('動かすだけのときは、形を作り直さない（parts が同じ�
   }
 });
 
+test('重りの束: 始めの姿勢から、板が 3〜4cm 浮いている（下に着いて、力が抜けない）', () => {
+  const edges = (g, side) => placed(g).filter(p => p.shape === 'box' && p.size[0] === 0.27).map(p => p.at[1] + (side * p.size[1]) / 2), seat = rowSeat();
+  const starts = { ...Object.fromEntries(Object.entries(MACHINES).filter(([k]) => k !== 'レッグプレス').map(([k, m]) => [k, poseAt(m.at, 0).gear])), ケーブル: cableStation(seat.pulley, [0, 1, 0.6])([0, 1, 0.6]) };
+  for (const [name, gear] of Object.entries(starts)) {
+    const by = n => gear.find(g => g.name === n), gap = Math.min(...edges(by('持ち上がる重り'), -1)) - Math.max(...edges(by('重り'), 1));
+    assert.ok(gap >= 0.03 && gap <= 0.045, `${name}: 板のすき間 ${gap}`); // となり合う板の、いつものすき間（4mm）も入る
+  }
+});
+
 test('描く側: 動かしても形を作り直さず、1種目のメッシュは 40 まで', () => {
   const seat = rowSeat(), station = cableStation(seat.pulley, [0, 1, 0.6]), body = legExtension().at(0);
   const hands = u => ({ L: { grip: [0.1, 1.5, 0.4 - 0.3 * u], thumb: [0, 1, -u] }, R: { grip: [-0.1, 1.5, 0.4 - 0.3 * u], thumb: [0, 1, -u] } });
