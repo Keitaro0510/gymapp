@@ -236,6 +236,7 @@ core = make_core(); log('core', len(core.faces))
 
 # ---------- 筋肉: 半分に切る・手首と足首の先を落とす・皮ふの内側へ押し込む ----------
 def prep(k, m):
+    if FORM and k == 'FJ1444': return None   # 大腿二頭筋の短い方: 膝の裏に切れ端だけが見えていて、膝を曲げるとかぎ形にめくれる
     m = cut_half(m)
     c = m.triangles_center
     drop = ((c[:, 0] < -170) & (c[:, 2] < 806)) | (c[:, 2] < 14)
