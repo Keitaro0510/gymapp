@@ -6,8 +6,8 @@
 import type { Vec3 } from './skeleton.ts';
 import { PLATE_R, bench, cable, cableTower, footPlate, gear, grip, joined, lever, mirrored, mirrorParts, pad, rod, stack, strut, turned, weight } from './gear.ts';
 import type { Bench, Gear, Surface } from './gear.ts';
-import { add, addScaled, cross, dist, dot, norm, qAxis, qRot, scale, sub, DEG } from './math.ts';
-import { aim, feet, find, mix, sitAt, sitOn, torso, SPOT } from './motion.ts';
+import { add, addScaled, cross, dist, dot, flip, norm, qAxis, qRot, scale, sub, DEG } from './math.ts';
+import { aim, aside, feet, find, mix, sitAt, sitOn, torso, SPOT } from './motion.ts';
 import type { Motion, Touch } from './motion.ts';
 import { armOf, legOf, shoulderOf, SIZE } from './rig.ts';
 import type { ArmReach, ArmSwing, LegPlant, TorsoSpec } from './rig.ts';
@@ -25,7 +25,7 @@ const X: Vec3 = [1, 0, 0], Y: Vec3 = [0, 1, 0], Z: Vec3 = [0, 0, 1];
 const SEAT = 'シート', PRESS = 0.006; // PRESS = パッドが、皮ふを押す深さ
 const SEATED: readonly Touch[] = [{ part: 'back', gear: SEAT }, { part: 'hips', gear: SEAT }];
 /** 骨の線から皮ふまでの厚み（休めの姿勢の体を輪切りにして測った値）。すねは足首のすぐ上、太ももは膝の少し上、腕は肘 */
-const SKIN = { shinFront: 0.019, shinBack: 0.061, thighFront: 0.087, thighBack: 0.066, elbowOut: 0.057 };
+const SKIN = { shinFront: 0.019, shinBack: 0.061, thighFront: 0.087, thighBack: 0.066, elbowOut: 0.053 };
 /** 横から見て、伸ばした脚の向き d の、お皿の側 */
 const above = (d: Vec3): Vec3 => norm([0, d[2], -d[1]]);
 /** 座面の前の端の近くで、太ももの裏がちょうど座面に触れる、太ももの向き */
@@ -167,17 +167,20 @@ export function pecDeck({ from = 82, to = -9 }: Range = {}): Machine {
 /** マシンラテラルレイズ。角度は、腕を横へ上げた角度（0 = 真下、90 = 真横）。肘を曲げ、肘の外側に当たるパッドを押し上げる */
 export function lateralRaise({ from = 14, to = 88 }: Range = {}): Machine {
   const chair = bench({ back: 86, height: 0.41, length: 0.72, width: 0.28, bare: true, name: SEAT }), body = sitOn(chair), half = (from + to) / 2;
-  const arms = (deg: number): ArmSwing => ({ upper: [Math.sin(deg * DEG), -Math.cos(deg * DEG), 0.06], bend: 84, toward: Z, turn: 90 });
-  // 腕を上げると肩も動く。だから、肘の通る弧から、回る軸の位置を決める
-  const elbow = (deg: number): Vec3 => armOf(body, arms(deg)).elbow, [cx, cy] = circle(elbow(from), elbow(half), elbow(to));
+  // 腕は、真横より 11度前の面で上げる（肘が、肩の少し前に来る）。L = その面の横の向き、A = 面に直角な、回る軸。前腕も A の向きにそろえるので、いつも床と平行
+  const front = 11, L = aside(90, front), A = cross(L, Y), outOf = (deg: number): Vec3 => aside(deg + 90, front);
+  const arms = (deg: number): ArmSwing => ({ upper: aside(deg, front), bend: 90, toward: addScaled(A, outOf(deg), -0.16), turn: 90 });
+  // 腕を上げると肩も動く。だから、肘の通る弧から、軸の位置を決める
+  const elbow = (deg: number): Vec3 => { const p = armOf(body, arms(deg)).elbow; return [dot(p, L), p[1], dot(p, A)]; }, [cx, cy] = circle(elbow(from), elbow(half), elbow(to));
   const swing = (deg: number): number => { const e = elbow(deg); return Math.atan2(e[0] - cx, cy - e[1]) / DEG; };
-  const m = armOf(body, arms(half)), e = m.elbow, up = norm(sub(e, m.shoulder)), out = norm([-up[1], up[0], 0]), rear = e[2] - 0.24, pivot: Vec3 = [cx, cy, rear];
-  const { grip: hand, thumb } = m.state, side = (z: number, off: number): Vec3 => addScaled([e[0], e[1], z], out, off), face = side(e[2] + 0.07, SKIN.elbowOut - PRESS);
-  const arm = joined('上げる腕', lever([pivot, side(rear, 0.05), side(e[2], 0.125), side(e[2] + 0.2, 0.12), addScaled(hand, thumb, -0.075)], Z, 0.02), pad(face, scale(out, -1), Z, [0.11, 0.2, 0.05]), grip(hand, thumb, 0.13)), other = mirrored(arm);
-  const still = [chair, frame(chair), gear('柱', [strut([0, 0.03, rear - 0.1], [0, cy + 0.05, rear - 0.1], 0.08), strut([-cx - 0.06, cy, rear - 0.07], [cx + 0.06, cy, rear - 0.07], 0.07)])];
+  const m = armOf(body, arms(half)), { grip: hand, thumb } = m.state, out = outOf(half), back = -0.3, pivot = add(add(scale(L, cx), [0, cy, 0]), scale(A, elbow(half)[2] + back));
+  /** 肘から、前腕の先へ s、皮ふの外へ off の所 */
+  const by = (s: number, off: number): Vec3 => addScaled(addScaled(m.elbow, A, s), out, off);
+  const arm = joined('上げる腕', lever([pivot, by(back, 0.05), by(0, 0.125), by(0.2, 0.12), addScaled(hand, thumb, -0.075)], A, 0.02), pad(by(0.07, SKIN.elbowOut - PRESS), scale(out, -1), A, [0.11, 0.2, 0.05]), grip(hand, thumb, 0.13)), other = mirrored(arm);
+  const [px, , pz] = pivot, still = [chair, frame(chair), gear('柱', [strut([0, 0.03, pz - 0.1], [0, cy + 0.05, pz - 0.1], 0.08), strut([-px - 0.06, cy, pz - 0.07], [px + 0.06, cy, pz - 0.07], 0.07)])];
   return {
     chair,
-    at: t => { const deg = mix(from, to, t), s = swing(deg) - swing(half); return { ...body, legs: FEET, arms: arms(deg), touch: [...SEATED, { part: 'foreArm', gear: arm.name }], gear: [...still, turned(arm, pivot, Z, s), turned(other, [-cx, cy, rear], Z, -s), ...weights([0, 0, -0.76], (deg - from) * DEG * 0.1)] }; },
+    at: t => { const deg = mix(from, to, t), s = swing(deg) - swing(half); return { ...body, legs: FEET, arms: arms(deg), touch: [...SEATED, { part: 'foreArm', gear: arm.name }], gear: [...still, turned(arm, pivot, A, s), turned(other, flip(pivot), flip(A), -s), ...weights([0, 0, -0.76], (deg - from) * DEG * 0.1)] }; },
   };
 }
 /** 正面から見て、3つの点を通る円の中心 */
