@@ -150,16 +150,21 @@ void heat() {
 }
 `;
 
+/** 頂点シェーダーでの、右の関節（o を足すと左）の回転（k = 0）と移動（k = 1） */
+const bone = (name: string, k = 0): string => `uBone[${BONES.indexOf(`${name}R`) * 2 + k} + o]`;
+
 /** 骨で曲げるとき（フォーム）だけ、休めの姿勢の点と法線を、いまの形に動かす。部位の光は、休めの姿勢の場所で決まる */
 const BEND = /* glsl */`
 #ifdef SKINNED
 ${SKIN_GLSL}
-// 腕を上げると、三角筋は付け根で折りこまれて、光がすぱっと切れて見える。形が大きく変わった所だけは、いまの姿勢での三角筋の真ん中に近いほど光らせて、付け根をまたいでつなぐ
+// 腕を肩より上げると、三角筋は付け根で折りこまれて、光がすぱっと切れて見える。そのとき形が大きく変わった所だけは、いまの姿勢での三角筋の真ん中に近いほど光らせて、付け根をまたいでつなぐ
 void warm(vec3 at) {
-  int j = position.x > 0.0 ? ${BONES.indexOf('sh2L') * 2} : ${BONES.indexOf('sh2R') * 2};
+  int o = position.x > 0.0 ? ${BONES.indexOf('clavL') * 2 - BONES.indexOf('clavR') * 2} : 0;
+  float up = dot(spin(${bone('arm')}, vec3(0.0, 1.0, 0.0)), spin(${bone('clav')}, vec3(0.0, 1.0, 0.0)));   // 腕を下ろすと 1、真横で 0、真上で −1 の近く
+  float fold = (1.0 - smoothstep(-0.45, 0.1, up)) * (1.0 - smoothstep(0.35, 0.85, open));
   for (int i = ${REGIONS.indexOf('delt_front')}; i <= ${REGIONS.indexOf('delt_rear')}; i++) {
-    vec3 d = (at - spin(uBone[j], uCenter[i] * vec3(-sign(position.x), 1.0, 1.0)) - uBone[j + 1].xyz) / 0.055;
-    vTemp = max(vTemp, uLevel[i] * 1.3 * exp(-dot(d, d)) * (1.0 - smoothstep(0.35, 0.85, open)));
+    vec3 d = (at - spin(${bone('sh2')}, uCenter[i] * vec3(-sign(position.x), 1.0, 1.0)) - ${bone('sh2', 1)}.xyz) / 0.055;
+    vTemp = max(vTemp, uLevel[i] * 1.3 * exp(-dot(d, d)) * fold);
   }
 }
 #else
@@ -275,6 +280,7 @@ ${BEND}
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
 varying float vOpen;   // 縁の光の強さ。しわの奥や、強く引き伸ばされた所と、データ（_wgt.w）で消してある所は 0
+varying float vShoulder;   // 肩のまわりは 1
 #endif
 void main() {
   heat();
@@ -282,6 +288,7 @@ void main() {
   bend(at, nor); warm(at);
 #ifdef SKINNED
   vOpen = smoothstep(0.1, 0.65, open) * _wgt.w;
+  vShoulder = 1.0 - smoothstep(0.10, 0.17, distance(vec3(-abs(position.x), position.yz), uCenter[${REGIONS.indexOf('delt_side')}]));
 #endif
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
   vN = normalMatrix * nor; vP = mv.xyz;
@@ -293,7 +300,7 @@ ${COMMON}
 varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
-varying float vOpen;
+varying float vOpen; varying float vShoulder;
 #endif
 void main() {
   vec3 n = normalize(vN), v = normalize(-vP);
@@ -304,10 +311,11 @@ void main() {
   float facing = dot(n, v);
   float crease = vOpen * smoothstep(-0.35, -0.05, facing);   // しわの奥や、裏返った所の光は、まぶしい線になるので弱める
   rim *= 0.2 + 0.8 * crease; wide *= 0.35 + 0.65 * crease;
-  // 手前や奥へのびる腕や脚は、面の全体が縁のように光ってしまう。縁までの、画面の上での遠さ（m）を見積もり、遠ければ弱める
+  // 手前や奥へのびる腕や脚は、面の全体が縁のように光ってしまう。縁までの、画面の上での遠さ（m）を見積もり、遠ければ弱める。
+  // 肩のまわりは、腕を後ろへ引くと面が細かく波打って、見積もりが三角のかけらに割れるので、弱めない
   float pixel = max(abs(dFdx(vP.x / vP.z)), 1e-6) * -vP.z;   // 1画素の大きさ（m）
   float slope = -dot(vec2(dFdx(facing), dFdy(facing)), normalize(n.xy + 1e-5)) / pixel;   // 縁へ向かって 1m 進むと、facing がどれだけ減るか
-  float close = 1.0 - smoothstep(0.015, 0.06, max(facing, 0.0) / max(slope, 1e-3));
+  float close = max(vShoulder, 1.0 - smoothstep(0.015, 0.06, max(facing, 0.0) / max(slope, 1e-3)));
   rim *= 0.35 + 0.65 * close; wide *= 0.35 + 0.65 * close;
 #endif
   // スタジオの細長い照明が映り込んだような、やわらかい光沢
