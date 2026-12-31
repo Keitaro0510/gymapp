@@ -476,6 +476,28 @@ test.describe('レスト', () => {
     await expect(page.locator('h1')).toHaveText('ラットプルダウン');
     await expect(page.getByText(/レスト終わり \+/)).toBeVisible();
   });
+
+  for (const width of [320, 390]) {
+    test(`幅 ${width}px: 押した先の画面で終わったら、知らせは「もどる」の下に出る。消えるのを待たずに、もどれる`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 693 });
+      await open(page, { tab: 'log' });
+      await pick(page, 'ラットプルダウン');
+      await record(page);
+      await press(page, 'この種目のやり方・メモ');
+      await page.clock.fastForward(150_000);
+      const notice = page.locator('.toast'), back = page.getByRole('button', { name: 'もどる' });
+      await expect(notice).toContainText('レストが終わりました');
+      await expect(notice.getByRole('button', { name: '記録へ' })).toBeVisible();
+      await settle(page); // 画面と知らせが、入り終わるまで
+      const box = await notice.boundingBox(), above = await back.boundingBox();
+      expect(box.y).toBeGreaterThanOrEqual(above.y + above.height);
+      expect(box.x).toBeGreaterThanOrEqual(12);
+      expect(box.x + box.width).toBeLessThanOrEqual(width - 12);
+      await back.click();
+      await expect(page.locator('.page')).toHaveCount(0);
+      await expect(notice).toBeVisible();
+    });
+  }
 });
 
 test('横向きでも、指で流せば「セットを記録」に届く', async ({ page }) => {

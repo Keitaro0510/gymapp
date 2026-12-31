@@ -236,6 +236,11 @@
   .icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 }
 
+/* 押した先の画面では、知らせを、題の帯の下に出す（「もどる」に重なると、消えるまでもどれない）。Sonner の決まりに勝つように、@layer の外に置く */
+@media (max-width: 600px) {
+  body:has(.page:not([data-ending-style])) [data-sonner-toaster] { transform: translateY(46px); }
+}
+
 /* 端からの戻る動作で閉じたとき（src/navigation.ts）と、動きを減らす設定のとき */
 [data-no-anim] *, [data-no-anim] *::before { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
