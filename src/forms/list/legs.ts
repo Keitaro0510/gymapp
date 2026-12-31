@@ -5,7 +5,7 @@ export const LEGS: readonly FormSource[] = [
   {
     id: 'squat', label: 'バーベルスクワット', aliases: ['スクワット', 'バックスクワット', 'バーベルバックスクワット', 'ハイバースクワット', 'スクワット（バーベル）', 'バックスクワット（バーベル）', 'パラレルスクワット'],
     view: { yaw: 34, pitch: 3, zoom: 1 }, tempo: { out: 2.2, hold: 0.3, back: 1.4, rest: 0.7, work: 'back' },
-    light: { glutes: { spot: 'gluteMax', sides: [1.2, 1.2] } },
+    light: { glutes: { spot: 'gluteMax', sides: [1.2, 1.2] }, hamstrings: { spot: 'hamBack' } },
     cues: ['足の真ん中に体重を乗せる', 'つま先と同じ向きに膝を出す', '胸を張ったまま、しゃがむ'],
     mistakes: ['膝が内側に入る', '腰が丸まる'],
     load: () => import('../moves/squat.ts'),
@@ -63,7 +63,8 @@ export const LEGS: readonly FormSource[] = [
   },
   {
     id: 'deadlift', label: 'デッドリフト', aliases: ['バーベルデッドリフト', 'コンベンショナルデッドリフト', '床引きデッドリフト', 'デッドリフト（バーベル）', 'コンベンショナルデッド', '床引き'],
-    view: { yaw: 115, pitch: 10, zoom: 0.92 }, tempo: { out: 1.6, hold: 0.5, back: 1.8, rest: 0.8, work: 'out' },
+    view: { yaw: 135, pitch: 12, zoom: 0.92 }, tempo: { out: 1.6, hold: 0.5, back: 1.8, rest: 0.8, work: 'out' },
+    light: { erector: { sides: [1.45, 1.45] } },
     cues: ['バーを、すねに近づけて構える', '足で床を押して、引き始める', '背中は平らに、バーは体に沿わせる'],
     mistakes: ['腰が丸まる', '上で、体を反らしすぎる'],
     load: () => import('../moves/deadlift.ts'),

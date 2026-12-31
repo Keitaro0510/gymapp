@@ -59,10 +59,10 @@ export function clock(tempo: FormTempo): { period: number; at(seconds: number): 
     },
   };
 }
-/** 部位の光（0〜1）。主に使う部位は強く、補助は半分 */
+/** 部位の光（0〜1）。主に使う部位は強く、補助は半分くらい。力を抜いている間も、どちらも消えない（使う所が、いつ見ても分かるように） */
 export function glow(info: Pick<FormInfo, 'primary' | 'secondary'>, effort: number): Partial<Record<Muscle, number>> {
   const out: Partial<Record<Muscle, number>> = {};
-  for (const m of info.secondary) out[m] = 0.46 * effort;
+  for (const m of info.secondary) out[m] = 0.2 + 0.28 * effort;
   out[info.primary] = 0.22 + 0.78 * effort;
   return out;
 }
@@ -203,7 +203,7 @@ const shapeOf = (o: TorsoShape): TorsoShape => {
 /** 皮ふがクッションに沈む分 */
 const SINK = 0.006;
 /** 座ったときの、股関節から座面までの高さ（お尻の下の厚み。やわらかいクッションに、皮ふが 2〜3cm 沈む） */
-const SEAT_HEIGHT = 0.12;
+const SEAT_HEIGHT = 0.1165;
 const BUTT: Vec3 = [0, 0.905, -0.121], BLADE: Vec3 = [0, 1.345, -0.124], BELLY: Vec3 = [0, 0.96, 0.12], RIBS: Vec3 = [0, 1.275, 0.146];
 
 export interface LieOptions extends TorsoShape {

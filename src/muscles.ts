@@ -60,8 +60,8 @@ export const DEFAULT_PARTS: Readonly<Record<string, Parts>> = {
   'ダンベルベンチプレス': P('chest', 'delt_front', 'triceps'),
   'ダンベルフライ': P('chest', 'delt_front'),
   // 肩
-  'スミスショルダープレス': P('delt_front', 'triceps', 'chest', 'delt_side'),
-  'ダンベルショルダープレス': P('delt_front', 'triceps', 'chest', 'delt_side'),
+  'スミスショルダープレス': P('delt_front', 'triceps', 'delt_side', 'chest'),
+  'ダンベルショルダープレス': P('delt_front', 'triceps', 'delt_side', 'chest'),
   'オーバーヘッドプレス': P('delt_front', 'triceps', 'delt_side', 'upper_back'),
   'ダンベルサイドレイズ': P('delt_side', 'upper_back'),
   'マシンラテラルレイズ': P('delt_side', 'upper_back'),
