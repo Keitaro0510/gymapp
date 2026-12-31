@@ -11,6 +11,14 @@ export const SHOULDERS: readonly FormSource[] = [
     load: () => import('../moves/smith-shoulder-press.ts'),
   },
   {
+    id: 'dumbbell-shoulder-press', label: 'ダンベルショルダープレス',
+    aliases: ['シーテッドダンベルショルダープレス', 'シーテッドダンベルプレス', 'DBショルダープレス', 'ダンベルオーバーヘッドプレス', 'ダンベルミリタリープレス'],
+    view: { yaw: 30, pitch: 8, zoom: 1 }, tempo: { out: 1.4, hold: 0.3, back: 2, rest: 0.3, work: 'out' },
+    cues: ['肘は、真横より少し前に置く', '前腕を立てたまま、上げ下げする', 'あばらを下げて、腰を反らさない'],
+    mistakes: ['腰が反って、胸で押す形になる', '上でダンベルをぶつける'],
+    load: () => import('../moves/dumbbell-shoulder-press.ts'),
+  },
+  {
     id: 'lateral-raise', label: 'ダンベルサイドレイズ', aliases: ['サイドレイズ', 'ラテラルレイズ', 'ダンベルラテラルレイズ', 'スタンディングサイドレイズ'],
     view: { yaw: 25, pitch: 8, zoom: 1 }, tempo: { out: 1.2, hold: 0.4, back: 1.8, rest: 0.4, work: 'out' },
     cues: ['肘から、横へ持ち上げる', '真横より、少し前へ', '肩の高さで止める'],
