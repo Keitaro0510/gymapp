@@ -91,6 +91,8 @@ export interface LegPlant {
   knee?: Vec3;
   /** 台ごと足が動く種目は true（省くと、足は動かないものとして確かめる） */
   moving?: boolean;
+  /** 膝を、まっすぐ立った体と同じ −3度に伸ばす（省くと 3度で止まる）。始めから終わりまで膝を曲げない種目だけ */
+  straight?: boolean;
 }
 
 /** 脚の決め方 その2: 太ももの向きと、膝の角度から決める（足が浮いている・膝をついているとき） */
@@ -386,7 +388,7 @@ function solveLeg(pelvis: Joint, goal: Leg): { side: Pick<Side, 'hipj' | 'thigh'
     footQ = foot.q; toesQ = foot.flat;
     const to = sub(A, H), d = len(to), dir = norm(to);
     const lo = reachOf(LEG, MAX_BEND), hi = LEG_STRETCH * LEG.full;
-    bend = bendFor(LEG, clamp(d, lo, hi));
+    bend = bendFor(LEG, clamp(d, lo, hi)) * (goal.straight ? -1 : 1);
     miss = Math.max(0, d - hi, lo - d);
     // 膝はつま先の向きへ。まっすぐ立つときは、休めの姿勢と同じく、膝のお皿がつま先より少し内（前）を向く
     const pole = goal.knee ?? add(heading(out - REST_OUT * (1 - smooth(bend, 5, 60))), scale(up, 0.6));

@@ -93,7 +93,7 @@ finds('手が届かない', press({ scene: () => ({ arms: hold([0, 1.2, -0.3], {
 // ---------- 関節の角度 ----------
 
 finds('肘が伸びきる', u => ({ ...STILL, arms: armsDown({ bend: mix(40, 2, u) }) }), /^左右の肘が伸びきっている: 2度（6度まで。u=0\.\d+〜1。最大は u=1）$/);
-finds('膝が逆に曲がる', u => ({ ...STILL, legs: { thigh: [0, -1, 0], bend: mix(20, -10, u) }, arms: armsDown(), touch: [{ part: 'foot', gear: '床' }] }), /^左右の膝が逆に曲がっている: -10度/, /^左右の膝が伸びきっている/, /^左右の足が、床に/);
+finds('膝が逆に曲がる', u => ({ ...STILL, legs: { thigh: [0, -1, 0], bend: mix(20, -10, u) }, arms: armsDown(), touch: [{ part: 'foot', gear: '床' }] }), /^左右の膝が逆に曲がっている: 10度（4度まで。/, /^左右の足が、床に/);
 finds('片方の肘だけ曲げすぎ', u => ({ ...STILL, arms: { L: armsDown(), R: { upper: [-0.17, -1, 0], bend: mix(10, 160, u), toward: [0, 0, 1], turn: 60 } } }), /^右の肘の曲げすぎ: 160度（155度まで。/);
 finds('あごを引きすぎ', u => ({ ...STILL, neck: mix(0, 80, u), arms: armsDown() }), /^あごの引きすぎ: 80度（60度まで。/);
 finds('腰を反りすぎ', u => ({ ...stand({ width: 0.3, bend: 20, spine: mix(0, -45, u), lean: mix(0, 22, u) }), arms: armsDown() }), /^背中の反りすぎ: 45度（35度まで。/);

@@ -157,7 +157,7 @@ export const feet = (o: FeetOptions = {}): LegPlant => ({
 
 type TorsoShape = Omit<TorsoSpec, 'hips'>;
 export interface StandOptions extends FeetOptions, TorsoShape {
-  /** 膝の曲げ（度）。まっすぐ立つ = 8、軽く曲げる = 15〜20、しゃがむ = 100 以上 */
+  /** 膝の曲げ（度）。まっすぐ立つ = 3、軽く曲げる = 15〜20、しゃがむ = 100 以上。始めから終わりまで伸ばしたままの種目は −3（休めの姿勢と同じ） */
   bend?: number;
   /** 骨盤の前後の位置。省くと、重心が足の真ん中に乗る所 */
   hips?: number;
@@ -170,7 +170,7 @@ type Stance = Pick<Pose, 'hips' | 'lean' | 'turn' | 'tilt' | 'spine' | 'side' | 
  * 前に倒れる種目（ロウ・リアレイズ・ルーマニアンデッドリフト）も、これで lean を大きくする（お尻は、つり合うところまで自然に後ろへ引ける）
  */
 export function stand(o: StandOptions = {}): Stance {
-  const legs = feet(o), bend = o.bend ?? 8, shape = shapeOf(o), ankle = ankleOf(legs), z0 = legs.sole[2];
+  const bend = o.bend ?? 8, legs: LegPlant = { ...feet(o), ...(bend < 0 ? { straight: true } : {}) }, shape = shapeOf(o), ankle = ankleOf(legs), z0 = legs.sole[2];
   const flat = torso({ ...shape, hips: [0, 0, 0] }), side = ankle[0] - SIZE.hip;
   const reach = Math.min(legLength(bend), LEG_STRETCH * (SIZE.thigh + SIZE.shin) - 1e-6);
   const height = (z: number): number => ankle[1] + Math.sqrt(Math.max(0.01, reach * reach - side * side - (ankle[2] - z) ** 2));

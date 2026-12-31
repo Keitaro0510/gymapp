@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dist, dot, norm, sub } from '../src/forms/math.ts';
-import { aim, aside, barOf, clock, ease, fromHands, hold, keys, mix, reachTo, stand, torso, SPOT } from '../src/forms/motion.ts';
+import { aim, armsDown, aside, barOf, clock, ease, fromHands, hold, keys, mix, reachTo, stand, torso, SPOT } from '../src/forms/motion.ts';
 import { armOf, solve } from '../src/forms/rig.ts';
 
 const near = (a, b, within, message) => assert.ok(Math.abs(a - b) <= within, `${message}: ${a}（${b} ± ${within}）`);
@@ -40,6 +40,15 @@ test('reachTo: 肘がほぼ伸びる所のバー。fromHands: その逆（手を
   const arms = hold([0, 2.2, 0], { width: 0.62, elbow: [0.5, -1, 0] }), hang = fromHands(arms, [0, -1, 0], { lean: 4 }, 12);
   near(armOf(hang, arms).state.bend, 12, 0.01, 'ぶら下がったときの肘の曲げ'); near(torso(hang).at(SPOT.shoulders)[2], 0, 1e-9, '肩は手の真下');
   assert.equal(hang.lean, 4);
+});
+
+test('stand: 膝の曲げ −3 は、休めの姿勢と同じまっすぐ。足は、置いた所のまま', () => {
+  const at = bend => solve({ ...stand({ width: 0.24, out: 8, y: 0.12, heel: 20, hips: 0.03, bend }), arms: armsDown() }), straight = at(-3), soft = at(3);
+  for (const s of ['L', 'R']) {
+    near(straight.leg[s].bend, -3, 1e-6, '膝'); near(straight.leg[s].miss, 0, 1e-9, '届く');
+    for (const j of ['foot', 'toes']) assert.ok(dist(straight.pos(j + s), soft.pos(j + s)) < 1e-9, '足は動かない');
+    assert.ok(straight.pos(`shin${s}`)[2] < soft.pos(`shin${s}`)[2] - 0.01, '膝が後ろへ下がって、まっすぐになる');
+  }
 });
 
 test('barOf: 前腕だけを回すと、肘の場所が変わらずに、バーが弧を描く', () => {
