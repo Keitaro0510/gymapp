@@ -185,7 +185,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
 #if defined(SKINNED) && !defined(FIBER)
   // 筋肉にすっかりおおわれている芯は、奥行きだけ奥にあることにする。大きく曲げた所で、筋肉の上にまだらに出ないように
-  vec4 back = projectionMatrix * vec4(mv.xyz * (1.0 + 0.035 * _reg.z / 255.0 / length(mv.xyz)), 1.0);
+  vec4 back = projectionMatrix * vec4(mv.xyz * (1.0 + 0.06 * _reg.z / 255.0 / length(mv.xyz)), 1.0);
   gl_Position.z = back.z / back.w * gl_Position.w;
 #endif
 }`;
