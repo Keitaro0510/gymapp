@@ -28,8 +28,8 @@ export interface TorsoSpec {
   side?: number;
   /** 背骨のひねり（胸が左を向くと＋） */
   twist?: number;
-  /** 首の曲げ（＋であごを引く、−で上を向く）。胸からの角度 */
-  neck?: number;
+  /** 首の曲げ（＋であごを引く、−で上を向く）。胸からの角度。2つ並べると [首の付け根, 頭の付け根]（[−, ＋] で、前を向いたまま頭を後ろへ引く） */
+  neck?: number | readonly [number, number];
   /** 首のひねり（左を向くと＋） */
   look?: number;
 }
@@ -197,15 +197,15 @@ const after = (parent: Joint, from: Vec3, to: Vec3, turn: Quat): Joint => ({ p: 
 
 function solveTorso(t: TorsoSpec): Center {
   const c = REST_CENTER, s = t.spine ?? 0, side = t.side ?? 0, tw = t.twist ?? 0, n = t.neck ?? 0, lk = t.look ?? 0;
-  const b = typeof s === 'number' ? [s * 0.4, s * 0.35, s * 0.25] as const : s;
+  const b = typeof s === 'number' ? [s * 0.4, s * 0.35, s * 0.25] as const : s, nod = typeof n === 'number' ? [n * 0.5, n * 0.5] as const : n;
   // 横曲げは背骨の全体で、ひねりはほとんど胸で起きる
   const bend = (f: number, sd: number, w: number): Quat => qMul(qMul(qAxis(Y, w), qAxis(X, f)), qAxis(Z, -sd));
   const pelvis: Joint = { p: t.hips, q: qMul(qMul(qAxis(Y, t.turn ?? 0), qAxis(X, t.lean ?? 0)), qAxis(Z, -(t.tilt ?? 0))) };
   const spine1 = after(pelvis, c.pelvis, c.spine1, bend(b[0], side * 0.3, tw * 0.15));
   const spine2 = after(spine1, c.spine1, c.spine2, bend(b[1], side * 0.4, tw * 0.35));
   const chest = after(spine2, c.spine2, c.chest, bend(b[2], side * 0.3, tw * 0.5));
-  const neck = after(chest, c.chest, c.neck, bend(n * 0.5, 0, lk * 0.5));
-  const head = after(neck, c.neck, c.head, bend(n * 0.5, 0, lk * 0.5));
+  const neck = after(chest, c.chest, c.neck, bend(nod[0], 0, lk * 0.5));
+  const head = after(neck, c.neck, c.head, bend(nod[1], 0, lk * 0.5));
   return { pelvis, spine1, spine2, chest, neck, head };
 }
 
