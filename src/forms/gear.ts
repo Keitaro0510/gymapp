@@ -340,7 +340,7 @@ export function latMachine(opt: { seat: number; thigh: { y: number; z: number };
 export const smithRack = (z: number, { top, low }: { top: number; low: number }, height = 2.15): Gear => gear('スミスの柱', once(`スミスの柱${[top, low, height]}`, () => [...mirrorParts([
   rod([SMITH_X, 0.05, 0], [SMITH_X, height, 0], 0.016, 'steel', { ghost: true }), strut([SMITH_X, 0.05, -0.11], [SMITH_X, height, -0.11], 0.06),
   ...[-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map(i => top + 0.015 + i * 0.2).filter(y => y > 0.35 && y < height - 0.12).map(y => rod([SMITH_X - 0.025, y, -0.11], [SMITH_X - 0.075, y, -0.11], 0.011, 'steel', { ghost: true })), // フックを掛けるピン
-  box([SMITH_X, low - 0.0985, -0.02], [0.085, 0.045, 0.16], 'dark', undefined, LEVER), box([SMITH_X, low - 0.07, 0.005], [0.075, 0.014, 0.09], 'pad', undefined, LEVER), // セーフティ（受けと、上のゴム）
+  box([SMITH_X, low - 0.0985, -0.02], [0.085, 0.045, 0.16], 'dark', undefined, { ghost: true }), box([SMITH_X, low - 0.07, 0.005], [0.075, 0.014, 0.09], 'pad', undefined, { ghost: true }), // セーフティ（受けと、上のゴム）。体の手前では、付いている柱といっしょに透ける
   strut([SMITH_X, 0.03, -0.7], [SMITH_X, 0.03, 0.55], 0.06), box([SMITH_X, height, -0.055], [0.07, 0.06, 0.2], 'dark', undefined, { ghost: true }),
 ]), strut([-SMITH_X, height, -0.11], [SMITH_X, height, -0.11], 0.06), strut([-SMITH_X, 0.03, -0.67], [SMITH_X, 0.03, -0.67], 0.06)]), [0, 0, z]); // 後ろの床の棒は、立てた背もたれのベンチの後ろ脚より後ろ
 const SMITH_X = 0.62;
