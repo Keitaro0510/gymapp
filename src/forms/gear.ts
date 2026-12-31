@@ -243,8 +243,9 @@ export function bench(opt: BenchOptions = {}): Bench {
       // 背もたれは、後ろへ回して体の手前に来たら、ガラスになる（ならないと、背中も、背中の光も見えない）
       const parts = [...cushion(addScaled(hinge, up, length / 2 + backFrom), w, length, qAxis([1, 0, 0], back)).map(p => ({ ...p, veil: true })), ...cushion(addScaled(hinge, fw, (seatFrom + seatTo) / 2), w + 0.04, seatTo - seatFrom, qAxis([1, 0, 0], -tilt))];
       if (opt.bare) return parts;
-      const knee: Vec3 = [0, height - PAD - 0.06, z + 0.06], rest = addScaled(addScaled(hinge, up, length * 0.52), nb, -PAD - BOARD - 0.03), rear: Vec3 = [0, 0.03, Math.min(rest[2], hinge[2] - 0.35)], front: Vec3 = [0, 0.03, z + 0.1]; // 前の床の棒は、手前に引いた足のかかとより後ろ
-      return [...parts, strut(front, [0, 0.03, rear[2] - 0.02], 0.06, {}), strut(front, knee, 0.06, {}), strut(knee, addScaled(addScaled(hinge, up, 0.06), nb, -PAD - 0.04), 0.05, { veil: 'with' }), strut(rear, rest, 0.05, { veil: true }), strut(addScaled(rest, up, -0.26), addScaled(rest, up, 0.2), 0.045, { veil: true }), foot(front[2], 0.32), foot(rear[2], 0.52)];
+      // 座面の前を上げたベンチは、座面の裏に沿って骨を通す（まっすぐ渡すと、座面の中を通る）
+      const under = (s: number, d: number): Vec3 => addScaled(addScaled(hinge, fw, s), ns, -PAD - BOARD - d), knee: Vec3 = low ? under(0.18, 0.02) : [0, height - PAD - 0.06, z + 0.06], rest = addScaled(addScaled(hinge, up, length * 0.52), nb, -PAD - BOARD - 0.03), rear: Vec3 = [0, 0.03, Math.min(rest[2], hinge[2] - 0.35)], front: Vec3 = [0, 0.03, z + 0.1]; // 前の床の棒は、手前に引いた足のかかとより後ろ
+      return [...parts, strut(front, [0, 0.03, rear[2] - 0.02], 0.06, {}), strut(front, knee, 0.06, {}), ...(low ? [strut(knee, under(-0.04, 0.02), 0.05, { veil: 'with' }), strut(under(-0.03, 0.02), addScaled(rest, up, -0.24), 0.05, { veil: 'with' })] : [strut(knee, addScaled(addScaled(hinge, up, 0.06), nb, -PAD - 0.04), 0.05, { veil: 'with' })]), strut(rear, rest, 0.05, { veil: true }), strut(addScaled(rest, up, -0.26), addScaled(rest, up, 0.2), 0.045, { veil: true }), foot(front[2], 0.32), foot(rear[2], 0.52)];
     })),
     back: { point: hinge, normal: nb, along: up, gear: name }, seat: { point: hinge, normal: ns, along: fw, gear: name },
   };

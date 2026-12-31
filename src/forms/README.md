@@ -490,7 +490,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|---|
 | ベンチプレス | `bench-press` | **見本** A | back・146/13 | `lieOn(bench().back, { spine: -16 })` | `hold` 0.75・`thumb: [-1, 0.18 → -0.06 → 0, 0]`・`barbell` | バーは、胸の下のほうと肩の真上を結ぶ弧。上げきりでは、手幅の分だけ前腕が外へ傾くので、手もバーに少し斜めに当てる。寝て押す種目は、頭の側から低く見る（高く見ると、奥の脚が体に隠れて膝だけが丸く残り、脚が切れて見える）。長いバーの両端が入るように、少し引いて写す（`zoom: 0.82`） |
-| スミスインクラインプレス | `incline-smith-press` | `bench-press`（9章の例 1） | back・40/26 | `sitOn(bench({ back: 30 }), { spine: -13 })` | `hold` 0.66・`wrist: 14`・`thumb: [-1, 0.18 → -0.1 → 0.02, 0]`・`smithRack(下の z, { top: 始めの高さ, low: 下の高さ })`・`smithBar` | バーは**真上と真下だけ**（弧にしない）。下は、鎖骨の下から指2〜3本ぶん下（`torso(body).at([0, 1.34, 0.138])`）。その前後に、柱を合わせる。`thumb` を少し傾けると、手首が横へ折れない |
+| スミスインクラインプレス | `incline-smith-press` | `bench-press`（9章の例 1） | back・40/26 | `sitOn(bench({ back: 30, tilt: 18, height: 0.29, depth: 0.28 }), { spine: -13 })`・`feet({ width: 0.4 })` | `hold` 0.66・`wrist: 14`・`thumb: [-1, 0.18 → -0.1 → 0.02, 0]`・`smithRack(下の z, { top: 始めの高さ, low: 下の高さ })`・`smithBar` | バーは**真上と真下だけ**（弧にしない）。下は、鎖骨の下から指2〜3本ぶん下（`torso(body).at([0, 1.34, 0.138])`）。その前後に、柱を合わせる。`thumb` を少し傾けると、手首が横へ折れない。座面は低く、前を上げる: 太ももの裏が乗り、膝がお尻より 6cm 高い（平らで高いと、膝が下がって、座らずに中腰でいるように見える） |
 | チェストプレス | `chest-press` | I（9章の例 4） | out・55/10 | `chestPress({ from: 126, to: 24, width: 0.58 })` | マシンにふくまれる。`blades: { back: 14 → 5, up: -3 }`・`thumb: [-1, 0, -0.2 → -0.24 → 0.02]`・`elbow: [1, -0.66 → -0.34 → -0.73, -0.8]` | 角度は肘の曲げ（肩甲骨を寄せたままにするので、できあがりは 118 → 13）。始めは、握りが胸の面から 4.5cm 前。**前腕は、いつも床と平行**（押す向き。`elbow` で肘の高さを合わせて、ずれは6度まで）。肘を肩の高さまでは上げない（上腕と胴は 56〜66）。肩を前へ出さない。`thumb` を少し傾けると、手首が横へ折れない |
 | ペックデックフライ | `pec-deck-fly` | I | out・25/20 | `pecDeck({ to: -10 })` | 〃。`blades: { back: 6 → 0, up: -3 }` | 角度は腕の開き。肘の曲げを変えない（肩甲骨をこの値で動かすと、17〜25度に収まる）。手は水平な弧を通り、胸の前で 12cm まで寄る |
 | チェストディップ | `chest-dip` | E（懸垂の例） | back・24/12 | `fromHands(腕, [0, 1, 0.08], { lean: 13 })` → `shouldersAt`（棒の上 0.34・前 0.2、`lean: 37`）。途中は先に前へ出る（u=0.5 で前 0.15） | `grip: [0.27, H, 0]`・`thumb: [0, 0 → 0.14 → 0.1, 1]`・`elbow: [0.72, 0, -1]`・`wrist: 15`・`r: 0.018`・`dipBars(H, 0.54)` | 下で胴を前へ倒す（立てたままだと、腕の種目に見える）。上腕が水平になるまで。前腕は立てたまま（肩がまっすぐ下りると、後ろへ倒れる）。膝は曲げ（`bend: 70`）、太ももは、胴を倒すにつれて後ろへ流す（`thigh: aim(-4 → -22)`。真下のままだと、バーの所で体が折れて見える） |
@@ -586,7 +586,7 @@ node tools/forms/sheet.mjs --gear=fit フェイスプル --us=0,1 --out=…  # �
 
 | 関数（省いたときの値） | 引数 | 返すもの・触れる面 | 使う種目 | 書き方 |
 |---|---|---|---|---|
-| `bench({ back: 0, height, tilt, z: 0, width: 0.3, length, depth: 0.34, name, bare })` | `back` 背もたれの角度（0 平ら・30 斜め・80 椅子）。`height` 座面の高さ（平ら 0.43・背もたれつき 0.41）。`tilt` 座面の前上がり（斜めのときだけ 4）。`z` お尻の前後。`length` 台か背もたれの長さ（1.22 か 0.82）。`depth` 座面の奥行き（寝かせたベンチでは、お尻がすき間の上に乗らないように、合わせ目がお尻の後ろへ来る）。`bare: true` で脚を描かない。背もたれは、後ろへ回して体の手前に来たら、向こうの見えるガラスになる | 『ベンチ』。`back` 背中の面・`seat` お尻の面 | 寝て押す種目・スミスの2種目・ダンベルショルダープレス・スカルクラッシャー・ワンハンドダンベルロウ | `lieOn(bench().back)`・`sitOn(bench({ back: 30 }))` |
+| `bench({ back: 0, height, tilt, z: 0, width: 0.3, length, depth: 0.34, name, bare })` | `back` 背もたれの角度（0 平ら・30 斜め・80 椅子）。`height` 座面の高さ（平ら 0.43・背もたれつき 0.41。後ろの端で測る）。`tilt` 座面の前上がり（斜めのときだけ 4。足を床に置いて寝かせるときは、18 くらいにして `height` を 0.29 まで下げると、太ももの裏が乗る）。`z` お尻の前後。`length` 台か背もたれの長さ（1.22 か 0.82）。`depth` 座面の奥行き（寝かせたベンチでは、お尻がすき間の上に乗らないように、合わせ目がお尻の後ろへ来る）。`bare: true` で脚を描かない。背もたれは、後ろへ回して体の手前に来たら、向こうの見えるガラスになる | 『ベンチ』。`back` 背中の面・`seat` お尻の面 | 寝て押す種目・スミスの2種目・ダンベルショルダープレス・スカルクラッシャー・ワンハンドダンベルロウ | `lieOn(bench().back)`・`sitOn(bench({ back: 30 }))` |
 | `crossBench({ height: 0.43, z: 0, width: 0.3, length: 1.22, name })` | 横向きに置いた平らな台。`z` は台の真ん中 | 『ベンチ』。`top` 上の面・`edge` 体の側（＋z）の上の角 | ヒップスラスト（高さ 0.4）・ブルガリアンスクワット | 例 G・H |
 | `calfBlock(0.12, 1.12, 0)` | 台の高さ・手を添える棒の高さ・台のうしろの角の `z` | 『カーフレイズの台』。`top`・`rail`（棒の真ん中。握れる幅 0.6） | カーフレイズ | 下の例 3 |
 | `step(at, [0.6, 0.35], name)` | `at` 上の面の真ん中。2つめは [幅, 奥行き] | 『台』。`top` | （39種目では使わない。踏み台・ボックス） | `step([0, 0.3, 0.4])` |
@@ -619,12 +619,12 @@ node tools/forms/sheet.mjs --gear=fit フェイスプル --us=0,1 --out=…  # �
 
 ```ts
 // 例 1: スミスマシン。柱は、バーを下ろす所の前後に合わせる。バーは上下だけに動く
-const seat = bench({ back: 30 }), body = sitOn(seat, { spine: -10, neck: 4 }), blades = { back: 16, up: -4 };
+const seat = bench({ back: 30, tilt: 18, height: 0.29, depth: 0.28 }), body = sitOn(seat, { spine: -10, neck: 4 }), blades = { back: 16, up: -4 };
 const grips = (bar: Vec3) => hold(bar, { width: 0.68, elbow: [0, -1, 0], wrist: 14 });
 const down = torso(body).at(SPOT.barOnCollar), up = reachTo(body, down, [0, 1, 0], grips, 9, blades), rack = smithRack(down[2], { top: up[1], low: down[1] });
 export const at: Motion = u => {
   const bar = mix(up, down, u);
-  return { ...body, blades, legs: feet({ width: 0.5, z: body.hips[2] + 0.42, out: 18 }), arms: grips(bar), gear: [seat, rack, smithBar(bar)], touch: [{ part: 'back', gear: seat.name }, { part: 'hips', gear: seat.name }] };
+  return { ...body, blades, legs: feet({ width: 0.4, z: body.hips[2] + 0.43, out: 16 }), arms: grips(bar), gear: [seat, rack, smithBar(bar)], touch: [{ part: 'back', gear: seat.name }, { part: 'hips', gear: seat.name }] };
 };
 ```
 
