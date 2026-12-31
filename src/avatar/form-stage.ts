@@ -2,7 +2,7 @@
 // three.js を読むので、画面からは import('…/avatar/form-stage.ts') で後から読む。
 // 座標はすべて W（床が y=0、x は本人の左が＋、z は前が＋、単位は m）
 import {
-  BackSide, Box3, CustomBlending, DataTexture, DirectionalLight, FloatType, Group, HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, NoBlending, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera,
+  BackSide, CustomBlending, DataTexture, DirectionalLight, FloatType, Group, HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, NoBlending, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera,
   PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
 import type { Material, PerspectiveCamera } from 'three';
@@ -47,6 +47,8 @@ export interface FormStage {
 
 export interface FormStageOptions {
   reducedMotion: boolean;
+  /** 体を見せる所（題と操作にかからない所）。2本の指でずらしても、体がここから消えないようにする。なければ、絵の全体 */
+  room?: HTMLElement;
   /** 使えなくなった（GPU や WebGL2 がない・データが読めない・途中で失われた）。1回だけ呼ぶ */
   onLost(): void;
 }
@@ -78,6 +80,25 @@ const TURN = 0.45, TILT = 0.28;             // 1px なぞったときの角度�
 const PITCH = [1, 62] as const, ZOOM = [0.45, 1.3] as const;
 const TAP = { still: 10, long: 250, again: 320, near: 40 }; // 「押した」とみなす、指のずれ（px）と長さ（ms）。2回めまでの間（ms）と離れぐあい（px）
 
+/** 体を見せる所の、真ん中の高さ（絵の真ん中から下へ）と、縦の長さ。絵の縦の長さを 1 とする */
+export interface Room { mid: number; tall: number }
+const NEAR = 0.3, spot = new Vector3(); // NEAR が 0.4 だと、題や操作のきわに、手や足の先しか残らない。0.25 だと、足先などに寄せたときに、指の下からずれる
+/**
+ * 指でずらした分 pan を、体が消えない所までにする。いまの姿勢の関節のうち、見せる所の真ん中にいちばん近いものが、見せる所の縦の NEAR 倍より離れたら、その分だけ引きもどす。
+ * 体を箱で囲んで、その端までにすると、体のない角まで行けて、体が消える
+ */
+export function keepBody(pan: Vector2, joints: Float32Array, { fov, matrixWorldInverse }: PerspectiveCamera, zoom: number, room: Room): Vector2 {
+  const size = 1 / (2 * zoom * Math.tan((fov / 2) * RAD)), far = NEAR * room.tall;
+  let x = 0, y = 0, near = Infinity;
+  for (let i = 0; i < joints.length; i += 3) {
+    spot.fromArray(joints, i).applyMatrix4(matrixWorldInverse); // カメラから見た場所。z は、前が−
+    const right = (-spot.x / spot.z) * size + pan.x, down = (spot.y / spot.z) * size + pan.y - room.mid, away = Math.hypot(right, down);
+    if (away < near) { near = away; x = right; y = down; }
+  }
+  if (near > far) { pan.x -= x * (1 - far / near); pan.y -= y * (1 - far / near); }
+  return pan;
+}
+
 function build(container: HTMLElement, options: FormStageOptions, parts: BodyParts, lost: () => void): FormStage {
   const table = boneTable(), bones = new DataTexture(table, table.length / 4, 1, RGBAFormat, FloatType), body = createBody(parts, bones), props = new Group();
   const floor = createFloor(bones, parts);
@@ -95,31 +116,25 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
     // 指で寄せる・ずらすのは、カメラを動かさず、写った絵を広げてずらす（奥行きに関係なく、指の下の所が指の下に残る。器具の透け方も変わらない）
     camera.zoom = 1 / zoomNow; camera.setViewOffset(camera.aspect, 1, -panNow.x, -panNow.y, camera.aspect, 1);
   }
-  // 指でずらした分。画面の縦の長さを 1 として、絵を右と下へ動かす。reach は、体が動く所（関節）の箱
-  const pan = new Vector2(), panNow = new Vector2(), panTo = new Vector2(), reach = new Box3(), corner = new Vector3();
-  /** ずらしを、体が画面から消えない所まで（真ん中から体の箱の端までの、8割まで）にする。part は、そのうちのどれだけを許すか */
-  function keepIn(p: Vector2, part: number): Vector2 {
-    if (!part) return p.set(0, 0);
-    const { fov, matrixWorldInverse } = stage.camera, unit = (part * 0.8) / (2 * zoom * Math.tan((fov / 2) * RAD));
-    let left = 0, right = 0, top = 0, low = 0;
-    for (let i = 0; i < 8; i++) {
-      corner.set((i & 1 ? reach.max : reach.min).x, (i & 2 ? reach.max : reach.min).y, (i & 4 ? reach.max : reach.min).z).applyMatrix4(matrixWorldInverse); // カメラから見た場所
-      const x = -corner.x / corner.z, y = -corner.y / corner.z;
-      left = Math.min(left, x); right = Math.max(right, x); low = Math.min(low, y); top = Math.max(top, y);
-    }
-    return p.set(clamp(p.x, -right * unit, -left * unit), clamp(p.y, low * unit, top * unit));
+  // 指でずらした分。画面の縦の長さを 1 として、絵を右と下へ動かす
+  const pan = new Vector2(), panNow = new Vector2();
+  let joints: Float32Array = new Float32Array(3), room: Room = { mid: 0, tall: 1 }; // いまの姿勢の関節（W）と、体を見せる所
+  /** ずらしを、体が消えない所までにする。指を離したら、元の大きさに近いほど、真ん中へもどす。元の大きさなら、ずれは 0 */
+  function keepIn(): void {
+    const most = fingers.size > 1 ? Infinity : Math.max(0, 1 / zoom - 1);
+    if (most) keepBody(pan.clampLength(0, most), joints, stage.camera, zoom, room); else pan.set(0, 0);
   }
   /** カメラを進める。まだ動いていれば true */
   function follow(seconds: number): boolean {
     if (spin && fingers.size === 0) { goal.yaw += spin * seconds; now.yaw += spin * seconds; spin *= Math.exp(-seconds * 4.5); if (Math.abs(spin) < 2) spin = 0; }
     const k = options.reducedMotion ? 1 : 1 - Math.exp(-seconds * 7);
-    keepIn(panTo.copy(pan), fingers.size > 1 ? 1 : clamp((1 / zoom - 1) * 4, 0, 1)); // 指を離したら、元の大きさに近いほど、真ん中へもどす。元の大きさなら、ずれは 0
-    const left = Math.abs(goal.yaw - now.yaw) * 0.02 + Math.abs(goal.pitch - now.pitch) * 0.02 + Math.abs(goal.distance - now.distance) + Math.abs(zoom - zoomNow) + panTo.distanceTo(panNow) + goal.target.distanceTo(now.target);
+    keepIn();
+    const left = Math.abs(goal.yaw - now.yaw) * 0.02 + Math.abs(goal.pitch - now.pitch) * 0.02 + Math.abs(goal.distance - now.distance) + Math.abs(zoom - zoomNow) + pan.distanceTo(panNow) + goal.target.distanceTo(now.target);
     if (left < 0.0004) { copyView(); return spin !== 0; }
-    now.yaw += (goal.yaw - now.yaw) * k; now.pitch += (goal.pitch - now.pitch) * k; now.distance += (goal.distance - now.distance) * k; zoomNow += (zoom - zoomNow) * k; panNow.lerp(panTo, k); now.target.lerp(goal.target, k);
+    now.yaw += (goal.yaw - now.yaw) * k; now.pitch += (goal.pitch - now.pitch) * k; now.distance += (goal.distance - now.distance) * k; zoomNow += (zoom - zoomNow) * k; panNow.lerp(pan, k); now.target.lerp(goal.target, k);
     return true;
   }
-  function copyView(): void { now.yaw = goal.yaw; now.pitch = goal.pitch; now.distance = goal.distance; zoomNow = zoom; panNow.copy(panTo); now.target.copy(goal.target); }
+  function copyView(): void { now.yaw = goal.yaw; now.pitch = goal.pitch; now.distance = goal.distance; zoomNow = zoom; panNow.copy(pan); now.target.copy(goal.target); }
 
   // ---- 描く ----
   const black = new MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: NoBlending }), hidden = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -181,7 +196,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
       const after = pair(), was = zoom;
       if (before.gap > 0 && after.gap > 0) zoom = zoomNow = clamp((zoom * before.gap) / after.gap, ...ZOOM);
       pan.set(after.x - ((before.x - pan.x) * was) / zoom, after.y - ((before.y - pan.y) * was) / zoom); // 指の真ん中にあった所が、いまの指の真ん中に来る
-      panNow.copy(keepIn(pan, 1));
+      keepIn(); panNow.copy(pan);
     } else if (e.timeStamp - parted > 120) { // 2本の指を離すときの、残った指のずれでは回さない
       goal.yaw -= dx * TURN; now.yaw -= dx * TURN; // 指についてくる
       const p = clamp(goal.pitch + dy * TILT, ...PITCH); now.pitch += p - goal.pitch; goal.pitch = p;
@@ -205,16 +220,15 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
 
   const me: FormStage = {
     props,
-    setFrame(frame) {
-      fillBones(frame, table); bones.needsUpdate = true; floor.follow(frame); stage.invalidate();
-      for (let i = 0; i < frame.p.length; i += 3) reach.expandByPoint(corner.fromArray(frame.p, i));
-    },
+    setFrame(frame) { fillBones(frame, table); bones.needsUpdate = true; joints = frame.p; floor.follow(frame); stage.invalidate(); },
     setLevels(levels) { body.setLevels(levels, 'load', true); stage.invalidate(); },
     aim(aims) { body.aim(aims); stage.invalidate(); },
     setCamera(v, immediate = false) {
       goal.pitch = clamp(v.pitch, ...PITCH); goal.distance = v.distance; goal.target.set(...v.target); zoom = 1; spin = 0;
       goal.yaw = v.yaw + 360 * Math.round((now.yaw - v.yaw) / 360); // 近い方へ回る
-      home = v; pan.set(0, 0); panTo.set(0, 0);
+      const all = container.getBoundingClientRect(), show = (options.room ?? container).getBoundingClientRect();
+      if (all.height) room = { mid: (show.top + show.bottom - all.top - all.bottom) / 2 / all.height, tall: show.height / all.height };
+      home = v; pan.set(0, 0);
       if (immediate || options.reducedMotion) copyView();
       stage.invalidate();
     },

@@ -35,7 +35,7 @@ export interface Player {
 }
 
 export async function createPlayer(box: HTMLElement, { info, at }: Move, o: PlayerOptions): Promise<Player> {
-  const words = describeMove(at), stage = await createFormStage(box, { reducedMotion: o.reducedMotion, onLost: o.onLost });
+  const words = describeMove(at), stage = await createFormStage(box, { room: o.room, reducedMotion: o.reducedMotion, onLost: o.onLost });
   const props = createProps(), frame = makeFrame(), time = clock(info.tempo);
   stage.props.add(props.object); stage.aim(info.light ?? {});
 
