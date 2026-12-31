@@ -32,7 +32,7 @@ export interface SyncDeps {
   /** 端末の保存場所のキーの頭（src/env.ts） */
   storagePrefix: string;
   /** テストで差し替える */
-  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   newId?(): string;
   now?(): Date;
 }
@@ -83,14 +83,27 @@ export function loadStored<T = unknown>(name: string): T | null {
   } catch { return null; }
 }
 
+/** 送信待ちを、端末に書けなかったか（書けていないのに「この端末に残っています」と言わないため） */
+let outboxUnsaved = false;
+export const isOutboxSaved = (): boolean => !outboxUnsaved;
+
 export function store(name: string, value: unknown): void {
-  const { storage, ui } = need();
-  try { storage.setItem(storageKey(name), JSON.stringify(value)); }
-  catch (e) {
-    console.warn('端末に保存できませんでした:', e);
-    ui.showBanner('この端末に保存できませんでした（容量がいっぱいかもしれません）。送れていない変更は、アプリを閉じると消えます。',
-      [{ label: '閉じる', onclick: () => ui.hideBanner() }]);
+  const { storage, ui } = need(), outbox = name === 'outbox';
+  const write = (): void => {
+    storage.setItem(storageKey(name), JSON.stringify(value));
+    if (outbox) outboxUnsaved = false;
+  };
+  try { write(); return; }
+  catch (e) { console.warn('端末に保存できませんでした:', e); }
+  if (outbox) {
+    // 送れていない変更は、ここにしかない。サーバーから読み直せる写しをどかして、空いた所に書く
+    // （圏外のまま開き直すと、つながるまで前の記録は見えないが、消えるものはない）
+    try { storage.removeItem(storageKey('server')); write(); return; } catch { outboxUnsaved = true; }
   }
+  ui.showBanner(outbox
+    ? 'この端末に保存できませんでした（容量がいっぱいかもしれません）。送れていない変更は、アプリを閉じると消えます。'
+    : 'この端末の空きが足りず、記録の控えを入れられませんでした。つながる所では使えますが、圏外で開き直すと記録が見えません。',
+  [{ label: '閉じる', onclick: () => ui.hideBanner() }]);
 }
 
 // ---------- 今の行と画面の形 ----------
@@ -177,7 +190,9 @@ export async function flushOutbox(): Promise<void> {
         state.sendBlocked = 'stale_epoch';
         showStaleEpoch();
       } else if (res.kind === 'network') {
-        ui.showBanner(`通信できないため、送れていない変更が${state.outbox.length}件あります。この端末に残っていて、通信が戻ったら送ります。`,
+        ui.showBanner(`通信できないため、送れていない変更が${state.outbox.length}件あります。${outboxUnsaved
+          ? 'この端末の空きが足りず、まだどこにも残せていません。つながるまで、アプリを閉じないでください。'
+          : 'この端末に残っていて、通信が戻ったら送ります。'}`,
           [{ label: 'もう一度送る', onclick: flushOutbox, primary: true }]);
         break;
       } else {

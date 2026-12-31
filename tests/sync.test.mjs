@@ -2,7 +2,7 @@
 // Supabase の代わりに、テーブルと apply_op を真似る偽物を使う
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { initSync, commit, flushOutbox, loadRemote, currentRows, useServerVersion, loadStored } from '../src/sync.ts';
+import { initSync, commit, flushOutbox, isOutboxSaved, loadRemote, currentRows, useServerVersion, loadStored } from '../src/sync.ts';
 import { state } from '../src/state.ts';
 import { saveWorkoutChanges, addExerciseChanges, deleteExerciseChanges, deleteWorkoutChanges } from '../src/gym-rows.ts';
 import { offerLegacyImport } from '../src/legacy.ts';
@@ -44,7 +44,7 @@ function fakeSupabase(initial = {}) {
 
 function fakeStorage() {
   const m = new Map();
-  return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), m };
+  return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k), m };
 }
 
 let sv, ui, storage, n;
@@ -217,4 +217,50 @@ test('currentRows: 送信待ちが重なる', async () => {
   commit(rows => addExerciseChanges(rows, 'デッド', () => 'new-ex'));
   assert.equal(currentRows().gym_exercises.length, 3);
   assert.equal(state.server.rows.gym_exercises.length, 2);
+});
+
+// ---------- 端末の空きがないとき ----------
+
+/** 文字の合計が max を超えると書けない保存場所 */
+function limit(max) {
+  const { m } = storage;
+  storage.setItem = (k, v) => {
+    const others = [...m].reduce((n, [key, text]) => n + (key === k ? 0 : key.length + text.length), 0);
+    if (others + k.length + v.length > max) throw new DOMException('full', 'QuotaExceededError');
+    m.set(k, v);
+  };
+}
+const used = () => [...storage.m].reduce((n, [k, v]) => n + k.length + v.length, 0);
+
+test('端末がいっぱいのとき、圏外で保存した記録は、読み直せる写しをどかして端末に残す。つながれば届く', async () => {
+  for (let i = 2; i < 40; i++) sv.tables.gym_exercises.push(ex(`e${i + 1}`, `種目${i}`, i)); // 写しのほうが、1回分の記録より大きい
+  await loadRemote();
+  limit(used() + 100); // 1回分の記録は入らない
+  sv.mode = 'network';
+  assert.equal(commit(rows => saveWorkoutChanges(rows, [set('ベンチ', 60, 8), set('ベンチ', 60, 7)], new Date('2026-11-05T10:00:00Z'), () => `w-${++n}`)), true);
+  await drain();
+  assert.equal(loadStored('outbox')?.length, 1, '送信待ちは、端末にしかない');
+  assert.equal(isOutboxSaved(), true);
+  assert.ok(!ui.banners.some(b => /アプリを閉じると消えます/.test(b.msg)));
+  // 閉じて、つながってから開き直す
+  Object.assign(state, { server: loadStored('server'), outbox: loadStored('outbox') ?? [], workouts: [] });
+  assert.equal(state.server, null);
+  sv.mode = 'ok';
+  await loadRemote();
+  assert.equal(state.workouts.length, 1, '読み直した記録に、送信待ちが重なる');
+  await drain();
+  assert.equal(sv.tables.gym_sets.length, 2);
+  assert.deepEqual(loadStored('outbox'), []);
+});
+
+test('どうしても端末に書けないときは、「この端末に残っている」と言わない', async () => {
+  await loadRemote();
+  limit(10);
+  sv.mode = 'network';
+  commit(rows => saveWorkoutChanges(rows, [set('ベンチ', 60, 8)], new Date('2026-11-05T10:00:00Z'), () => `w-${++n}`));
+  await drain();
+  assert.equal(isOutboxSaved(), false);
+  const last = ui.banners.at(-1).msg;
+  assert.match(last, /アプリを閉じないでください/);
+  assert.doesNotMatch(last, /この端末に残っていて/);
 });

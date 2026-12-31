@@ -6,12 +6,14 @@ import type { Muscle } from '../../muscles.ts';
 import { goTab } from '../../navigation.ts';
 import { BigNumber, confirmDialog, GhostButton, Icon, PrimaryButton, Sheet, toast, useAppState, useNow, useStore } from '../../react/index.ts';
 import { discardDraft, draftStore, finishInfo, finishWorkout } from '../../session.ts';
+import { isOutboxSaved } from '../../sync.ts';
 import { bodyLevels, bodySide, dayText, gains, minutesText, setText, totals } from './log-core.ts';
 
 /** 保存する。保存できたら true。できなければ、入力はそのまま残る（理由は、上の知らせに出る） */
 export function save(): boolean {
   if (!finishWorkout()) return false;
-  toast(navigator.onLine ? '保存しました' : 'この端末に保存しました。つながったら送ります', { label: '体を見る', onClick: () => goTab('today') });
+  // 端末にも書けなかったときは、上の知らせが出ている（「保存しました」とは言わない）
+  if (isOutboxSaved()) toast(navigator.onLine ? '保存しました' : 'この端末に保存しました。つながったら送ります', { label: '体を見る', onClick: () => goTab('today') });
   return true;
 }
 
