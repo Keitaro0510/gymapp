@@ -4,7 +4,7 @@
 import type { Muscle } from '../muscles.ts';
 import type { Vec3 } from './skeleton.ts';
 
-export type Spot = 'collar' | 'chestUpper' | 'chestLower' | 'trapUpper' | 'trapMiddle' | 'absLower' | 'absUpper' | 'brachioradialis' | 'deltSide' | 'gluteMax';
+export type Spot = 'collar' | 'chestUpper' | 'chestLower' | 'trapUpper' | 'trapMiddle' | 'absLower' | 'absUpper' | 'brachioradialis' | 'deltSide' | 'gluteMax' | 'hamBack';
 export interface Aim {
   /** 左・右それぞれの、強さの倍率（省くと 1）。片手・片脚の種目で、休んでいる側を弱める */
   sides?: readonly [left: number, right: number];
@@ -38,4 +38,6 @@ export const SPOTS: Readonly<Record<Spot, Place>> = {
   deltSide: { at: [-0.205, 1.362, 0], size: [0.05, 0.1, 0.05], rest: 1 },
   /** 大臀筋の、外から見える面（補助のとき。部位の全体に当てると、真ん中が筋肉の奥に来て、面はほとんど光らない） */
   gluteMax: { at: [-0.085, 0.905, -0.085], size: [0.06, 0.07, 0.045], rest: 0.75 },
+  /** ハムストリングの後ろの面（内ももの側のふちまで光らせると、前から見て細い赤い線になり、切り傷に見える） */
+  hamBack: { at: [-0.07, 0.62, -0.055], size: [0.06, 0.16, 0.02], rest: 0.2 },
 };
