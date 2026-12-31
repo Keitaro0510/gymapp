@@ -84,12 +84,13 @@ export function legExtension({ from = 95, to = -1 }: Range = {}): Machine {
 }
 
 /** レッグカール（座って行う形）。角度は膝の曲げ。太ももは、上からパッドで押さえる */
-export function legCurl({ from = 8, to = 100 }: Range = {}): Machine {
-  const chair = bench({ back: 74, tilt: 1, height: 0.58, depth: 0.36, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 8 });
+export function legCurl({ from = -1, to = 100 }: Range = {}): Machine {
+  const chair = bench({ back: 74, tilt: 7, height: 0.58, depth: 0.3, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 8 });
   const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, false), side = sideGrips(body, 0.58, 28);
   const [, y, z] = addScaled(addScaled(body.hips, thigh, SIZE.thigh * 0.72), above(thigh), SKIN.thighFront + 0.05 - PRESS);
   const press = gear('太もものパッド', [rod([-0.175, y, z], [0.175, y, z], 0.05, 'pad'), rod([-0.3, y, z], [0.19, y, z], 0.013, 'steel', { ghost: true }), strut([-0.3, y, z], [-0.3, knee[1], knee[2]], 0.045)]);
-  const still = [chair, frame(chair), side.gear, axlePost(knee), press];
+  // 巻いた所で、ローラーが座面の下へ入ってくるので、座面を支える柱は後ろに立てる
+  const { seat } = chair, still = [chair, frame({ ...chair, seat: { ...seat, point: addScaled(seat.point, seat.along, -0.09) } }), side.gear, axlePost(knee), press];
   return {
     chair,
     at: t => {
