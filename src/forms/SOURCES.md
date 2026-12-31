@@ -19,12 +19,16 @@
 - https://www.nasm.org/resource-center/exercise-library/chest-press-machine … 肘は体から約45度（横の棒の順手で前腕をまっすぐ保つと50度台になるので、それを選んだ）。戻すときは、曲げきる手前で止める。間違いは、肘の開きすぎ・閉じすぎ
 
 ### ペックデックフライ
-- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-3 … 資格の試験勉強用の教材。頭・背中・お尻・両足の5点を付けて座る。縦に握り、胸の真ん中を握りに合わせる。肘を少し曲げたまま、握りが触れる手前まで寄せる
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-3 … 資格の試験勉強用の教材。頭・背中・お尻・両足の5点を付けて座る。縦に握り、胸の真ん中を握りに合わせる。肘を少し曲げたまま、左右の握りが触れるまで寄せる（ここでは、拳が触れる手前で止めた）
 - https://www.uwo.ca/campusrec/orientation/equipment_guides/chest.html … 大学のジムの使い方。背中を台に付けて、胸の前で左右の握りを合わせる
 
 ### チェストディップ
 - https://www.mdpi.com/1660-4601/19/20/13211 … 経験者13人のディップをカメラで計測した大学の研究。いちばん下での胴の前への傾き37度、上腕は真後ろではなく外へ約30度、始めは腕がまっすぐで体がほぼ立っていること。研究ではもっと深く下ろしているが、深いほど肩の前が強く伸びるので、上腕が床と平行になる所までにした
 - https://breakingmuscle.com/dips/ … 胸のためのディップの解説。手は肩幅くらい、肘は約90度まで、上体を少し前へ倒す。肘は自然に少し外へ（真横には開かない）。頭と肩は手より前へ弧を描いて下り、上で手の真上に戻る
+
+### ダンベルベンチプレス
+- https://www.acefitness.org/resources/everyone/exercise-library/19/chest-press/ … 肩甲骨を下げて寄せ、頭・肩・お尻・足は付けたまま。手のひらは前、手首はまっすぐ。胸の真ん中へ向けて、少し外へ広がりながら下ろす。腰は反らせない
+- https://www.unmc.edu/cfhl/_documents/dumbbell_bench_press_transcript.txt … 足の裏は床。ダンベルを斜め（約45度）に傾けて、胸までゆっくり下ろす。上へ押して腕を伸ばし、上でダンベルどうしをぶつけない
 
 ## 背中
 

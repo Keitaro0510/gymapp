@@ -39,4 +39,12 @@ export const CHEST: readonly FormSource[] = [
     mistakes: ['肩をすくめたまま、深く沈む', '脚を振って、反動で上げる'],
     load: () => import('../moves/chest-dip.ts'),
   },
+  {
+    id: 'dumbbell-bench-press', label: 'ダンベルベンチプレス',
+    aliases: ['ダンベルプレス', 'フラットダンベルプレス', 'フラットダンベルベンチプレス', 'ダンベルフラットプレス', 'DBベンチプレス', 'DBプレス', 'ダンベルチェストプレス'],
+    view: { yaw: 135, pitch: 26, zoom: 1 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
+    cues: ['肩甲骨を寄せて、胸を張る', '前腕を立てたまま、胸の横へ', '弧を描いて、肩の上へ押し上げる'],
+    mistakes: ['肘を真横に開いて下ろす', '上でダンベルをぶつける'],
+    load: () => import('../moves/dumbbell-bench-press.ts'),
+  },
 ];

@@ -544,7 +544,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | チェストプレス | `chest-press` | I（9章の例 4） | out・55/10 | `chestPress({ from: 132, to: 26, width: 0.58 })` | マシンにふくまれる。`blades: { back: 14 → 5, up: -3 }`・`thumb: [-1, 0, -0.2 → -0.24 → 0.02]` | 角度は肘の曲げ（肩甲骨を寄せたままにするので、できあがりは 124 → 14）。始めは、握りが胸の面から 4cm 前。肩を前へ出さない。`thumb` を少し傾けると、手首が横へ折れない |
 | ペックデックフライ | `pec-deck-fly` | I | out・25/20 | `pecDeck({ to: -10 })` | 〃。`blades: { back: 6 → 0, up: -3 }` | 角度は腕の開き。肘の曲げを変えない（肩甲骨をこの値で動かすと、17〜25度に収まる）。手は水平な弧を通り、胸の前で 12cm まで寄る |
 | チェストディップ | `chest-dip` | E（懸垂の例） | back・60/5 | `fromHands(腕, [0, 1, 0.08], { lean: 13 })` → `shouldersAt`（棒の上 0.34・前 0.2、`lean: 37`）。途中は先に前へ出る（u=0.5 で前 0.15） | `grip: [0.27, H, 0]`・`thumb: [0, 0 → 0.14 → 0.1, 1]`・`elbow: [0.72, 0, -1]`・`wrist: 15`・`r: 0.018`・`dipBars(H, 0.54)` | 下で胴を前へ倒す（立てたままだと、腕の種目に見える）。上腕が水平になるまで。前腕は立てたまま（肩がまっすぐ下りると、後ろへ倒れる）。膝は曲げて後ろへ |
-| ダンベルベンチプレス | `dumbbell-bench-press` | `bench-press` | back・135/26 | `lieOn(bench().back, { spine: -14 })` | `grip` を `keys` で（上 x 0.19・肩から 0.60 → 下 x 0.35・肩から上 0.21・足の方へ 0.16）・`thumb: [-1, 0, -0.5]`・`dumbbells` | 上は狭く下は広い「ハ」の字。前腕は、いつも床に垂直。上でダンベルを当てない |
+| ダンベルベンチプレス | `dumbbell-bench-press` | `bench-press` | back・135/26 | `lieOn(bench().back, { spine: -14, neck: 6 })` | `grip` を `keys` で（上 x 0.19・肩から 0.602 → 途中 u=0.6 で x 0.35 → 下 x 0.355・肩から上 0.222・足の方へ 0.16）・`thumb: [-1, 0 → -0.12 → 0, -0.5]`・`wrist: 8`・`dumbbells` | 上は狭く下は広い「ハ」の字。前腕は、いつも床にほぼ垂直（途中で、手を早めに外へ出す）。上でダンベルを当てない |
 | ダンベルフライ | `dumbbell-fly` | 寝るのは `bench-press`、腕は `lateral-raise` | back・150/28 | 〃 | `upper: aside(166 → 88, 13)`・`bend: 20 → 26`・`toward: [-1 → 0, 1, 0]`・`turn: 0` | 肘を曲げ伸ばししない。手のひらは向かい合う（`turn: 90` は、プレスの握り） |
 
 ### 肩（`list/shoulders.ts`）
