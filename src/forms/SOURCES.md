@@ -93,7 +93,7 @@
 
 ### ヒップスラスト
 - https://us.humankinetics.com/blogs/excerpt/barbell-glute-hip-thrust … 台の高さは 30〜40cm。背中の真ん中を台に、足は腰幅、バーはパッドを巻いて骨盤の上に乗せる。かかとで押し、体が床と平行になるまで上げる。あごを引き、お尻をしめる
-- https://bretcontreras.com/how-to-hip-thrust/ … 肩甲骨の下の端を台に当てて支点にし、すべらせない。バーは足の付け根のしわの上。足は、上げきった所ですねが床に垂直になる所に置く。腰を反らさない
+- https://bretcontreras.com/how-to-hip-thrust/ … 肩甲骨の下の端を台に当てて支点にし、すべらせない。バーは足の付け根のしわの上。足は、上げきった所ですねが床に垂直になる所に置く。腰を反らさない（下ろす深さは、バーが足の付け根に乗ったままでいられる、股関節の曲げ 75度くらいまでにした）
 
 ### カーフレイズ
 - https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-2 … 指導者の資格試験の教材（立って行うマシンの形）。足の指の付け根を段に乗せ、膝は伸ばす（固めない）。かかとを下げた所から始め、できるだけ高く上がり、伸びる所までゆっくり下ろす

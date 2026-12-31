@@ -288,13 +288,13 @@ export const at: Motion = u => ({
 
 ```ts
 // 例 H: ヒップスラスト。肩甲骨の下の端（bladeTips）を台の角に置いて、そのまわりに胴を起こす。
-// 深く曲げた所では、バーが太ももに入るので、始めだけ腹の側へずらす
+// バーは、足の付け根のくぼみに乗ったまま（骨盤から見て 2cm もずらさない）。もっと深く下ろすと、太ももに入るか、バーが浮いて見える
 const box = crossBench({ height: 0.4, z: -0.145 }), [, HY, HZ] = SPOT.barOnHips, thick = BAR_PAD_R - 0.014;   // バーに巻いた筒の分だけ離す
 export const at: Motion = u => {
-  const body = pinTorso({ lean: mix(-42, -88, u), spine: mix(4, 0, u), neck: mix(16, 34, u) }, SPOT.bladeTips, add(box.edge, [0, 0, mix(0.01, -0.025, u)]));
-  const bar = torso(body).at([0, HY + mix(0.06, 0, u), HZ + thick + mix(0.02, 0, u)], 'pelvis');
+  const body = pinTorso({ lean: mix(-50, -88, u), spine: mix(4, 0, u), neck: mix(16, 34, u) }, SPOT.bladeTips, add(box.edge, [0, 0, mix(0.005, -0.025, u)]));
+  const bar = torso(body).at([0, HY + mix(0.015, 0, u), HZ + thick], 'pelvis');
   return {
-    ...body, legs: feet({ width: 0.36, z: 0.79, out: 18 }), arms: hold(bar, { width: 0.66, elbow: torso(body).dir([0.6, 0, -1]) }),   // 肘は、胴の横の後ろへ（胴と一緒に回す）
+    ...body, legs: feet({ width: 0.36, z: 0.825, out: 18 }), arms: hold(bar, { width: 0.66, elbow: torso(body).dir([0.6, 0, -1]) }),   // 肘は、胴の横の後ろへ（胴と一緒に回す）
     gear: [box, barbell(bar, { pad: true })], touch: [{ part: 'back', gear: box.name }, { part: 'hips', gear: 'バーベル' }],
   };
 };
@@ -590,7 +590,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | ルーマニアンデッドリフト | `romanian-deadlift` | `deadlift`・C | back・120/8 | `stand({ width: 0.28, out: 12, bend: 13 → 15, lean: 3 → 80, spine: -4, neck: 0 → -14, hips: -0.07 → -0.225 })`（始めは、膝を軽くゆるめて立つ） | `reachTo(…, [0, -1, 0], …, 8)`。バーの前後は `keys` で、脚とのすき間がずっと 0〜2cm になる値（膝のお皿をよける）・`hold` 0.50・`thumb: [-1, -0.11, 0]`・`barbell` | 膝の曲げは、始めから終わりまでほぼ同じ（下ろすにつれて増えると、しゃがんで見える）。お尻だけが後ろへ。バーは足に沿って、膝のすぐ下まで |
 | レッグエクステンション | `leg-extension` | I（上の例） | out・50/12 | `legExtension()` | マシンにふくまれる | 角度は膝の曲げ。上で止める。お尻を浮かせない |
 | レッグカール | `leg-curl` | I | out・100/4 | `legCurl()` | 〃 | 座って行う形。角度は膝の曲げ。太ももは上から押さえられている |
-| ヒップスラスト | `hip-thrust` | H（上の例） | out・115/4 | `pinTorso(…, SPOT.bladeTips, …)` | `hold` 0.66・`elbow: torso(body).dir([0.6, 0, -1])`・`barbell(bar, { pad: true })`・`crossBench` | 上で、肩から膝までが一直線。すねは床に垂直。腰を反らさない |
+| ヒップスラスト | `hip-thrust` | H（上の例） | out・115/4 | `pinTorso(…, SPOT.bladeTips, …)` | `hold` 0.66・`elbow: torso(body).dir([0.6, 0, -1])`・`barbell(bar, { pad: true })`・`crossBench` | 上で、肩から膝までが一直線。すねは床に垂直（見た目で 3度まで。足の `z` で合わせる）。腰を反らさない。バーは足の付け根に乗ったまま |
 | カーフレイズ | `calf-raise` | C（9章の例 3） | out・140/6 | `stand({ …, bend: 3, y: 0.12, heel: -10 → 36, hips: 0.03 })` | `calfBlock()`。手は、前の棒に添える | 足の指の付け根だけを台に（`touch` に `foot`）。膝は伸ばしたまま。いちばん上で止める |
 
 ### 腹（`list/abs.ts`）
