@@ -11,7 +11,7 @@ export const LEGS: readonly FormSource[] = [
   },
   {
     id: 'leg-press', label: 'レッグプレス', aliases: ['45度レッグプレス', '45°レッグプレス', 'レッグプレス（45度）', 'レッグプレスマシン', 'インクラインレッグプレス', 'プレートロードレッグプレス', 'レッグプレス（マシン）'],
-    view: { yaw: 110, pitch: 14, zoom: 0.92 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
+    view: { yaw: 84, pitch: 26, zoom: 0.85 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
     cues: ['背中とお尻を、シートに付けたまま', '膝を、つま先と同じ向きに曲げる', 'かかとで押し、伸びきる前に止める'],
     mistakes: ['深く下ろしすぎて、腰が丸まる', '膝が内側に入る'],
     load: () => import('../moves/leg-press.ts'),
@@ -40,7 +40,7 @@ export const LEGS: readonly FormSource[] = [
   },
   {
     id: 'leg-curl', label: 'レッグカール', aliases: ['シーテッドレッグカール', 'レッグカールマシン', 'マシンレッグカール', 'レッグカール（座って）', 'シーテッドレッグカールマシン', 'レッグカール（マシン）'],
-    view: { yaw: 100, pitch: 4, zoom: 1 }, tempo: { out: 1.3, hold: 0.5, back: 2, rest: 0.3, work: 'out' },
+    view: { yaw: 70, pitch: 0, zoom: 1.06 }, tempo: { out: 1.3, hold: 0.5, back: 2, rest: 0.3, work: 'out' },
     cues: ['太ももを、パッドでしっかり押さえる', 'かかとを、お尻の下へ引き込む', '膝がほぼ伸びるまで、ゆっくり戻す'],
     mistakes: ['腰が反って、お尻が浮く', '途中までしか曲げない'],
     load: () => import('../moves/leg-curl.ts'),

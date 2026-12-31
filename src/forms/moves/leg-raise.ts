@@ -13,6 +13,6 @@ export const at: Motion = u => {
     gear: [floor], touch: [{ part: 'back', gear: '床' }, { part: 'hips', gear: '床' }],
     // toward を少し外へ向けると、脚が内へ回って、左右のつま先がそろう
     legs: { thigh: aim(90 + lift, -3.7), bend: 4, toward: aim(lift, 12), ankle: -20 },
-    arms: { upper: [0.125, -0.165, 1], bend: 6, toward: [0, 1, 0], turn: 180, wrist: 5, close: 0.1 },
+    arms: { upper: [0.125, -0.165, 1], bend: 6, toward: [0, 1, 0], turn: 180, wrist: 5, close: -0.22 },
   };
 };

@@ -10,7 +10,7 @@ export const at: Motion = u => {
   const body = { lean: (flat.lean ?? 0) - 11 * u, hips: mix(flat.hips, [0, 0.118, -0.027], u), spine: mix([12, 4, -4], [28, 24, 12], u), neck: mix(4, 11, u) }, { at: on, dir } = torso(body);
   return {
     ...body, legs, gear: [floor], touch: [{ part: 'hips', gear: '床' }],
-    // 手は、頭から見ていつも同じ所。手のひらと指を、耳の後ろから頭の後ろへ軽く添える（palm で向きも決めておくと、上げきっても離れない）
-    arms: { grip: on([0.09, 1.645, -0.065], 'head'), palm: dir([-0.77, -0.18, 0.62], 'head'), thumb: dir([0.05, -0.98, -0.23], 'head'), elbow: dir([1, 0.1, 0.18], 'head'), close: 0.05, r: 0 },
+    // 手は、頭から見ていつも同じ所。指先を耳の後ろへ軽く添える。肘は体の真横へ開き、手首は前腕とまっすぐ（折ると、横から見て前腕がなく見える）
+    arms: { grip: on([0.168, 1.635, -0.055], 'head'), thumb: dir([-0.35, -0.73, -0.58], 'head'), elbow: dir([0.8, 0.53, -0.3], 'head'), close: 0.25, r: 0 },
   };
 };

@@ -40,7 +40,7 @@ export const SHOULDERS: readonly FormSource[] = [
   {
     id: 'machine-lateral-raise', label: 'マシンラテラルレイズ',
     aliases: ['ラテラルレイズマシン', 'マシンサイドレイズ', 'サイドレイズマシン', 'シーテッドサイドレイズマシン', 'サイドレイズ（マシン）', 'ラテラルレイズ（マシン）', 'ショルダーラテラルレイズマシン'],
-    view: { yaw: 20, pitch: 8, zoom: 1 }, tempo: { out: 1.5, hold: 0.5, back: 2, rest: 0.4, work: 'out' },
+    view: { yaw: 44, pitch: 33, zoom: 1.04 }, tempo: { out: 1.5, hold: 0.5, back: 2, rest: 0.4, work: 'out' },
     light: { upper_back: { spot: 'trapUpper' } },
     cues: ['肩と、マシンの軸の高さを合わせる', '手ではなく、肘で押し上げる', '肘が、肩の高さに来たら止める'],
     mistakes: ['肩をすくめて上げる', '手で引き上げて、肘が下がる'],
