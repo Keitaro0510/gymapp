@@ -20,7 +20,7 @@ export function RecapDoor({ period, start, side = 'front' }: { period: 'month' |
     const from = new Date(start.getFullYear(), start.getMonth(), start.getDate()), end = periodEnd(period, from), tomorrow = addDays(today, 1);
     const until = end < tomorrow ? end : tomorrow;
     return { sum: summarizeRange(workouts, from, until), levels: bright(effortLevels(workouts, partsByName, from, until)) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 日付は、同じ日なら同じものとみなす
+    // start は毎回新しい Date で渡されるので、日付の文字（key）で比べる
   }, [workouts, partsByName, period, key, today]);
   if (!sum.days) return null;
   return (

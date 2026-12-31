@@ -23,8 +23,8 @@
 
   /* ---------- 舞台 ---------- */
   .page.recap { background: radial-gradient(125% 60% at 50% 30%, #1450b4 0%, #0c3580 36%, #0a2a63 56%, rgb(4 18 46 / 0) 100%), linear-gradient(#071d49, var(--color-deep)); }
-  .page.recap .page-body { overflow: hidden; }
-  .recap-stage { --sh: calc(100cqh - var(--safe-t) - var(--safe-b)); position: relative; height: 100%; overflow: hidden; container-type: size; touch-action: none; outline: none; }
+  .page.recap .page-body { position: relative; overflow: hidden; }
+  .recap-stage { --sh: calc(100cqh - var(--safe-t) - var(--safe-b)); position: absolute; inset: 0; overflow: hidden; container-type: size; touch-action: none; outline: none; }
   .recap-safe { position: absolute; left: 0; width: 1px; top: var(--safe-t); bottom: var(--safe-b); visibility: hidden; }
 
   /* 上から差す光 */

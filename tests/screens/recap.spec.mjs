@@ -105,14 +105,15 @@ test('体の部位を押すと、その部位の割合になる', async ({ page 
   await openMonth(page);
   for (let i = 0; i < 4; i++) { await next(page); await expect(dots(page)).toContainText(`6枚のうち${i + 2}枚目`); }
   await expect(scene(page)).toContainText('いちばん鍛えた部位');
-  const before = await scene(page).locator('h2').textContent();
+  await expect(scene(page).locator('.recap-leader')).toBeAttached();
   await page.waitForTimeout(900);
-  // 前を向いていれば胸、背中を向いていれば背中のあたり
-  await page.touchscreen.tap(172, 214);
-  await expect(scene(page)).toContainText(/番目に鍛えた部位|いちばん鍛えた部位/);
-  await expect(scene(page).locator('.recap-hero')).toContainText('%');
+  await page.touchscreen.tap(172, 496); // 背中を向いた体の、もも裏
+  await expect(scene(page).locator('h2')).toHaveText(/ハムストリング/);
+  await expect(scene(page)).toContainText(/\d+番目に鍛えた部位/);
+  await expect(scene(page).locator('.recap-leader circle')).toBeVisible(); // 名前から、押した部位へ線が引かれる
   await expect(dots(page)).toContainText('6枚のうち5枚目'); // 押しても、めくれない
-  expect(before).toBeTruthy();
+  await page.touchscreen.tap(40, 200); // 体の外の左は、前の場面へ
+  await expect(dots(page)).toContainText('6枚のうち4枚目');
 });
 
 test('月の画面から、年のふり返りも開ける。記録のない月には、入口がない', async ({ page, server }) => {

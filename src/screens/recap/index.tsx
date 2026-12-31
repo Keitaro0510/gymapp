@@ -67,16 +67,16 @@ function Show({ story, today }: { story: Story; today: Date }) {
   useEffect(() => { preloadStill(); }, []);
 
   const go = useCallback((by: 1 | -1): void => stage.swipe.go(stage.swipe.page + by), [stage]);
-  const front2 = useActive();
+  const onTop = useActive(); // 上に別の画面が重なっていない
   useEffect(() => {
-    if (!front2) return;
+    if (!onTop) return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'ArrowRight' || e.key === 'PageDown') go(1);
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [front2, go]);
+  }, [onTop, go]);
 
   // ---------- 体の光り方と向き ----------
   const look: { levels: Levels; side: Side } = kind === 'growth' && lift ? lift : kind === 'most' && most ? most
@@ -96,7 +96,7 @@ function Show({ story, today }: { story: Story; today: Date }) {
   const onPick = (m: Muscle | null): void => {
     own.current = true;
     if (kind === 'replay') setFace(f => ((f ?? play.side) === 'front' ? 'back' : 'front'));
-    else if (m && muscles.some(x => x.id === m)) setPicked(m);
+    else if (m && muscles.some(x => x.id === m)) { setPicked(m); setFace(look.side); } // 押した向きのまま見せる
     else setFace(look.side === 'front' ? 'back' : 'front');
   };
   const onTap = (e: MouseEvent<HTMLDivElement>): void => {
@@ -171,7 +171,7 @@ function Show({ story, today }: { story: Story; today: Date }) {
               <Name key={`name-${top.id}`}>{top.label}</Name>
               <Hero key={`share-${top.id}`} value={top.percent} unit="%" active={p.active} ms={700} max={150} />
               <Notes lines={['体を押すと、ほかの部位も']} active={p.active} />
-              {p.active && <Leader key={`line-${top.id}`} stage={stage} muscle={top.id} />}
+              {p.active && <Leader key={`line-${top.id}-${look.side}`} stage={stage} muscle={top.id} side={look.side} />}
             </Scene>
           );
           case 'replay': return <Replay key={s} {...p} story={story} today={today} behind={behind} onLook={onLook} onClose={closeOverlay} />;
@@ -203,15 +203,15 @@ function DaysScene({ stage, index, active, story }: { stage: Stage; index: numbe
 const Name = ({ children }: { children: string }) => <h2 className="recap-name" style={{ '--len': children.length } as CSSProperties}>{children}</h2>;
 
 /** 部位の名前から、体のその部位へ引く線 */
-function Leader({ stage, muscle }: { stage: Stage; muscle: Muscle }) {
+function Leader({ stage, muscle, side }: { stage: Stage; muscle: Muscle; side: Side }) {
   const ref = useRef<SVGSVGElement>(null), [line, setLine] = useState<{ d: string; x: number; y: number } | null>(null);
   useLayoutEffect(() => {
-    const cap = ref.current?.parentElement?.querySelector<HTMLElement>('.recap-cap'), spot = spotOf(muscle);
+    const cap = ref.current?.parentElement?.querySelector<HTMLElement>('.recap-cap'), spot = spotOf(muscle, side);
     if (!cap || !spot) return;
     const tip = project(SHOTS.muscle, stage.view, spot), y = cap.offsetTop - 10, bend = Math.min(24 + cap.offsetWidth, tip.x - 14);
     if (tip.y > y - 16) return; // 字より下の部位は、光だけで見せる
     const far = Math.hypot(tip.x - bend, tip.y - y), k = 1 - 5.5 / far;
     setLine({ d: `M24 ${y}H${bend.toFixed(1)}L${(bend + (tip.x - bend) * k).toFixed(1)} ${(y + (tip.y - y) * k).toFixed(1)}`, ...tip });
-  }, [stage, muscle]);
+  }, [stage, muscle, side]);
   return <svg ref={ref} className="recap-leader" aria-hidden="true">{line && <><path d={line.d} pathLength={1} /><circle cx={line.x} cy={line.y} r={5.5} /></>}</svg>;
 }

@@ -82,9 +82,9 @@ export interface Story {
 const BACK: readonly Muscle[] = ['delt_rear', 'lats', 'upper_back', 'triceps', 'glutes', 'hamstrings', 'calves'];
 export const sideOf = (m: Muscle): Side => (BACK.includes(m) ? 'back' : 'front');
 
-/** 引き出し線の先（体の枠の中の点。画面の左に見える側） */
-export function spotOf(m: Muscle): readonly [number, number] | null {
-  const spot = STILL[sideOf(m)].muscles[m]?.left;
+/** 引き出し線の先（体の枠の中の点。画面の左に見える側）。その向きから見えない部位は null */
+export function spotOf(m: Muscle, side = sideOf(m)): readonly [number, number] | null {
+  const spot = STILL[side].muscles[m]?.left;
   return spot ? [spot[0] ?? 300, spot[1] ?? 420] : null;
 }
 
