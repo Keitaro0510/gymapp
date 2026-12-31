@@ -3,8 +3,8 @@
 import { anglesOf } from './angles.ts';
 import type { Angles, ArmAngles, LegAngles } from './angles.ts';
 import { distanceTo, placed } from './gear.ts';
-import type { Part } from './gear.ts';
-import { add, addScaled, clamp, cross, dist, dot, lerp, norm, qAngle, qInv, qMul, qRot, scale, sub, DEG, IDENTITY } from './math.ts';
+import type { Part, Rod } from './gear.ts';
+import { add, addScaled, anyAcross, clamp, cross, dist, dot, lerp, norm, qAngle, qInv, qMul, qRot, scale, sub, DEG, IDENTITY } from './math.ts';
 import { clock, poseAt } from './motion.ts';
 import type { Move, Scene } from './motion.ts';
 import type { Rig, SideName } from './rig.ts';
@@ -28,8 +28,8 @@ export const LIMIT = {
   hard: 1.5, soft: 2, pad: 3.5,
   /** 体どうし。太ももと胴（lap）は深く曲げると、上腕と胴（armpit）は腕を下ろすと、本物でも押し合ってつぶれる */
   self: 2, lap: 3.5, armpit: 3.5,
-  /** 器具が床に入る深さ */
-  floor: 0.5,
+  /** 器具が床に入る深さ・手に持った器具が、ほかの器具に入る深さ */
+  floor: 0.5, gear: 1,
   /** 1/60秒で動く距離（4.2cm = 2.5m/秒。ふつうの種目は 1.2m/秒まで）・回る角度・なめらかな動きからのずれ（位置と、回り方） */
   step: 4.2, spin: 10, jerk: 0.42, twitch: 3,
   /** 重心が、足の裏の外へ出る長さ。体も器具も、だいたいの重さで計算する */
@@ -46,7 +46,7 @@ function armRanges(a: ArmAngles, gripping: boolean): Range[] {
   const out = clamp(-a.across, 0, 45);
   return [
     // 伸びきる手前で止める。MAX_STRETCH（約7度）より伸びるのは、角度で決める書き方のときだけ
-    [a.elbow, 6, 150, '肘が伸びきっている', '肘の曲げすぎ'],
+    [a.elbow, 6, 150, a.elbow < 0 ? '肘が逆に曲がっている' : '肘が伸びきっている', '肘の曲げすぎ'],
     // 後ろへ: 標準 50、ディップの実測 68〜78。真横へ開いたとき 標準 30（押す種目で 45 まで）、頭の上では 20
     [a.behind, -90, a.raise > 90 ? 45 - (25 * (a.raise - 90)) / 90 : 75 - (30 * out) / 45, '', '上腕を後ろへ引きすぎ'],
     [a.across, -90, 50, '', '上腕を、胸の前で内へ入れすぎ'],
@@ -64,7 +64,7 @@ function armRanges(a: ArmAngles, gripping: boolean): Range[] {
 }
 function legRanges(l: LegAngles, planted: boolean): Range[] {
   return [
-    [l.knee, 6, 150, '膝が伸びきっている', '膝の曲げすぎ'],
+    [l.knee, 6, 150, l.knee < 0 ? '膝が逆に曲がっている' : '膝が伸びきっている', '膝の曲げすぎ'],
     // 標準 屈曲 125・伸展 15〜30、深いスクワットの実測 124〜130。膝が伸びていると、ももの裏が張って浅くなる
     [l.hip, -30, Math.min(140, 105 + 0.5 * l.knee), '股関節を後ろへ伸ばしすぎ', '股関節の曲げすぎ'],
     [l.hipOpen, -30, 50, '太ももを内へ閉じすぎ', '太ももを外へ開きすぎ'],
@@ -98,7 +98,7 @@ const WHO: Readonly<Record<SideName | 'C' | 'both', Who>> = {
   C: { of: '', same: '', other: '' }, both: { of: '左右の', same: '同じ側の', other: '反対側の' },
 };
 type Say = (who: Who, worst: string) => string;
-interface Trouble { key: string; side: SideName | 'C'; say: Say; unit: string; limit: string; hits: Map<number, { value: number; over: number }> }
+interface Trouble { key: string; group: string; side: SideName | 'C'; say: Say; unit: string; limit: string; hits: Map<number, { value: number; over: number }> }
 
 const show = (x: number, digits: number): string => String(Number(x.toFixed(digits)));
 /** 「左のダンベル」「右のダンベル」は、左右をまとめて言えるように、側と名前に分ける */
@@ -112,9 +112,9 @@ const call = (name: string, side: SideName | 'C'): { key: string; of(w: Who): st
 /** 同じ問題を、続いた u ごとに1つの文にする。左右で同じなら、それも1つにする */
 function notebook(us: readonly number[]) {
   const troubles = new Map<string, Trouble>(), once = new Set<string>();
-  const worstOf = (t: Trouble): { value: number; at: number } => {
-    const [at, { value }] = [...t.hits].reduce((a, b) => (b[1].over > a[1].over + 1e-6 ? b : a));
-    return { value, at };
+  const worstOf = (t: Trouble): { value: number; over: number; at: number } => {
+    const [at, hit] = [...t.hits].reduce((a, b) => (b[1].over > a[1].over + 1e-6 ? b : a));
+    return { ...hit, at };
   };
   const spans = (t: Trouble): number[][] => {
     const out: number[][] = [];
@@ -128,18 +128,18 @@ function notebook(us: readonly number[]) {
     return `${t.say(who, `${show(value, digits)}${t.unit}`)}（${t.limit ? `${t.limit}まで。` : ''}${where}${peak}）`;
   };
   return {
-    /** us[i] で、value が限りを over だけこえている（over ≤ 0 なら、何もしない） */
-    note(i: number, side: SideName | 'C', key: string, value: number, over: number, unit: 'cm' | '度', limit: number | null, say: Say): void {
+    /** us[i] で、value が限りを over だけこえている（over ≤ 0 なら、何もしない）。group を書くと、その中でいちばん大きいものだけを言う */
+    note(i: number, side: SideName | 'C', key: string, value: number, over: number, unit: 'cm' | '度', limit: number | null, say: Say, group = key): void {
       if (!(over > 0)) return;
       let t = troubles.get(key + side);
-      if (!t) troubles.set(key + side, t = { key, side, say, unit, limit: limit === null ? '' : `${show(limit, unit === 'cm' ? 1 : 0)}${unit}`, hits: new Map() });
+      if (!t) troubles.set(key + side, t = { key, group, side, say, unit, limit: limit === null ? '' : `${show(limit, unit === 'cm' ? 1 : 0)}${unit}`, hits: new Map() });
       const old = t.hits.get(i);
       if (!old || over > old.over) t.hits.set(i, { value, over });
     },
     say(text: string): void { once.add(text); },
     lines(): string[] {
-      const out: string[] = [];
-      for (const t of troubles.values()) {
+      const out: string[] = [], all = [...troubles.values()], top = (t: Trouble): boolean => all.every(o => o === t || o.group !== t.group || o.side !== t.side || worstOf(o).over < worstOf(t).over || (worstOf(o).over === worstOf(t).over && all.indexOf(o) > all.indexOf(t)));
+      for (const t of all.filter(top)) {
         const twin = t.side === 'C' ? undefined : troubles.get(t.key + (t.side === 'L' ? 'R' : 'L'));
         const alike = twin && Math.abs(worstOf(twin).value - worstOf(t).value) <= 0.1 + 0.05 * Math.abs(worstOf(t).value) && Math.abs(twin.hits.size - t.hits.size) <= 2;
         if (alike && t.side === 'R') continue;
@@ -169,10 +169,10 @@ export function checkMove(move: Move): string[] {
   const broken = samples.findIndex(({ rig, pieces }) => !rig.frame.p.every(Number.isFinite) || !rig.frame.q.every(Number.isFinite) || !pieces.every(({ part }) => (part.shape === 'rod' ? [...part.from, ...part.to] : part.at).every(Number.isFinite)));
   if (broken >= 0) return [`姿勢か器具の位置が、数にならない（NaN。u=${show(us[broken]!, 2)}）`];
   samples.forEach((s, i) => { checkReach(book, s, i); checkAngles(book, s, i); });
-  const held = checkHands(book, samples), fixed = steadyGrips(samples, held);
+  const held = checkHands(book, samples);
   checkFeet(book, samples);
-  checkSupport(book, samples, fixed);
-  samples.forEach((s, i) => { checkContact(book, s, i, held); checkBalance(book, s, i, fixed); });
+  const standing = checkSupport(book, samples, hangs(samples, held));
+  samples.forEach((s, i) => { checkContact(book, s, i, held); if (standing) checkBalance(book, s, i); });
   checkFlow(book, samples);
   return book.lines();
 }
@@ -186,7 +186,8 @@ function checkReach(book: Notebook, { rig }: Sample, i: number): void {
 function checkAngles(book: Notebook, { rig, angles }: Sample, i: number): void {
   const see = (side: SideName | 'C', ranges: readonly Range[]): void => {
     for (const [v, lo, hi, low, high] of ranges) {
-      book.note(i, side, low, v, lo - v, '度', lo, (w, x) => `${w.of}${low}: ${x}`);
+      const sign = lo < 0 ? -1 : 1; // 向きは言葉で言うので、数は大きさだけにする
+      book.note(i, side, low, sign * v, lo - v, '度', sign * lo, (w, x) => `${w.of}${low}: ${x}`);
       book.note(i, side, high, v, v - hi, '度', hi, (w, x) => `${w.of}${high}: ${x}`);
     }
   };
@@ -230,14 +231,15 @@ function checkHands(book: Notebook, samples: readonly Sample[]): Held {
     return grips;
   };
   const held = { L: hand('L'), R: hand('R') }, used = new Set(SIDES.flatMap(s => held[s].map(g => g?.name)));
-  for (const name of new Set(samples[0]!.pieces.filter(p => p.part.hold).map(p => p.name))) if (!used.has(name)) book.say(`「${name}」の握る所を、だれも握っていない`);
+  for (const name of new Set(samples[0]!.pieces.filter(p => p.part.hold).map(p => p.name))) if (!used.has(name) && !samples.some(s => SIDES.some(k => s.rig.arm[k].miss * 100 > LIMIT.miss))) book.say(`「${name}」の握る所を、だれも握っていない`);
   return held;
 }
-/** 動かない棒を握っている手（ぶら下がる・体を腕で支える） */
-function steadyGrips(samples: readonly Sample[], held: Held): boolean {
+const FREE = /バーベル|EZバー|ダンベル/;
+/** 動かない棒を握って、体を支えているか（ぶら下がる・腕で支える） */
+function hangs(samples: readonly Sample[], held: Held): boolean {
   return SIDES.some(side => {
     const g = held[side][0];
-    if (!g) return false;
+    if (!g || FREE.test(g.name)) return false;
     const ends = samples.map(s => s.pieces.find(p => p.name === g.name && p.index === g.index)?.part).map(p => (p?.shape === 'rod' ? p.from : null));
     return ends.every(p => p && dist(p, ends[0]!) < 0.01);
   });
@@ -254,27 +256,35 @@ const onPart = (part: Part, p: Vec3): Vec3 => (part.shape === 'box' ? qRot(qInv(
 
 function checkFeet(book: Notebook, samples: readonly Sample[]): void {
   for (const side of SIDES) {
-    const legs = samples.map(s => s.rig.leg[side]), first = legs.find(l => l.plant);
-    if (!first) continue;
+    const legs = samples.map(s => s.rig.leg[side]), first = legs.findIndex(l => l.plant);
+    if (first < 0) continue;
     // かかとを上げ下げする種目は、動かないはずの指先だけを見る
-    const points = legs.some(l => Math.abs(l.plant?.heel ?? 0) > 1) ? [['tip', 'つま先']] as const : [['tip', 'つま先'], ['heel', 'かかと']] as const;
-    for (const [end, name] of points) {
-      const base = under(samples[legs.indexOf(first)]!.pieces, first[end]).piece;
-      let from: Vec3 | null = null;
-      legs.forEach((l, i) => {
-        if (!l.plant) return;
-        const { pieces } = samples[i]!, { piece, gap } = under(pieces, l[end]);
-        book.note(i, side, `${name}が浮く`, gap, gap - LIMIT.foot, 'cm', null, (w, v) => `${w.of}足の${name}が、${piece.name}から ${v} 浮いている`);
-        book.note(i, side, `${name}が沈む`, -gap, -gap - LIMIT.foot, 'cm', null, (w, v) => `${w.of}足の${name}が、${piece.name}に ${v} めり込む`);
-        const rides = l.plant.moving && base !== FLOOR_PIECE, plate = rides ? pieces.find(p => p.name === base.name && p.index === base.index) : null;
-        const spot = plate ? onPart(plate.part, l[end]) : l[end], moved = dist(spot, from ??= spot) * 100;
-        book.note(i, side, `${name}が動く`, moved, moved - LIMIT.foot, 'cm', null, (w, v) => `${w.of}足の${name}が、${rides ? `乗っている${base.name}の上で` : '置いた所から'} ${v} 動く${!rides && piece !== FLOOR_PIECE ? '（台ごと動く種目なら moving: true）' : ''}`);
-      });
-    }
+    const ends = legs.some(l => Math.abs(l.plant?.heel ?? 0) > 1) ? ['tip'] as const : ['tip', 'heel'] as const, start = new Map<string, Vec3>();
+    legs.forEach((l, i) => {
+      if (!l.plant) return;
+      const { pieces } = samples[i]!, bad = { float: [] as [string, number, string][], sink: [] as [string, number, string][], move: [] as [string, number, string][] };
+      for (const end of ends) {
+        const name = end === 'tip' ? 'つま先' : 'かかと', base = under(samples[first]!.pieces, legs[first]![end]).piece, { piece, gap } = under(pieces, l[end]);
+        if (gap > LIMIT.foot) bad.float.push([name, gap, piece.name]);
+        else if (-gap > LIMIT.foot) bad.sink.push([name, -gap, piece.name]);
+        else {
+          const plate = l.plant!.moving && base !== FLOOR_PIECE ? pieces.find(p => p.name === base.name && p.index === base.index) : undefined;
+          const spot = plate ? onPart(plate.part, l[end]) : l[end], moved = dist(spot, start.get(end) ?? spot) * 100;
+          if (!start.has(end)) start.set(end, spot);
+          if (moved > LIMIT.foot) bad.move.push([name, moved, plate ? `乗っている${base.name}の上で` : piece === FLOOR_PIECE ? '置いた所から' : `置いた所から（${piece.name}と一緒に動く種目なら、moving: true）`]);
+        }
+      }
+      for (const [kind, list] of Object.entries(bad)) if (list.length) {
+        // つま先とかかとの両方なら「足」とだけ言う
+        const [name, value, what] = list.reduce((p, q) => (q[1] > p[1] ? q : p)), where = list.length > 1 ? '' : `の${name}`;
+        book.note(i, side, `足${kind}${where}`, value, value - LIMIT.foot, 'cm', null, (w, v) => `${w.of}足${where}が、${kind === 'float' ? `${what}から ${v} 浮いている` : kind === 'sink' ? `${what}に ${v} めり込む` : `${what} ${v} 動く`}`, `足${kind}`);
+      }
+    });
   }
 }
 
-function checkSupport(book: Notebook, samples: readonly Sample[], fixed: boolean): void {
+/** 触れているはずの所。自分の足だけで立つ種目なら true を返す（重心を見る） */
+function checkSupport(book: Notebook, samples: readonly Sample[], hanging: boolean): boolean {
   const { scene: { touch = [] }, rig, pieces, angles } = samples[0]!;
   for (const g of new Set(touch.map(t => t.gear))) if (g !== '床' && !pieces.some(p => p.name === g)) book.say(`touch に書いた「${g}」という器具が、この動きにない（器具: ${[...new Set(pieces.map(p => p.name))].join('・') || 'なし'}）`);
   samples.forEach(({ scene, pieces: ps, balls }, i) => {
@@ -290,9 +300,11 @@ function checkSupport(book: Notebook, samples: readonly Sample[], fixed: boolean
   });
   const named = new Set(touch.map(t => t.gear)), cushions = new Set(pieces.filter(p => p.part.look === 'pad' && !p.part.ghost).map(p => p.name));
   for (const name of cushions) if (!named.has(name)) book.say(`「${name}」に体が触れるはずなのに、touch に書かれていない`);
-  if (touch.length || fixed) return;
-  if (angles.trunk.lean < -30) book.say('体があおむけに倒れているのに、touch（体を支える床・ベンチなど）が書かれていない');
-  else if (!rig.leg.L.plant && !rig.leg.R.plant) book.say('体を支えるものがない（足を置く・動かない棒を握る・touch を書く、のどれか）');
+  if (touch.length || cushions.size || hanging) return false;
+  const lying = angles.trunk.lean < -30, feet = SIDES.some(s => rig.leg[s].plant), leaning = SIDES.some(s => rig.arm[s].close < 0.5 && under(pieces, rig.arm[s].grip).gap < 3);
+  if (lying) book.say('体があおむけに倒れているのに、touch（体を支える床・ベンチなど）が書かれていない');
+  else if (!feet) book.say('体を支えるものがない（足を置く・動かない棒を握る・touch を書く、のどれか）');
+  return !lying && feet && !leaning && pieces.every(p => FREE.test(p.name) || (!p.part.hold && p.part.look !== 'cable'));
 }
 
 /** 体の部分の重さの割合と、重心（de Leva 1996。根もとの関節から先の関節までの割合） */
@@ -302,27 +314,26 @@ const MASS: readonly (readonly [number, JointName, JointName, number])[] = SIDES
 ] as const);
 /** 体の重さ（kg）と、器具の詰まりぐあい（kg/m³。45cm の重りが 20kg、手に持つ重りとバーは鉄） */
 const BODY = 68, DENSITY = { steel: 7800, dark: 7800, plate: 2600, pad: 0, cable: 0 } as const;
-const FREE = /バーベル|EZバー|ダンベル/;
 
-/** 自由な重りを持って（または何も持たずに）、自分の足だけで立っているとき、重心が足の裏の上にあるか */
-function checkBalance(book: Notebook, { rig, scene, pieces }: Sample, i: number, fixed: boolean): void {
+/** 自由な重りを持って（または何も持たずに）立っているとき、重心が足の裏の上にあるか */
+function checkBalance(book: Notebook, { rig, pieces }: Sample, i: number): void {
   const feet = SIDES.filter(s => rig.leg[s].plant);
-  if (!feet.length || fixed || scene.touch?.length || !pieces.every(p => FREE.test(p.name) || !p.part.hold && p.part.look !== 'cable')) return;
-  if (SIDES.some(s => under(pieces, rig.arm[s].grip).gap < 3 && rig.arm[s].close < 0.5)) return; // 手もついている
+  if (!feet.length) return;
   let mass = 0.504, sum = add(scale(rig.at('spine2', [0, 1.17, 0.005]), 0.4346), scale(rig.at('head', [0, 1.6, 0.012]), 0.0694));
   for (const [m, a, b, t] of MASS) { mass += m; sum = addScaled(sum, lerp(rig.pos(a), rig.pos(b), t), m); }
+  let load = 0;
   for (const { name, part } of pieces) if (FREE.test(name) && part.shape === 'rod') {
-    const m = (Math.PI * part.r ** 2 * dist(part.from, part.to) * DENSITY[part.look]) / BODY;
-    mass += m; sum = addScaled(sum, lerp(part.from, part.to, 0.5), m);
+    const m = Math.PI * part.r ** 2 * dist(part.from, part.to) * DENSITY[part.look];
+    load += m; mass += m / BODY; sum = addScaled(sum, lerp(part.from, part.to, 0.5), m / BODY);
   }
   const [x, , z] = scale(sum, 1 / mass), across = norm(sub(rig.pos('thighL'), rig.pos('thighR'))), front = norm(cross([across[0], 0, across[2]], [0, 1, 0]));
-  // 足の裏の四隅。かかとを上げていれば、指の付け根から先
-  const ground = feet.flatMap(s => { const l = rig.leg[s], back = (l.plant!.heel ?? 0) > 5 ? rig.pos(`toes${s}`) : l.heel, side = scale(norm(cross([0, 1, 0], sub(l.tip, back))), 0.04); return [back, l.tip].flatMap(p => [add(p, side), sub(p, side)]); });
+  // 足の裏の四隅。かかとを上げるにつれて、後ろの端は、指の付け根のふくらみへ移る
+  const ground = feet.flatMap(s => { const l = rig.leg[s], back = lerp(l.heel, lerp(rig.pos(`toes${s}`), l.heel, 0.12), clamp((l.plant!.heel ?? 0) / 15, 0, 1)), side = scale(norm(cross([0, 1, 0], sub(l.tip, back))), 0.04); return [back, l.tip].flatMap(p => [add(p, side), sub(p, side)]); });
   // どの方向に見ても、足の裏のいちばん外より内にあれば、乗っている
   let out = -Infinity, way = 0;
   for (let k = 0; k < 48; k++) { const a = (k * Math.PI) / 24, d = (p: Vec3): number => p[0] * Math.sin(a) + p[2] * Math.cos(a), o = d([x, 0, z]) - Math.max(...ground.map(d)); if (o > out) { out = o; way = a; } }
   const f = front[0] * Math.sin(way) + front[2] * Math.cos(way), l = front[2] * Math.sin(way) - front[0] * Math.cos(way), to = Math.abs(f) > Math.abs(l) ? (f > 0 ? '前' : '後ろ') : l > 0 ? '左' : '右';
-  book.note(i, 'C', `重心${to}`, out * 100, out * 100 - LIMIT.balance, 'cm', null, (_, v) => `重心が、足の裏から${to}へ ${v} 外れている（立っていられない）`);
+  book.note(i, 'C', `重心${to}`, out * 100, out * 100 - LIMIT.balance, 'cm', null, (_, v) => `重心が、足の裏から${to}へ ${v} 外れていて、立っていられない${load ? `（器具は ${Math.round(load / 5) * 5}kg として）` : ''}`);
 }
 
 // ---------- めり込み ----------
@@ -336,7 +347,18 @@ const gearLabel = ({ name, part }: Piece): string => name + (part.look === 'plat
 /** 部品をすっぽり包む球（遠いものを、先に除くため） */
 const bound = (p: Part): { c: Vec3; r: number } => (p.shape === 'rod' ? { c: lerp(p.from, p.to, 0.5), r: dist(p.from, p.to) / 2 + p.r } : { c: p.at, r: Math.hypot(...p.size) / 2 });
 
+/** 棒の中を見る点と、そのまわりの太さ。長い棒は軸の上を 3cm ごと、円板は両面の真ん中とふち */
+function probes({ from, to, r }: Rod): [Vec3, number][] {
+  const l = dist(from, to), n = norm(sub(to, from));
+  if (l > 2 * r) { const k = Math.ceil((l - 2 * r) / 0.03); return Array.from({ length: k + 1 }, (_, i) => [addScaled(from, n, r + ((l - 2 * r) * i) / k), r]); }
+  const u = anyAcross(n), v = cross(n, u);
+  return [from, to].flatMap(p => [[p, 0] as [Vec3, number], ...Array.from({ length: 12 }, (_, i): [Vec3, number] => [add(p, add(scale(u, r * Math.cos(i * 30 * DEG)), scale(v, r * Math.sin(i * 30 * DEG)))), 0])]);
+}
+
 function checkContact(book: Notebook, { rig, scene, pieces, balls }: Sample, i: number, held: Held): void {
+  // 置いた足が乗っている物は、checkFeet で見る
+  const stands = { L: [] as string[], R: [] as string[] };
+  for (const s of SIDES) if (rig.leg[s].plant) stands[s] = ['床', ...[rig.leg[s].heel, rig.leg[s].tip].map(p => under(pieces, p).piece.name)];
   const rests = new Set((scene.touch ?? []).map(t => t.gear)), touches = new Set((scene.touch ?? []).map(t => t.part + t.gear));
   for (const piece of [FLOOR_PIECE, ...pieces]) {
     const { name, part } = piece, { c, r: far } = bound(part), label = gearLabel(piece);
@@ -344,7 +366,7 @@ function checkContact(book: Notebook, { rig, scene, pieces, balls }: Sample, i: 
     for (const { ball, p, r } of balls) {
       if (piece === FLOOR_PIECE ? p[1] > r : dist(p, c) > far + r) continue;
       if (ball.part === 'hand' && held[ball.side as SideName][i]?.name === name) continue;
-      if (ball.part === 'foot' && rig.leg[ball.side as SideName].plant) continue; // 置いた足は checkFeet
+      if (ball.part === 'foot' && stands[ball.side as SideName].includes(name)) continue;
       const deep = (r - distanceTo(part, p)) * 100, resting = part.look === 'pad' && rests.has(name) && (TRUNK.has(ball.part) || isRoot(ball) || ball.part === 'thigh' || touches.has(ball.part + name));
       if (deep <= 0) continue;
       const who = labelOf(ball), limit = resting ? LIMIT.pad : SOFT.has(ball.part) ? LIMIT.soft : LIMIT.hard;
@@ -357,19 +379,34 @@ function checkContact(book: Notebook, { rig, scene, pieces, balls }: Sample, i: 
       : part.at[1] - [0, 1, 2].reduce((s, k) => s + (Math.abs(qRot(part.q ?? IDENTITY, [Number(k === 0), Number(k === 1), Number(k === 2)])[1]) * part.size[k as 0 | 1 | 2]) / 2, 0);
     book.note(i, 'C', `${label}×床`, -low * 100, -low * 100 - LIMIT.floor, 'cm', null, (_, v) => `${label}が、床に ${v} めり込む`);
   }
-  for (const [m, n, limit] of PAIRS) {
-    const a = balls[m]!, b = balls[n]!, x = a.p[0] - b.p[0], y = a.p[1] - b.p[1], z = a.p[2] - b.p[2], reach = a.r + b.r - limit / 100;
+  // 手に持った器具（棒と円板だけ）と、ほかの器具
+  const mine = new Set(SIDES.map(s => held[s][i]?.name));
+  for (const a of pieces) if (mine.has(a.name) && !a.part.ghost && a.part.shape === 'rod') {
+    const { c, r: far } = bound(a.part), points = probes(a.part);
+    for (const b of pieces) {
+      if (b.name === a.name || b.part.ghost || b.part.look === 'cable') continue;
+      const other = bound(b.part);
+      if (dist(c, other.c) > far + other.r) continue;
+      const deep = Math.max(...points.map(([p, r]) => r - distanceTo(b.part, p))) * 100, [one, two] = [gearLabel(a), gearLabel(b)];
+      if (!mine.has(b.name) || a.name < b.name) book.note(i, 'C', `${one}×${two}`, deep, deep - LIMIT.gear, 'cm', null, (_, v) => `${one}が、${two}に ${v} めり込む`, `${a.name}×${b.name}`);
+    }
+  }
+  balls.forEach(({ p, r }, k) => SPOTS.set([p[0], p[1], p[2], r], k * 4));
+  for (let k = 0; k < PAIRS.length; k += 3) {
+    const m = PAIRS[k]! * 4, n = PAIRS[k + 1]! * 4, x = SPOTS[m]! - SPOTS[n]!, y = SPOTS[m + 1]! - SPOTS[n + 1]!, z = SPOTS[m + 2]! - SPOTS[n + 2]!, r = SPOTS[m + 3]! + SPOTS[n + 3]!, reach = r - PAIRS[k + 2]! / 100;
     if (reach <= 0 || x * x + y * y + z * z >= reach * reach) continue;
-    const deep = (a.r + b.r - Math.sqrt(x * x + y * y + z * z)) * 100, one = PART_LABEL[a.ball.part], two = PART_LABEL[b.ball.part], same = a.ball.side === b.ball.side, limb = LIMB[b.ball.part];
-    book.note(i, a.ball.side, `${one}×${two}${limb ? same : ''}`, deep, deep - limit, 'cm', null, (w, v) => `${w.of}${one}が、${limb ? (same ? w.same : w.other) : ''}${two}に ${v} めり込む`);
+    const a = BALLS[m / 4]!, b = BALLS[n / 4]!, deep = (r - Math.sqrt(x * x + y * y + z * z)) * 100, one = PART_LABEL[a.part], two = PART_LABEL[b.part], same = a.side === b.side, limb = LIMB[b.part];
+    book.note(i, a.side, `${one}×${two}${limb ? same : ''}`, deep, deep - PAIRS[k + 2]!, 'cm', null, (w, v) => `${w.of}${one}が、${limb ? (same ? w.same : w.other) : ''}${two}に ${v} めり込む`, `${LIMB[a.part]}×${limb ? limb + same : '胴'}`);
   }
 }
-/** 体どうしで見る球の組と、限り（cm）: 腕と、ほかの所。脚と、反対の脚・胴 */
-const PAIRS: readonly (readonly [number, number, number])[] = BALLS.flatMap((a, i) => BALLS.flatMap((b, j) => {
+/** 体どうしで見る球の組と、限り（cm）: 腕と、ほかの所。脚と、反対の脚・胴。3万組あるので、[番号, 番号, 限り] を並べた数の配列にする */
+const PAIRS = Float64Array.from(BALLS.flatMap((a, i) => BALLS.flatMap((b, j) => {
   const la = LIMB[a.part], lb = LIMB[b.part];
   if (!la || isRoot(a) || isRoot(b) || la === lb && (a.side === b.side || a.side === 'R') || la === '脚' && (lb === '腕' || b.part === 'hips')) return [];
-  return [[i, j, la === '脚' && !lb ? LIMIT.lap : a.part === 'upperArm' && !lb ? LIMIT.armpit : LIMIT.self] as const];
-}));
+  return [i, j, la === '脚' && !lb ? LIMIT.lap : a.part === 'upperArm' && !lb ? LIMIT.armpit : LIMIT.self];
+})));
+/** いまの球の、位置と半径（計算の間だけ使う） */
+const SPOTS = new Float64Array(BALLS.length * 4);
 
 // ---------- 飛ばない・裏返らない ----------
 
@@ -381,19 +418,25 @@ const JOINT_LABEL: readonly (readonly [RegExp, string])[] = [
 const FLOW = JOINTS.map(j => ({ j, label: JOINT_LABEL.find(([re]) => re.test(j))![1], side: (/[LR]$/.exec(j)?.[0] ?? 'C') as SideName | 'C', group: /^(clav|sh|arm|elb|fore|twist|hand|fing|thumb)/.test(j) ? '腕' : /^(pelvis|spine|chest|neck|head)/.test(j) ? '胴' : '脚' }));
 
 function checkFlow(book: Notebook, samples: readonly Sample[]): void {
-  const n = samples.length, at = (i: number): Sample => samples[clamp(i, 0, n - 1)]!;
-  const worst = new Map<string, { i: number; side: SideName | 'C'; text: string; value: number; over: number; unit: 'cm' | '度' }>();
+  const n = samples.length, at = (i: number): Rig => samples[clamp(i, 0, n - 1)]!.rig;
   for (let i = 0; i < n; i++) for (const { j, label, side, group } of FLOW) {
-    const [a, b, c] = [at(i - 1).rig, at(i).rig, at(i + 1).rig], [pa, pb, pc] = [a.pos(j), b.pos(j), c.pos(j)];
-    const [qa, qb, qc] = [a.rot(j), b.rot(j), c.rot(j)], turn = qMul(qInv(qb), qc);
-    const far = dist(pb, pc) * 100, bent = dist(sub(pc, pb), sub(pb, pa)) * 100, spin = qAngle(qb, qc), twitch = qAngle(turn, qMul(qInv(qa), qb));
-    for (const [value, limit, unit, text] of [
-      [far, LIMIT.step, 'cm', `${label}が飛ぶ: 1/60秒で`], [spin, LIMIT.spin, '度', `${label}が急に回る（向きが裏返る）: 1/60秒で`],
-      [bent, LIMIT.jerk, 'cm', `${label}の動きが、急に変わる（カクッとする）: 1/60秒で、なめらかな動きから`], [twitch, LIMIT.twitch, '度', `${label}の回り方が、急に変わる（カクッとする）: 1/60秒で、なめらかな動きから`],
-    ] as const) {
-      const over = value / limit, old = worst.get(group + side);
-      if (over > 1 && !(old && old.over >= over)) worst.set(group + side, { i, side, text, value, over, unit });
-    }
+    const [a, b, c] = [at(i - 1), at(i), at(i + 1)], [pa, pb, pc] = [a.pos(j), b.pos(j), c.pos(j)], [qa, qb, qc] = [a.rot(j), b.rot(j), c.rot(j)];
+    const kinds = [
+      [qAngle(qb, qc), LIMIT.spin, '度', `${label}が急に回る（向きが裏返る）: 1/60秒で `, ''],
+      [dist(pb, pc) * 100, LIMIT.step, 'cm', `${label}が飛ぶ: 1/60秒で `, ' 動く'],
+      [dist(sub(pc, pb), sub(pb, pa)) * 100, LIMIT.jerk, 'cm', `${label}の動きが急に変わる（カクッとする）: 1/60秒で、なめらかな動きから `, ' ずれる'],
+      [qAngle(qMul(qInv(qb), qc), qMul(qInv(qa), qb)), LIMIT.twitch, '度', `${label}の回り方が急に変わる（カクッとする）: 1/60秒で、なめらかな動きから `, ' ずれる'],
+    ] as const;
+    // 1つの腕・脚・胴では、いちばん元に近いこと（裏返る → 飛ぶ → カクッ）を1つだけ言う
+    const k = kinds.findIndex(([value, limit]) => value > limit), hit = kinds[k];
+    if (hit) book.note(i, side, hit[3], hit[0], hit[0] / hit[1] + 100 * (kinds.length - k), hit[2], null, (w, v) => w.of + hit[3] + v + hit[4], `${group}の動き`);
   }
-  for (const { i, side, text, value, over, unit } of worst.values()) book.note(i, side, text, value, over, unit, null, (w, v) => `${w.of}${text} ${v}`);
+  // 器具は、部品の真ん中で見る
+  const middle = (i: number, k: number): Vec3 | null => { const p = samples[clamp(i, 0, n - 1)]!.pieces[k]; return p ? bound(p.part).c : null; };
+  for (let i = 0; i < n; i++) samples[i]!.pieces.forEach(({ name }, k) => {
+    const [a, b, c] = [middle(i - 1, k), middle(i, k)!, middle(i + 1, k)];
+    if (!a || !c) return;
+    const bent = dist(sub(c, b), sub(b, a)) * 100;
+    book.note(i, 'C', `${name}が飛ぶ`, bent, bent - LIMIT.jerk, 'cm', null, (_, v) => `${name}の動きが急に変わる（カクッとする・飛ぶ）: 1/60秒で、なめらかな動きから ${v} ずれる`);
+  });
 }
