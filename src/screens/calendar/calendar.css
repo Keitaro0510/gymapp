@@ -28,9 +28,9 @@
   .cal-day.did { color: #fff; font-weight: 500; background: rgb(70 140 240 / .2); }
   .cal-day.today { box-shadow: inset 0 0 0 1.5px #cfe6ff; color: #fff; }
   .cal-day.sel { background: #fff; color: var(--color-ink); }
-  /* 水。i が高さ、中の ::before が傾き（めくると揺れる）を受け持つ */
+  /* 水。i が高さ、中の b が傾き（めくると揺れる。month.tsx が書く）を受け持つ */
   .cal-day i { position: absolute; inset: 0; z-index: -1; transform: translateY(var(--y)); transition: transform .75s var(--ease-out), opacity .2s; }
-  .cal-day i::before { content: ""; position: absolute; inset: 0 -30% -60%; border-radius: 42% 48% 0 0 / 6% 9% 0 0; background: linear-gradient(#3a82e6, #1a55bd 62%); transform: rotate(var(--tilt, 0deg)); transform-origin: 50% 0; }
+  .cal-day i > b { position: absolute; inset: 0 -30% -60%; border-radius: 42% 48% 0 0 / 6% 9% 0 0; background: linear-gradient(#3a82e6, #1a55bd 62%); transform-origin: 50% 0; }
   .cal-day.sel i { opacity: 0; }
   /* 見えている月だけ、日付の順に水を注ぐ */
   .cal-grid .cal-day i { transition-delay: calc(var(--i) * 13ms), 0s; }
@@ -38,8 +38,7 @@
   .cal-grid[data-on] .cal-day i { animation: pour .75s var(--ease-out) calc(var(--i) * 13ms) backwards; }
   @keyframes pour { from { transform: translateY(100%); } }
 
-  /* 表の下の段。週の数が少ない月は、その分だけ上に寄せる（--rows は、めくっている間なめらかに変わる） */
-  .cal-lower { transform: translateY(calc((var(--rows, 6) - 6) * (var(--cell) + 3px))); }
+  /* 表の下の段（.cal-lower）は、週の数が少ない月では、その分だけ上に寄る（month.tsx が、めくるのに合わせて書く） */
   .cal-day-panel { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--color-line); animation: rise .28s var(--ease-out); }
 
   /* いちばん下の、一覧への行 */

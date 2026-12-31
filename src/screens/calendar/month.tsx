@@ -22,7 +22,7 @@ export class MonthPager {
   width = 390;
   range: readonly [number, number] = [0, 0];
   onPage: (i: number) => void = () => {};
-  /** 水の傾き（度）を受ける所 */
+  /** 丸の水を探す所（月の表） */
   water: HTMLElement | null = null;
 
   constructor(start: number) {
@@ -59,7 +59,9 @@ export class MonthPager {
     const s = spring({ x: this.slosh.x, v: this.slosh.v + Math.max(-260, Math.min(260, push)) }, 0, dt, 110, 5.5);
     const calm = Math.abs(s.x) < .05 && Math.abs(s.v) < .6;
     this.slosh = calm ? { x: 0, v: 0 } : { x: Math.max(-16, Math.min(16, s.x)), v: s.v };
-    this.water?.style.setProperty('--tilt', `${this.slosh.x.toFixed(2)}deg`);
+    // 見えている月の水だけを、1つずつ傾ける（変数で配ると、表の全部の見た目を計算し直すことになって重い）
+    const turn = this.slosh.x ? `rotate(${this.slosh.x.toFixed(2)}deg)` : '';
+    for (const el of this.water?.querySelectorAll<HTMLElement>('.cal-grid[data-on] i > b') ?? []) el.style.transform = turn;
     return !calm;
   }
 }
@@ -112,7 +114,7 @@ const MonthGrid = memo(function MonthGrid({ month, on, today, selected, book, pa
             style={{ gridColumnStart: k ? undefined : lead + 1, '--y': `${((1 - (.25 + .6 * level)) * 100).toFixed(1)}%`, '--i': k } as CSSProperties}
             aria-pressed={key === selected} aria-label={`${dateText(date)}${key === today ? '、今日' : ''}${said}`} onClick={() => onPick(key)}
           >
-            {list && <i />}<u>{k + 1}</u>
+            {list && <i><b /></i>}<u>{k + 1}</u>
           </button>
         );
       })}
@@ -137,7 +139,8 @@ export function MonthBody({ pager, month, setMonth, book, onList }: { pager: Mon
   useLayoutEffect(() => {
     const box = area.current;
     if (!box) return;
-    const measure = (): void => { pager.width = box.clientWidth; pager.swipe.wake(); };
+    let row = 0; // 1週の高さ（px）
+    const measure = (): void => { pager.width = box.clientWidth; row = (strip.current?.clientHeight ?? 0) / 6; pager.swipe.wake(); };
     measure();
     const size = new ResizeObserver(measure);
     size.observe(box);
@@ -147,7 +150,7 @@ export function MonthBody({ pager, month, setMonth, book, onList }: { pager: Mon
       if (strip.current) strip.current.style.transform = `translate3d(${(-(x - pager.origin) * 100).toFixed(3)}%,0,0)`;
       // 週の数（4〜6行）の差の分だけ、下の段を上下させる
       const a = Math.floor(x), t = x - a, rows = weekRows(a) * (1 - t) + weekRows(a + 1) * t;
-      lower.current?.style.setProperty('--rows', rows.toFixed(3));
+      if (lower.current) lower.current.style.transform = `translateY(${((rows - 6) * row).toFixed(2)}px)`;
     });
     const hello = setTimeout(() => pager.shake(70), 420); // 開いたとき、注いだ水が少し揺れる
     return () => { off(); unfollow(); size.disconnect(); clearTimeout(hello); pager.water = null; };

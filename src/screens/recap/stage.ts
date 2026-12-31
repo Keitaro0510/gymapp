@@ -97,9 +97,11 @@ export class Stage {
   }
 
   private put(el: HTMLElement, d: number): void {
+    const shown = Math.abs(d) < .64;
+    if (!shown && el.style.visibility === 'hidden') return; // 見えていない間は、書き換えない
     el.style.setProperty('--d', d.toFixed(4));
     el.style.opacity = Math.max(0, 1 - Math.abs(d) * 1.55).toFixed(3);
-    el.style.visibility = Math.abs(d) < .64 ? 'visible' : 'hidden';
+    el.style.visibility = shown ? 'visible' : 'hidden';
   }
 
   private draw({ x, v }: Motion, dt: number): boolean {

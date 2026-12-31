@@ -36,7 +36,7 @@ const HistoryRow = memo(function HistoryRow({ workout: w, level, twice, partsByN
   const at = new Date(w.date), names = [...groupByExercise(w.sets).keys()], parts = partsText(w.sets, partsByName), total = volume(w);
   return (
     <button type="button" className="hist-row" onClick={() => onOpen(w.id)}>
-      <span className="cal-day did" style={{ '--y': `${((1 - (.25 + .6 * level)) * 100).toFixed(1)}%` } as CSSProperties}><i /><u>{at.getDate()}</u></span>
+      <span className="cal-day did" style={{ '--y': `${((1 - (.25 + .6 * level)) * 100).toFixed(1)}%` } as CSSProperties}><i><b /></i><u>{at.getDate()}</u></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-16 font-semibold">{parts || names[0] || 'セットなし'}</span>
         <span className="block truncate text-13 text-mist">{weekdayText(at)}{twice ? ` ${timeText(at)}` : ''}　{names.join('、')}</span>
