@@ -59,7 +59,7 @@ export function nextTarget(
     reason,
   });
   const all = reps.length > 1 ? '全部' : '', each = reps.length > 1 ? 'ずつ' : '';
-  const oneMore = `前回 ${reps.join('・')}回。あと1回${each}`;
+  const oneMore = `前回 ${reps.join('・')}回。${reps.every(n => n === least) ? `あと1回${each}` : '少ないセットをあと1回'}`;
 
   // 間が空いたら、その1回だけ軽く。前の回も同じくらい空いていて、それでも全部できていたなら、ふつうに進む（3週に1回の種目が、下がり続けないように）
   const gap = daysBetween(last.date, now);
@@ -101,7 +101,7 @@ export function nextTarget(
   }
   const lastRpe = rpeValue(last.working.filter(s => s.kg === kg).pop()?.rpe);
   if (least >= band.hi && lastRpe !== null && lastRpe >= ALL_OUT_RPE) {
-    return target(kg, Math.min(least, band.top), `前回は最後がぎりぎり（RPE ${lastRpe}）だったので、もう一度`);
+    return target(kg, Math.min(least, band.top), `前回は最後がぎりぎり（きつさ ${lastRpe}）だったので、もう一度`);
   }
   if (least >= band.top) {
     const heavier = round2(kg + step);

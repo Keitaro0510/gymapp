@@ -213,7 +213,7 @@ test.describe('メニューを組む', () => {
     await expect(page.locator('.menu-swap')).toHaveCount(0);
     expect(await names()).not.toContain(last);
     expect(Number(await sheet(page).locator('.menu-total .num').textContent())).toBeLessThan(Number(minutes));
-    await page.getByRole('button', { name: '元に戻す' }).click();
+    await page.getByRole('button', { name: '元にもどす' }).click();
     await expect.poll(names).toContain(last);
 
     const chosen = await names();
@@ -352,7 +352,7 @@ test('年末年始は、年のふり返りを開ける', async ({ page, context 
   await open(page);
   await expect(range(page, '回復')).toBeChecked(); // 今週の記録がなければ、回復の体
   await scrollDown(page);
-  await page.getByRole('button', { name: /2026.*この1年のふり返り/ }).click();
+  await page.getByRole('button', { name: '2026年のふり返り' }).click();
   await expect(page.locator('.page')).toBeVisible();
 });
 

@@ -375,7 +375,7 @@ test.describe('レスト', () => {
 
   test('残りは時刻の差で出る。＋30秒・終わり・終わってからの時間', async ({ page }) => {
     await openWith(page, { plan: [item('ラットプルダウン', 45, 8, 3)], ex: 'ラットプルダウン' }, { tab: 'log' });
-    await press(page, '休憩の長さ 2:30');
+    await press(page, 'レストの長さ 2:30');
     await expectTidy(page);
     await page.getByRole('button', { name: '1:30', exact: true }).click();
     await record(page);

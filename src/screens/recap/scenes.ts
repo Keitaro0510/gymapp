@@ -174,7 +174,6 @@ export function makeStory(workouts: readonly Workout[], partsByName: PartsByName
     const { levels, primary } = liftLevels(top.name, partsByName);
     return { name: top.name, sets: top.sets, side: primary ? sideOf(primary) : 'front' as Side, levels, shot: closeUp(primary) };
   })() : null;
-  const max = r.muscles[0]?.share ?? 0;
 
   const scenes: SceneKind[] = ['cover', 'days'];
   if (r.sets) scenes.push(r.volume > 0 ? 'weight' : 'reps');
@@ -193,7 +192,7 @@ export function makeStory(workouts: readonly Workout[], partsByName: PartsByName
     repsNotes: [`${int(r.sets)}セット。すべて自重`],
     growth, most,
     muscles: r.muscles.map(m => ({ id: m.muscle, label: MUSCLE_LABEL[m.muscle], percent: Math.round(m.share * 100) })),
-    muscleLevels: Object.fromEntries(r.muscles.map(m => [m.muscle, max > 0 ? m.share / max : 0])),
+    muscleLevels: r.levels,
     replay: { frames, first, last, final: bright(effortLevels(workouts, partsByName, first, r.end)), week: weekHeights(frames) },
   };
 }

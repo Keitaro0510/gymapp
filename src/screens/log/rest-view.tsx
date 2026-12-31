@@ -47,7 +47,7 @@ export function RestWater({ rest }: { rest: Rest | null }) {
 /** 残りの大きな数字 */
 export function Countdown({ endsAt }: { endsAt: number }) {
   const text = countdownText(endsAt - useSeconds(endsAt));
-  return <span className="log-count"><b className="num" role="timer" aria-label={`休憩の残り ${text}`} data-length={text.length}>{text}</b></span>;
+  return <span className="log-count"><b className="num" role="timer" aria-label={`レストの残り ${text}`} data-length={text.length}>{text}</b></span>;
 }
 
 /** 残り（小さく）。休憩のまま、数字を直しているとき */
