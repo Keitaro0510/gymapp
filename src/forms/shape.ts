@@ -2,7 +2,7 @@
 import { BALL_ROWS } from './balls.ts';
 import { CENTER_JOINTS, REST_AXES, REST_LEFT } from './skeleton.ts';
 import type { CenterJoint, JointName, Vec3 } from './skeleton.ts';
-import { add, flip, norm, scale } from './math.ts';
+import { add, clamp, flip, norm, scale } from './math.ts';
 import type { Rig } from './rig.ts';
 
 /** 皮ふの1点が、どの関節にどれだけ付いて動くか（合計 1） */
@@ -30,4 +30,19 @@ export function skinPoint(rig: Rig, rest: Vec3, weights: Weights): Vec3 {
   let x = 0, y = 0, z = 0;
   for (const [j, w] of weights) { const p = rig.at(j, rest); x += p[0] * w; y += p[1] * w; z += p[2] * w; }
   return [x, y, z];
+}
+
+/**
+ * いまの姿勢の、球の真ん中と半径。関節を曲げると、2つの骨に付く皮ふは内へ縮む（回転を足して割るため）ので、球も同じだけ縮める。
+ * 縮まないままだと、座ったお尻や上げた肩の球が、皮ふより 3cm ほど外に出る
+ */
+export function ballsOf(rig: Rig): { ball: Ball; p: Vec3; r: number }[] {
+  return BALLS.map(ball => {
+    let s = 0;
+    for (const [a, x] of ball.weights) for (const [b, y] of ball.weights) {
+      const p = rig.rot(a), q = rig.rot(b), d = p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3];
+      s += x * y * d * d;
+    }
+    return { ball, p: skinPoint(rig, ball.rest, ball.weights), r: ball.r * Math.sqrt(clamp(2 * s - 1, 0, 1)) };
+  });
 }
