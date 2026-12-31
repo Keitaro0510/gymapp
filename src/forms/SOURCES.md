@@ -54,7 +54,7 @@
 
 ### ベントオーバーロウ
 - https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-1 … 順手で、手は肩幅より広く。足は肩幅、膝は軽く曲げる。お尻から倒れて、背骨は自然なまま。胸の下〜おなかの上へ引く。胴の角度と膝の角度は、動く間変えない
-- https://www.unmc.edu/cfhl/_documents/barbell_row_transcript.txt … 胴を前へ 40〜60 度に倒し、背中は平ら。手は肩のすぐ外。肘を後ろへ引いて、おなかの上のほうに触れるまで。胸を上下させない。目は少し前の床。腕が伸びきるまで下ろす
+- https://www.unmc.edu/cfhl/_documents/barbell_row_transcript.txt … 胴を前へ 40〜60 度に倒し、背中は平ら。手は肩のすぐ外。肘を後ろへ引いて、おなかの上のほうに触れるまで。胸を上下させない。目は少し前の床。腕が伸びきるまで下ろす（バーの前後の位置は、どちらの資料にも数字がないので、体と 60kg のバーを合わせた重心が、動く間ずっと足の裏の真ん中のあたりに残る所を計算して決めた）
 
 ### ワンハンドダンベルロウ
 - https://www.acefitness.org/resources/everyone/exercise-library/126/single-arm-row/ … ダンベルと反対の手と膝を、ベンチに置く。手は肩の真下、膝は股関節の真下。背中は平らで、頭は背骨の線の上。腕を体の近くに保ち、胴をひねらずに引く
