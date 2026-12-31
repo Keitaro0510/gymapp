@@ -44,8 +44,10 @@ export const LIMIT = {
 } as const;
 
 /**
- * 関節の、人に無理のない範囲。整形外科の標準（関節可動域表示ならびに測定法 2022年改訂・AAOS）をもとに、
- * 種目を測った論文で標準をこえる所だけ広げた（出典の一覧は README.md）。
+ * 関節の、人に無理のない範囲。整形外科の標準をもとに、種目を測った論文で標準をこえる所だけ広げた。
+ * - 標準: 関節可動域表示ならびに測定法（2022年4月改訂） https://www.jarm.or.jp/member/document/kadou/03.pdf ・AAOS などの参考値 https://www.jarm.or.jp/member/document/kadou/04.pdf
+ * - バックスクワットの股と膝: https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2024.1454309/full
+ * - ディップの肩: https://www.mdpi.com/1660-4601/19/21/14390 ・体重をかけた足首: https://pubmed.ncbi.nlm.nih.gov/30321953/
  * [いまの値, 下の限り, 上の限り, 下をこえたときの言葉, 上をこえたときの言葉]
  */
 type Range = readonly [value: number, lo: number, hi: number, low: string, high: string];
