@@ -30,6 +30,10 @@
 - https://www.acefitness.org/resources/everyone/exercise-library/19/chest-press/ … 肩甲骨を下げて寄せ、頭・肩・お尻・足は付けたまま。手のひらは前、手首はまっすぐ。胸の真ん中へ向けて、少し外へ広がりながら下ろす。腰は反らせない
 - https://www.unmc.edu/cfhl/_documents/dumbbell_bench_press_transcript.txt … 足の裏は床。ダンベルを斜め（約45度）に傾けて、胸までゆっくり下ろす。上へ押して腕を伸ばし、上でダンベルどうしをぶつけない
 
+### ダンベルフライ
+- https://www.acefitness.org/resources/everyone/exercise-library/21/lying-chest-fly/ … 肩甲骨を下げて寄せる。手は肩幅で、手のひらは向かい合う。肘を少し曲げたまま、大きな弧で、ダンベルが肩か胸の高さに来るまで開く。手首はまっすぐ
+- https://www.jssm.org/jssm-19-645.xml-Fulltext … ベンチプレスとダンベルフライをくらべた大学の研究。肘の内側の角度は、いちばん下で150〜160度、上げ下げの間もほぼ同じに保つ（26度の曲げを選んだ）。頭・肩・お尻を台に付け、膝は約90度
+
 ## 背中
 
 ### ラットプルダウン
