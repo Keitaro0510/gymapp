@@ -3,13 +3,13 @@
 // 1つの器具の中で、見た目の同じ部品は1つのメッシュにまとめる（描く回数を減らす）
 import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3, Vector4 } from 'three';
 import type { Gear, Look, Part, Rod } from './gear.ts';
-import { jointIndex, restFrame } from './rig.ts';
+import { jointIndex } from './rig.ts';
 import type { JointName, RigFrame, Vec3 } from './skeleton.ts';
 
 export interface PropsView {
   readonly object: Group;
-  /** 器具を、この形・この場所にする（毎フレーム呼んでよい。形が同じなら、動かすだけ）。frame = 体の形（rig.frame）。重りや柱が、体の手前に重なった所だけ透ける（省くと、立った形とみなす） */
-  update(gear: readonly Gear[], frame?: RigFrame): void;
+  /** 器具を、この形・この場所にする（毎フレーム呼んでよい。形が同じなら、動かすだけ）。frame = 体の形（rig.frame）。重りや柱は、この体の手前に重なった所だけ透ける */
+  update(gear: readonly Gear[], frame: RigFrame): void;
   dispose(): void;
 }
 
@@ -166,7 +166,6 @@ const samePlace = (a: Part, b: Part): boolean => (a.shape === 'rod' && b.shape =
 export function createProps(): PropsView {
   const object = new Group(), uBones = { value: BONES.flatMap(([, , r]) => [new Vector4(0, 0, 0, r), new Vector4()]) }, materials = new Map<string, ShaderMaterial>();
   const follow = ({ p }: RigFrame): void => BONES.forEach(([a, b], i) => [a, b].forEach((j, k) => { const n = jointIndex(j) * 3, to = uBones.value[i * 2 + k]!; to.set(p[n]!, p[n + 1]!, p[n + 2]!, to.w); }));
-  follow(restFrame());
   const material = (p: Part): ShaderMaterial => {
     const key = seen(p), f = FINISH[p.look], glass = f.fill < 1, ghost = !!(p.ghost || p.veil);
     let m = materials.get(key);
@@ -202,12 +201,13 @@ export function createProps(): PropsView {
   return {
     object,
     update(gear, frame) {
-      if (frame) follow(frame);
+      follow(frame);
       items.splice(gear.length).forEach(clear);
       gear.forEach((g, i) => {
         let item = items[i];
         if (!item || (item.parts !== g.parts && !sameKinds(item.parts, g.parts))) { if (item) clear(item); item = items[i] = build(g.parts, false); }
-        else if (item.parts !== g.parts) {
+        else if (item.parts === g.parts) item.changed = false; // 種目を替えただけで、続けては変わっていない
+        else {
           if (item.loose) place(item.group, g.parts);
           else if (!g.parts.every((p, k) => samePlace(p, item!.parts[k]!))) { clear(item); item = items[i] = { ...build(g.parts, item.changed), changed: true }; }
           item.parts = g.parts;

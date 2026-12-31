@@ -2,7 +2,7 @@
 // 角度は度。左右とも同じ言い方の値になる（右は、左右を入れかえて左として測る）
 import { REST_AXES, REST_LEFT } from './skeleton.ts';
 import type { JointName, Quat, SideJoint, Vec3 } from './skeleton.ts';
-import { add, angleBetween, clamp, cross, dot, flip, lerp, norm, qAxis, qBetween, qFlip, qInv, qMul, qRot, qTwist, scale, sub, DEG } from './math.ts';
+import { across, add, angleBetween, clamp, cross, dot, flip, norm, qAxis, qBetween, qFlip, qInv, qMul, qRot, qTwist, scale, sub, DEG } from './math.ts';
 import { REST_OUT, shoulderLift } from './rig.ts';
 import type { Rig, SideName } from './rig.ts';
 
@@ -38,7 +38,7 @@ export interface LegAngles {
   footTwist: number;
 }
 export interface TrunkAngles {
-  /** 胴の傾き（左右の股関節の真ん中 → 肩の真ん中）。0 = まっすぐ立つ、90 = うつ伏せ、−90 = あおむけ */
+  /** 胴の傾き（左右の股関節の真ん中 → 胸の、肩の高さの所。肩甲骨を動かしても変わらない）。0 = まっすぐ立つ、90 = うつ伏せ、−90 = あおむけ */
   lean: number;
   /** 背骨: 丸める＋・左へ曲げる＋・左へひねる＋ */
   spine: number;
@@ -54,6 +54,8 @@ export interface Angles { trunk: TrunkAngles; arm: Record<SideName, ArmAngles>; 
 const asin = (x: number): number => Math.asin(clamp(x, -1, 1)) / DEG;
 const atan2 = (y: number, x: number): number => Math.atan2(y, x) / DEG;
 const FLEX: Vec3 = scale(norm(REST_AXES.elbow), -1);
+/** 手の軸（rig.ts と同じく、親指の側をもとに、直角にそろえる） */
+const THUMB = norm(REST_AXES.handAcross), FINGERS = across(REST_AXES.handAlong, THUMB)!, PALM = cross(FINGERS, THUMB);
 const ARM0 = norm(sub(REST_LEFT.fore, REST_LEFT.arm)), BEND0 = norm(cross(FLEX, ARM0));
 const THIGH0 = norm(sub(REST_LEFT.shin, REST_LEFT.thigh));
 const TOE0: Vec3 = [Math.sin(REST_OUT * DEG), 0, Math.cos(REST_OUT * DEG)], OUT0: Vec3 = [TOE0[2], 0, -TOE0[0]];
@@ -83,7 +85,7 @@ export function anglesOf(rig: Rig): Angles {
     const chest = rot('chest'), arm = from(chest, of('arm')), h = qRot(arm, ARM0), bend = qRot(arm, BEND0), easy = easyBend(h);
     const blade = from(chest, of('clav')), tip = qRot(blade, sub(REST_LEFT.arm, REST_LEFT.clav)), tip0 = sub(REST_LEFT.arm, REST_LEFT.clav);
     const fore = qRot(qInv(of('hand')), norm(sub(pos('hand'), pos('fore')))); // 前腕の向きを、手の座標で見る
-    const along = dot(fore, norm(REST_AXES.handAlong)), palm = dot(fore, norm(REST_AXES.handPalm)), thumb = dot(fore, norm(REST_AXES.handAcross));
+    const along = dot(fore, FINGERS), palm = dot(fore, PALM), thumb = dot(fore, THUMB);
     const thigh = from(rot('pelvis'), of('thigh')), t = qRot(thigh, THIGH0);
     const up = qRot(qInv(of('foot')), norm(sub(pos('shin'), pos('foot')))); // すねの向きを、足の座標で見る
     return {
@@ -100,7 +102,7 @@ export function anglesOf(rig: Rig): Angles {
   };
   const L = side('L'), R = side('R'), pelvis = rig.rot('pelvis'), chest = rig.rot('chest');
   const [spine, tilt, twist] = bends(qMul(qInv(pelvis), chest)), [neck, neckSide, look] = bends(qMul(qInv(chest), rig.rot('head')));
-  const hips = sub(rig.pos('thighL'), rig.pos('thighR')), line = sub(lerp(rig.pos('armL'), rig.pos('armR'), 0.5), rig.pos('pelvis'));
+  const hips = sub(rig.pos('thighL'), rig.pos('thighR')), line = sub(rig.at('chest', [0, REST_LEFT.arm[1], REST_LEFT.arm[2]]), rig.pos('pelvis'));
   const front = norm(cross([hips[0], 0, hips[2]], [0, 1, 0]));
   return { trunk: { lean: atan2(dot(line, front), line[1]), spine, side: tilt, twist, neck, neckSide, look }, arm: { L: L.arm, R: R.arm }, leg: { L: L.leg, R: R.leg } };
 }
