@@ -21,7 +21,7 @@ const SYMMETRIC = {
   バーベル: barbell(), 腰の筒つきのバーベル: barbell([0, 0, 0], { pad: true }), EZバー: ezBar(), ダンベル: dumbbell(), ケーブルのバー: cableBar([0, 0, 0]), ラットのバー: latBar([0, 0, 0]), 狭い取っ手: closeGrip([0, 0, 0]), 片手の取っ手: handle([0, 0, 0], [1, 0, 0], [0, 0, 1]),
   ローラー: abWheel([0, 0, 0]), 平らなベンチ: bench(), 斜めのベンチ: bench({ back: 30 }), 椅子: bench({ back: 80 }), 台: step([0, 0.2, 0]), カーフレイズの台: calfBlock(), マット: mat(), 丸いパッド: roller([0, 0, 0]), 平たいパッド: pad([0, 0, 0], [0, 1, 0]), 握り: grip([0, 0, 0], [1, 0, 0]),
   足の板: footPlate([0, 0, 0], [0, 1, 0], [0, 0, 1]), 重りの束: stack([0, 0, 0]), 持ち上がる重り: weight([0, 0, 0], 0.2), ケーブルの柱: cableTower([0, 1.2, 0]), ラットプルダウンの台: latMachine({ seat: 0.42, thigh: { y: 0.59, z: 0.25 }, pulley: [0, 2.1, 0.2] }),
-  スミスの柱: smithRack(0), スミスのバー: smithBar([0, 0, 0]), 懸垂の棒: pullUpBar(), ディップの棒: dipBars(),
+  スミスの柱: smithRack(0, { top: 1.3, low: 0.8 }), スミスのバー: smithBar([0, 0, 0]), 懸垂の棒: pullUpBar(), ディップの棒: dipBars(),
 };
 /** 部品の、置いたあとの角や端の点 */
 const corners = p => (p.shape === 'rod' ? [p.from, p.to] : [-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z => add(p.at, qRot(p.q ?? IDENTITY, [(x * p.size[0]) / 2, (y * p.size[1]) / 2, (z * p.size[2]) / 2]))))));
@@ -59,7 +59,7 @@ test('本物の寸法: バーの長さと太さ・重りの直径・ベンチの
   near(widthOf(placed(smithBar([0, 1, 0]))), 2.1, 1e-9, 'スミスのバー'); near(widthOf(placed(ezBar([0, 1, 0]))), 1.2, 1e-9, 'EZバー');
   const top = g => Math.max(...placed(g).filter(p => p.look === 'pad').flatMap(p => corners(p).map(c => c[1])));
   near(top(bench()), 0.43, 1e-9, '平らなベンチの高さ'); near(top(crossBench()), 0.43, 1e-9, '横向きのベンチの高さ'); near(top(step([0, 0.3, 0])), 0.3, 1e-9, '台の高さ');
-  for (const g of [bench(), bench({ back: 30 }), bench({ back: 80 }), crossBench({ height: 0.4 }), calfBlock(), stack([0, 0, 0]), smithRack(0), pullUpBar(), dipBars()]) {
+  for (const g of [bench(), bench({ back: 30 }), bench({ back: 80 }), crossBench({ height: 0.4 }), calfBlock(), stack([0, 0, 0]), smithRack(0, { top: 1.3, low: 0.8 }), pullUpBar(), dipBars()]) {
     const low = Math.min(...placed(g).flatMap(p => corners(p).map(c => c[1])));
     near(low, 0.02, 0.031, `${g.name} は床に立つ`);
   }
@@ -116,6 +116,17 @@ test('床の棒: 枠・ベンチ・柱の床の棒は、足にも、ほかの器
   }
 });
 
+test('スミスの柱: いちばん低いバーのすぐ下にセーフティ、始めのバーのすぐ後ろに、フックを掛けるピンがある', async () => {
+  for (const id of ['incline-smith-press', 'smith-shoulder-press']) {
+    const { at } = await loadMove(id), gears = [0, 0.25, 0.5, 0.75, 1].map(u => poseAt(at, u).gear), left = (g, name) => placed(g.find(x => x.name === name)).filter(p => corners(p).every(c => c[0] > 0));
+    const rack = left(gears[0], 'スミスの柱'), stop = rack.find(p => p.look === 'pad'), slides = gears.map(g => left(g, 'スミスのバー').find(p => p.r === 0.03)); // 柱に沿ってすべる金具
+    const gap = Math.min(...slides.map(p => Math.min(p.from[1], p.to[1]))) - (stop.at[1] + stop.size[1] / 2);
+    assert.ok(gap > 0 && gap < 0.02, `${id}: セーフティまで ${gap}`); near(stop.at[0], slides[0].from[0], 1e-9, 'バーの金具の真下'); near(stop.at[2], slides[0].from[2], 0.02, 'バーの金具の真下');
+    const hook = left(gears[0], 'スミスのバー').filter(p => p.round), pins = rack.filter(p => p.look === 'steel');
+    assert.ok(Math.min(...pins.flatMap(p => hook.map(h => distanceTo(h, lerp(p.from, p.to, 0.5))))) < 0.04, `${id}: フックの近くに、ピンがない`);
+  }
+});
+
 // ---------- マシン ----------
 
 const MACHINES = { レッグエクステンション: legExtension(), レッグカール: legCurl(), レッグプレス: legPress(), チェストプレス: chestPress(), ペックデックフライ: pecDeck(), マシンラテラルレイズ: lateralRaise() };
@@ -147,7 +158,7 @@ test('動かすだけのときは、形を作り直さない（parts が同じ�
   const made = at => [barbell(at), barbell(at, { pad: true }), ezBar(at, qAxis([1, 0, 0], at[1] * 90)), dumbbell(at, [1, at[1], 0]), cableBar(at), latBar(at), closeGrip(at, [0, at[1], 1]), handle(at, [1, at[1], 0], [0, 0, 1]), abWheel(at), smithBar(at), grip(at, [1, at[1], 0]), roller(at, [1, at[1], 0]), pad(at, [0, at[1], 1]), footPlate(at, [0, 1, at[1]], [0, 0, 1]), weight(at, at[1])];
   made([0, 0, 0]).forEach((g, i) => assert.equal(g.parts, made(AT)[i].parts, g.name));
   const seat = rowSeat(), station = cableStation(seat.pulley, [0, 1, 0.6]);
-  const moves = { ...Object.fromEntries(Object.entries(MACHINES).map(([k, m]) => [k, u => poseAt(m.at, u).gear])), ケーブル: u => [...seat.gear, ...station([0, 1, 0.6 - 0.4 * u])], バーベル: u => [barbell([0, 1 + u, 0])], ベンチ: () => [bench({ back: 30 })], スミス: u => [smithRack(0.2), smithBar([0, 1 + u, 0.2])] };
+  const moves = { ...Object.fromEntries(Object.entries(MACHINES).map(([k, m]) => [k, u => poseAt(m.at, u).gear])), ケーブル: u => [...seat.gear, ...station([0, 1, 0.6 - 0.4 * u])], バーベル: u => [barbell([0, 1 + u, 0])], ベンチ: () => [bench({ back: 30 })], スミス: u => [smithRack(0.2, { top: 1, low: 1 }), smithBar([0, 1 + u, 0.2])] };
   for (const [name, at] of Object.entries(moves)) {
     const a = at(0), b = at(1);
     assert.deepEqual(a.map(g => g.name), b.map(g => g.name), name);

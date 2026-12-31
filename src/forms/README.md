@@ -625,7 +625,7 @@ node tools/forms/sheet.mjs --gear=fit フェイスプル --us=0,1 --out=…  # �
 | `ezBar(at, q)` | `q` 回転。握る所が斜めなので、前腕と一緒に回す | 『EZバー』長さ 1.2。握る所は `EZ_GRIP.wide`（手の間 0.33）と `EZ_GRIP.narrow`（0.25）。それぞれ、バーの真ん中からの `x`・`y` と、下から握るときの `thumb` | EZバーカール・スカルクラッシャー | 例 F2・F3 |
 | `dumbbell(at, 棒の向き, name)` | 棒の向き = 手の `thumb` | 『ダンベル』長さ 0.29・握る幅 0.13 | ワンハンドダンベルロウ | `gear: rig => [dumbbell(rig.arm.L.grip, rig.arm.L.thumb)]` |
 | `dumbbells`（`motion.ts`） | | 『左のダンベル』『右のダンベル』 | 両手のダンベルの種目 | `gear: dumbbells`・`gear: rig => [flat, ...dumbbells(rig)]` |
-| `smithBar(at)` | 前後の位置は `smithRack` と同じにして、上下だけ動かす | 『スミスのバー』長さ 2.1・握れる幅 1.16 | スミスインクラインプレス・スミスショルダープレス | 下の例 1 |
+| `smithBar(at)` | 前後の位置は `smithRack` と同じにして、上下だけ動かす | 『スミスのバー』長さ 2.1・握れる幅 1.16。柱のピンに掛けるフックが付く | スミスインクラインプレス・スミスショルダープレス | 下の例 1 |
 | `cableBar(at, 0.5)` | 2つめは長さ | 『ケーブルのバー』。ケーブルは `at` の 0.05 上につなぐ | トライセプスプレスダウン | 下の例 2 |
 | `latBar(at)` | | 『ラットバー』長さ 1.2（まっすぐな所は 0.92。その外は下へ曲がる）。ケーブルは 0.06 上 | ラットプルダウン | `moves/lat-pulldown.ts` |
 | `closeGrip(at, ケーブルの方, 0.13)` | `at` 両手の真ん中。3つめは両手の間 | 『取っ手』縦に握る棒2本。ケーブルは `at` からケーブルの方へ 0.165 | シーテッドロウ・スタンディングケーブルロウ | 例 A3 |
@@ -649,7 +649,7 @@ node tools/forms/sheet.mjs --gear=fit フェイスプル --us=0,1 --out=…  # �
 |---|---|---|---|---|
 | `pullUpBar(2.3, 0)` | 棒の高さ・前後 | 『懸垂の棒』太さ 32mm（手の `r: 0.016`）・握れる幅 1.24 | 懸垂 | 例 E |
 | `dipBars(1.3, 0.56, 0)` | 棒の高さ・2本の間・前後 | 『ディップの棒』太さ 36mm。左手は `{ grip: [0.28, 1.3, 0], thumb: [0, 0, 1], r: 0.018, … }` | チェストディップ | `dipBars(H, 0.54)` |
-| `smithRack(z, 2.15)` | バーの通る前後の位置・高さ | 『スミスの柱』 | スミスの2種目 | 下の例 1 |
+| `smithRack(z, { top, low }, 2.15)` | バーの通る前後の位置・バーの始めの高さ `top` と、いちばん低い高さ `low`・柱の高さ | 『スミスの柱』。`low` のすぐ下に、バーを止めるセーフティ、`top` のすぐ後ろに、フックを掛けるピンが付く（1人で使うときの安全の要なので、`top` と `low` は、かならずバーの道から渡す） | スミスの2種目 | 下の例 1 |
 | `latMachine({ seat, thigh: { y, z }, pulley, column })` | `seat` 座面の高さ。`thigh` ももを押さえるパッドの、下の高さと前後。`pulley` 上の滑車。`column` 柱の前後（省くと `thigh.z + 0.42`） | 『マシン』。`seat` お尻の面・`stack` 重りの束の場所（持ち上がる分は `weight(M.stack, 高さ)`） | ラットプルダウン | `moves/lat-pulldown.ts` |
 | `cableTower(滑車, 柱のある方, 2.25)` | | 『ケーブルの柱』 | （`cableStation` の中で使う） | |
 
@@ -672,7 +672,7 @@ node tools/forms/sheet.mjs --gear=fit フェイスプル --us=0,1 --out=…  # �
 // 例 1: スミスマシン。柱は、バーを下ろす所の前後に合わせる。バーは上下だけに動く
 const seat = bench({ back: 30 }), body = sitOn(seat, { spine: -10, neck: 4 }), blades = { back: 16, up: -4 };
 const grips = (bar: Vec3) => hold(bar, { width: 0.68, elbow: [0, -1, 0], wrist: 14 });
-const down = torso(body).at(SPOT.barOnCollar), up = reachTo(body, down, [0, 1, 0], grips, 9, blades), rack = smithRack(down[2]);
+const down = torso(body).at(SPOT.barOnCollar), up = reachTo(body, down, [0, 1, 0], grips, 9, blades), rack = smithRack(down[2], { top: up[1], low: down[1] });
 export const at: Motion = u => {
   const bar = mix(up, down, u);
   return { ...body, blades, legs: feet({ width: 0.5, z: body.hips[2] + 0.42, out: 18 }), arms: grips(bar), gear: [seat, rack, smithBar(bar)], touch: [{ part: 'back', gear: seat.name }, { part: 'hips', gear: seat.name }] };

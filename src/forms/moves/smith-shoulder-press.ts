@@ -8,7 +8,7 @@ const seat = bench({ back: 82 }), body = sitOn(seat, { spine: -8 }), blades = (u
 // 肘は、いつもバーの下。前腕が左右へ傾く分の半分は、手のひらの中でバーを斜めに渡して、手首を折らない
 const grip = (bar: Vec3, u: number) => hold(bar, { width: 0.63, elbow: [0.5, -1, 0.3], wrist: 12, thumb: [-1, keys(u, [[0, 0.15], [0.5, -0.1], [1, 0]]), 0] });
 const [, y, z] = torso(body).at(SPOT.shoulders), low: Vec3 = [0, y + 0.135, z + 0.135];
-const top = reachTo(body, low, [0, 1, 0], bar => grip(bar, 0), 9, blades(0)), rack = smithRack(low[2]);
+const top = reachTo(body, low, [0, 1, 0], bar => grip(bar, 0), 9, blades(0)), rack = smithRack(low[2], { top: top[1], low: low[1] });
 
 export const at: Motion = u => {
   const bar = mix(top, low, u);

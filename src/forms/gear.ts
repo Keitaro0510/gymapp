@@ -323,18 +323,22 @@ export function latMachine(opt: { seat: number; thigh: { y: number; z: number };
   };
 }
 
-/** スミスマシンの、2本の柱（バーは、これに沿ってまっすぐ上下する）。z は前後の位置 */
-export const smithRack = (z: number, height = 2.15): Gear => gear('スミスの柱', once(`スミスの柱${height}`, () => [...mirrorParts([
+/**
+ * スミスマシンの、2本の柱（バーは、これに沿ってまっすぐ上下する）。z は前後の位置、top はバーの始めの高さ、low はいちばん低い高さ。
+ * フックを掛けるピンが top のすぐ後ろに来て、バーを下で止めるセーフティが low のすぐ下に付く
+ */
+export const smithRack = (z: number, { top, low }: { top: number; low: number }, height = 2.15): Gear => gear('スミスの柱', once(`スミスの柱${[top, low, height]}`, () => [...mirrorParts([
   rod([SMITH_X, 0.05, 0], [SMITH_X, height, 0], 0.016, 'steel', { ghost: true }), strut([SMITH_X, 0.05, -0.11], [SMITH_X, height, -0.11], 0.06),
-  ...[0.45, 0.65, 0.85, 1.05, 1.25, 1.45, 1.65, 1.85].map(y => rod([SMITH_X, y, -0.08], [SMITH_X, y, -0.045], 0.009, 'steel', { ghost: true })), // 留め具を掛けるピン
+  ...[-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map(i => top + 0.015 + i * 0.2).filter(y => y > 0.35 && y < height - 0.12).map(y => rod([SMITH_X - 0.025, y, -0.11], [SMITH_X - 0.075, y, -0.11], 0.011, 'steel', { ghost: true })), // フックを掛けるピン
+  box([SMITH_X, low - 0.0985, -0.02], [0.085, 0.045, 0.16], 'dark', undefined, LEVER), box([SMITH_X, low - 0.07, 0.005], [0.075, 0.014, 0.09], 'pad', undefined, LEVER), // セーフティ（受けと、上のゴム）
   strut([SMITH_X, 0.03, -0.7], [SMITH_X, 0.03, 0.55], 0.06), box([SMITH_X, height, -0.055], [0.07, 0.06, 0.2], 'dark', undefined, { ghost: true }),
 ]), strut([-SMITH_X, height, -0.11], [SMITH_X, height, -0.11], 0.06), strut([-SMITH_X, 0.03, -0.67], [SMITH_X, 0.03, -0.67], 0.06)]), [0, 0, z]); // 後ろの床の棒は、立てた背もたれのベンチの後ろ脚より後ろ
 const SMITH_X = 0.62;
-/** スミスマシンのバー（長さ 2.1m）。柱につながる金具つき。at は真ん中 */
+/** スミスマシンのバー（長さ 2.1m）。柱に沿ってすべる金具と、柱のピンに掛けるフックつき（フックは、手首で回して外した形）。at は真ん中 */
 export const smithBar = (at: Vec3): Gear => put(SMITH_BAR, at);
 const SMITH_BAR = gear('スミスのバー', [
   rod([-0.58, 0, 0], [0.58, 0, 0], 0.014, 'steel', { hold: true }),
-  ...mirrorParts([rod([SMITH_X, -0.06, 0], [SMITH_X, 0.06, 0], 0.03, 'dark'), rod([0.58, 0, 0], [0.69, 0, 0], 0.02, 'steel'), rod([0.69, 0, 0], [0.705, 0, 0], 0.036, 'dark'), rod([0.705, 0, 0], [1.05, 0, 0], 0.025, 'steel'), rod([0.707, 0, 0], [0.755, 0, 0], PLATE_R, 'plate')]),
+  ...mirrorParts([...bent([[SMITH_X - 0.05, 0.01, -0.006], [SMITH_X - 0.05, 0.05, -0.034], [SMITH_X - 0.05, 0.054, -0.064], [SMITH_X - 0.05, 0.032, -0.082]], 0.008, 'steel', WIRE), rod([SMITH_X, -0.06, 0], [SMITH_X, 0.06, 0], 0.03, 'dark'), rod([0.58, 0, 0], [0.69, 0, 0], 0.02, 'steel'), rod([0.69, 0, 0], [0.705, 0, 0], 0.036, 'dark'), rod([0.705, 0, 0], [1.05, 0, 0], 0.025, 'steel'), rod([0.707, 0, 0], [0.755, 0, 0], PLATE_R, 'plate')]),
 ]);
 
 /** 懸垂の棒（柱つき）。height は棒の高さ、z は前後の位置 */
