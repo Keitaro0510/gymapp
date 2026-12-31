@@ -43,6 +43,10 @@
 - https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-4 … 指導者の資格試験の教材。背中を背もたれに付け、膝をマシンの軸に合わせ、太もも・すね・足は左右で平行、座面の横を握る。膝は伸ばすが固めない。間違いは、お尻が浮く・勢いをつける・重りを落とすように戻す
 - https://sportrxiv.org/index.php/server/preprint/download/407/853 … 股関節の角度を変えて10週間くらべた大学の研究（査読前の版）。背もたれを倒す（股関節の曲げ 40度）ほうが、立てる（90度）より、太もも前の真ん中の筋肉がよく育った。ふつうのマシンの形にそろえて、間の 67度にした。戻すのは2秒
 
+### レッグカール
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-4 … 指導者の資格試験の教材。座って背中を付け、足首をパッドに乗せ、膝をマシンの軸に合わせる。パッドを座面の下まで巻き込み、戻すときは膝を固めない。間違いは、お尻と腰が浮く
+- https://pmc.ncbi.nlm.nih.gov/articles/PMC7969179/ … 座る形とうつ伏せの形を12週間くらべた大学の研究。座る形（股関節の曲げ 90度）のほうが、うつ伏せ（30度）より、もも裏の筋肉が大きくなった（+14% と +9%）。膝は 0〜90度。ここでは座る形にした
+
 ## 肩
 
 ### ダンベルサイドレイズ

@@ -38,6 +38,13 @@ export const LEGS: readonly FormSource[] = [
     load: () => import('../moves/leg-extension.ts'),
   },
   {
+    id: 'leg-curl', label: 'レッグカール', aliases: ['シーテッドレッグカール', 'レッグカールマシン', 'マシンレッグカール', 'レッグカール（座って）', 'シーテッドレッグカールマシン'],
+    view: { yaw: 100, pitch: 4, zoom: 1 }, tempo: { out: 1.3, hold: 0.5, back: 2, rest: 0.3, work: 'out' },
+    cues: ['太ももを、パッドでしっかり押さえる', 'かかとを、お尻の下へ引き込む', '膝が伸びきる手前まで、ゆっくり戻す'],
+    mistakes: ['腰が反って、お尻が浮く', '途中までしか曲げない'],
+    load: () => import('../moves/leg-curl.ts'),
+  },
+  {
     id: 'deadlift', label: 'デッドリフト', aliases: ['バーベルデッドリフト', 'コンベンショナルデッドリフト', '床引きデッドリフト'],
     view: { yaw: 115, pitch: 10, zoom: 0.92 }, tempo: { out: 1.6, hold: 0.5, back: 1.8, rest: 0.8, work: 'out' },
     cues: ['バーを、すねに近づけて構える', '足で床を押して、引き始める', '背中は平らなまま、体に沿わせる'],
