@@ -21,7 +21,7 @@ export interface Machine {
 /** 動かす関節の角度（度） */
 export interface Range { from?: number; to?: number }
 
-const X: Vec3 = [1, 0, 0], Y: Vec3 = [0, 1, 0], Z: Vec3 = [0, 0, 1];
+const X: Vec3 = [1, 0, 0], Y: Vec3 = [0, 1, 0];
 const SEAT = 'シート', PRESS = 0.006; // PRESS = パッドが、皮ふを押す深さ
 const SEATED: readonly Touch[] = [{ part: 'back', gear: SEAT }, { part: 'hips', gear: SEAT }];
 /** 骨の線から皮ふまでの厚み（休めの姿勢の体を輪切りにして測った値）。すねは足首のすぐ上、太ももは膝の少し上、腕は肘 */

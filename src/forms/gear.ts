@@ -2,7 +2,7 @@
 // 1つの形を、描く（props.ts）のと、体との当たりを確かめる（check.ts）のとの両方に使う。
 // 座標は W（床が y=0、体の左が＋x、前が＋z。単位 m）。寸法は本物に合わせる
 import type { Quat, Vec3 } from './skeleton.ts';
-import { add, addScaled, cross, dist, dot, flip, len, lerp, norm, qAxis, qFlip, qFrame, qMul, qRot, scale, sub, DEG, IDENTITY } from './math.ts';
+import { add, addScaled, dist, dot, flip, len, lerp, norm, qAxis, qFlip, qFrame, qMul, qRot, scale, sub, DEG, IDENTITY } from './math.ts';
 
 /** 見た目。steel = 明るい金属（握る所）、dark = 暗い金属（枠・重り）、plate = 丸い重り（veil を書かなくても、体の手前でガラスになる）、pad = クッション、cable = 細いひも */
 export type Look = 'steel' | 'dark' | 'plate' | 'pad' | 'cable';

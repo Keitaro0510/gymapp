@@ -62,7 +62,7 @@ export const LEGS: readonly FormSource[] = [
   {
     id: 'deadlift', label: 'デッドリフト', aliases: ['バーベルデッドリフト', 'コンベンショナルデッドリフト', '床引きデッドリフト', 'デッドリフト（バーベル）', 'コンベンショナルデッド', '床引き'],
     view: { yaw: 115, pitch: 10, zoom: 0.92 }, tempo: { out: 1.6, hold: 0.5, back: 1.8, rest: 0.8, work: 'out' },
-    cues: ['バーを、すねに近づけて構える', '足で床を押して、引き始める', '背中は平らなまま、バーを体に沿わせる'],
+    cues: ['バーを、すねに近づけて構える', '足で床を押して、引き始める', '背中は平らに、バーは体に沿わせる'],
     mistakes: ['腰が丸まる', '上で、体を反らしすぎる'],
     load: () => import('../moves/deadlift.ts'),
   },
