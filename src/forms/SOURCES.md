@@ -37,3 +37,7 @@
 ### ダンベルカール
 - https://www.acefitness.org/resources/everyone/exercise-library/44/seated-biceps-curl/ … 肘を前に出さない。手首はまっすぐ、肩はすくめない、腰は反らさない。始めは手のひらを体のほうへ向け、前腕が水平になる前に、上へ回しきる形もある（これを選んだ。始めから前へ向けると、ダンベルが太ももに当たる）
 - https://www.nasm.org/resource-center/exercise-library/barbell-bicep-curl … 足は腰幅。肘は体の横に置いたまま、肩のほうへ巻く。下では、伸ばしきる少し手前で止める。間違いは、体の反動を使う・肘が動く
+
+## 腹
+
+（まだない）
