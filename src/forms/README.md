@@ -591,7 +591,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | レッグエクステンション | `leg-extension` | I（上の例） | out・50/12 | `legExtension()` | マシンにふくまれる | 角度は膝の曲げ。上で止める。お尻を浮かせない |
 | レッグカール | `leg-curl` | I | out・100/4 | `legCurl()` | 〃 | 座って行う形。角度は膝の曲げ。太ももは上から押さえられている |
 | ヒップスラスト | `hip-thrust` | H（上の例） | out・115/4 | `pinTorso(…, SPOT.bladeTips, …)` | `hold` 0.66・`elbow: torso(body).dir([0.6, 0, -1])`・`barbell(bar, { pad: true })`・`crossBench` | 上で、肩から膝までが一直線。すねは床に垂直（見た目で 3度まで。足の `z` で合わせる）。腰を反らさない。バーは足の付け根に乗ったまま |
-| カーフレイズ | `calf-raise` | C（9章の例 3） | out・140/6 | `stand({ …, bend: 3, y: 0.12, heel: -10 → 36, hips: 0.03 })` | `calfBlock()`。手は、前の棒に添える | 足の指の付け根だけを台に（`touch` に `foot`）。膝は伸ばしたまま。いちばん上で止める |
+| カーフレイズ | `calf-raise` | C（9章の例 3） | out・140/6 | `stand({ …, bend: -3, y: 0.12, z: -0.045, heel: -17 → 36, hips: -0.009 → 0.005, lean: 6 → 3 })` | `calfBlock()`。手は、前の棒に添える | 足の指の付け根だけを台に（`touch` に `foot`）。かかとは、台の面より 4〜5cm 下まで下げる。膝は休めの姿勢と同じまっすぐのまま、足首から頭までが1本の線で、少し前へ傾く。いちばん上で止める |
 
 ### 腹（`list/abs.ts`）
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
@@ -691,7 +691,7 @@ export const at: Motion = u => { const bar = barAt(u); return { ...body, blades,
 // 例 3: カーフレイズ。台にはつま先だけを乗せ、手は前の棒に添える
 const block = calfBlock();
 export const at: Motion = u => ({
-  ...stand({ width: 0.24, out: 8, bend: 3, y: 0.12, z: -0.02, heel: mix(-10, 36, u), hips: 0.03 }),
+  ...stand({ width: 0.24, out: 8, bend: -3, y: 0.12, z: -0.045, heel: mix(-17, 36, u), hips: mix(-0.009, 0.005, u), lean: mix(6, 3, u), neck: mix(-5, -2, u) }),
   arms: hold(block.rail, { width: 0.42, elbow: [0.4, -1, -0.4], wrist: 10 }), gear: [block], touch: [{ part: 'foot', gear: block.name }],
 });
 ```
