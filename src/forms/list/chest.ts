@@ -17,4 +17,11 @@ export const CHEST: readonly FormSource[] = [
     mistakes: ['肘を真横に開いて下ろす', '腰を反らせて、お尻が浮く'],
     load: () => import('../moves/incline-smith-press.ts'),
   },
+  {
+    id: 'chest-press', label: 'チェストプレス', aliases: ['チェストプレスマシン', 'マシンチェストプレス', 'シーテッドチェストプレス', 'チェストプレス（マシン）'],
+    view: { yaw: 55, pitch: 10, zoom: 1 }, tempo: { out: 1.3, hold: 0.3, back: 2, rest: 0.3, work: 'out' },
+    cues: ['握りが、胸の真ん中に来る高さに座る', '背中を背もたれに付けたまま押す', '肘は、伸ばしきる手前で止める'],
+    mistakes: ['押すときに、肩が前へ出る', '肘が、肩の高さまで上がる'],
+    load: () => import('../moves/chest-press.ts'),
+  },
 ];

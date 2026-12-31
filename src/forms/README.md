@@ -541,7 +541,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 |---|---|---|---|---|---|---|
 | ベンチプレス | `bench-press` | **見本** A | back・135/26 | `lieOn(bench().back, { spine: -16 })` | `hold` 0.75・`barbell` | バーは、胸の下のほうと肩の真上を結ぶ弧 |
 | スミスインクラインプレス | `incline-smith-press` | `bench-press`（9章の例 1） | back・50/12 | `sitOn(bench({ back: 30 }), { spine: -13 })` | `hold` 0.66・`wrist: 14`・`thumb: [-1, 0.18 → -0.1 → 0.02, 0]`・`smithRack(下の z)`・`smithBar` | バーは**真上と真下だけ**（弧にしない）。下は、鎖骨の下から指2〜3本ぶん下（`torso(body).at([0, 1.34, 0.138])`）。その前後に、柱を合わせる。`thumb` を少し傾けると、手首が横へ折れない |
-| チェストプレス | `chest-press` | I（9章の例 4） | out・55/10 | `chestPress()` | マシンにふくまれる。`blades: { back: 14 → 0, up: -3 }` | 角度は肘の曲げ。始めが胸の前、終わりが伸ばした所。肩を前へ出さない |
+| チェストプレス | `chest-press` | I（9章の例 4） | out・55/10 | `chestPress({ from: 132, to: 26, width: 0.58 })` | マシンにふくまれる。`blades: { back: 14 → 5, up: -3 }`・`thumb: [-1, 0, -0.2 → -0.24 → 0.02]` | 角度は肘の曲げ（肩甲骨を寄せたままにするので、できあがりは 124 → 14）。始めは、握りが胸の面から 4cm 前。肩を前へ出さない。`thumb` を少し傾けると、手首が横へ折れない |
 | ペックデックフライ | `pec-deck-fly` | I | out・25/20 | `pecDeck()` | 〃。`blades: { back: 6 → 0, up: -3 }` | 角度は腕の開き。肘の曲げを変えない。手は水平な弧を通る |
 | チェストディップ | `chest-dip` | E（懸垂の例） | back・60/5 | `fromHands(腕, [0, 1, 0.05], { lean: 12 })` → `shouldersAt`（棒の上 0.34・前 0.2、`lean: 36`） | `grip: [0.27, H, 0]`・`thumb: [0, 0, 1]`・`elbow: [0.6, 0, -1]`・`wrist: 15`・`r: 0.018`・`dipBars(H, 0.54)` | 下で胴を前へ倒す（立てたままだと、腕の種目に見える）。上腕が水平になるまで。膝は曲げて後ろへ |
 | ダンベルベンチプレス | `dumbbell-bench-press` | `bench-press` | back・135/26 | `lieOn(bench().back, { spine: -14 })` | `grip` を `keys` で（上 x 0.19・肩から 0.60 → 下 x 0.35・肩から上 0.21・足の方へ 0.16）・`thumb: [-1, 0, -0.5]`・`dumbbells` | 上は狭く下は広い「ハ」の字。前腕は、いつも床に垂直。上でダンベルを当てない |
