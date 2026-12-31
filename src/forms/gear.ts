@@ -147,9 +147,9 @@ const HANDLE = gear('取っ手', [
  */
 export function rope(knot: Vec3, hands: Readonly<Record<'L' | 'R', { readonly grip: Vec3; readonly thumb: Vec3 }>>): Gear {
   const strand = ({ grip: h, thumb }: { readonly grip: Vec3; readonly thumb: Vec3 }): Part[] => {
-    const t = norm(thumb), from = addScaled(h, t, -0.05), to = addScaled(h, t, 0.055), turn = addScaled(from, t, -Math.min(0.09, dist(knot, from) * 0.4));
+    const t = norm(thumb), from = addScaled(h, t, -0.05), to = addScaled(h, t, 0.055), turn = addScaled(from, t, -Math.min(0.045, dist(knot, from) * 0.4));
     const at = (k: number): Vec3 => lerp(lerp(knot, turn, k), lerp(turn, from, k), k);
-    return [...bent([0, 0.3, 0.55, 0.78, 1].map(at), 0.0135, 'dark'), rod(from, to, 0.0145, 'dark', { hold: true }), rod(addScaled(to, t, -0.004), addScaled(to, t, 0.03), 0.025, 'dark')];
+    return [...bent([0, 0.45, 0.7, 0.87, 1].map(at), 0.0135, 'dark'), rod(from, to, 0.0145, 'dark', { hold: true }), rod(addScaled(to, t, -0.004), addScaled(to, t, 0.03), 0.025, 'dark')];
   };
   return gear('ロープ', [rod(addScaled(knot, [0, 1, 0], -0.012), addScaled(knot, [0, 1, 0], 0.012), 0.014, 'steel', { ghost: true }), ...strand(hands.L), ...strand(hands.R)]);
 }
