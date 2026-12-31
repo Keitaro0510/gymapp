@@ -280,7 +280,7 @@ ${BEND}
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
 varying float vOpen;   // 縁の光の強さ。しわの奥や、強く引き伸ばされた所と、データ（_wgt.w）で消してある所は 0
-varying float vShoulder;   // 肩のまわりは 1
+varying float vFront;   // 肩の前は 1
 #endif
 void main() {
   heat();
@@ -288,7 +288,7 @@ void main() {
   bend(at, nor); warm(at);
 #ifdef SKINNED
   vOpen = smoothstep(0.1, 0.65, open) * _wgt.w;
-  vShoulder = 1.0 - smoothstep(0.10, 0.17, distance(vec3(-abs(position.x), position.yz), uCenter[${REGIONS.indexOf('delt_side')}]));
+  vFront = 1.0 - smoothstep(0.05, 0.09, distance(vec3(-abs(position.x), position.yz), uCenter[${REGIONS.indexOf('delt_front')}]));
 #endif
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
   vN = normalMatrix * nor; vP = mv.xyz;
@@ -300,7 +300,7 @@ ${COMMON}
 varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
-varying float vOpen; varying float vShoulder;
+varying float vOpen; varying float vFront;
 #endif
 void main() {
   vec3 n = normalize(vN), v = normalize(-vP);
@@ -312,10 +312,10 @@ void main() {
   float crease = vOpen * smoothstep(-0.35, -0.05, facing);   // しわの奥や、裏返った所の光は、まぶしい線になるので弱める
   rim *= 0.2 + 0.8 * crease; wide *= 0.35 + 0.65 * crease;
   // 手前や奥へのびる腕や脚は、面の全体が縁のように光ってしまう。縁までの、画面の上での遠さ（m）を見積もり、遠ければ弱める。
-  // 肩のまわりは、腕を後ろへ引くと面が細かく波打って、見積もりが三角のかけらに割れるので、弱めない
+  // 肩の前は、腕を後ろへ引くと面が細かく波打って、見積もりが三角のかけらに割れるので、弱めない
   float pixel = max(abs(dFdx(vP.x / vP.z)), 1e-6) * -vP.z;   // 1画素の大きさ（m）
   float slope = -dot(vec2(dFdx(facing), dFdy(facing)), normalize(n.xy + 1e-5)) / pixel;   // 縁へ向かって 1m 進むと、facing がどれだけ減るか
-  float close = max(vShoulder, 1.0 - smoothstep(0.015, 0.06, max(facing, 0.0) / max(slope, 1e-3)));
+  float close = max(vFront, 1.0 - smoothstep(0.015, 0.06, max(facing, 0.0) / max(slope, 1e-3)));
   rim *= 0.35 + 0.65 * close; wide *= 0.35 + 0.65 * close;
 #endif
   // スタジオの細長い照明が映り込んだような、やわらかい光沢
