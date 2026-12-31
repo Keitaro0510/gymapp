@@ -183,12 +183,20 @@ arms: { upper: aim(10, 9), bend: 90, toward: [0, 0, 1], turn: 0 }
 | C 担いで・立って、体が上下する | `squat` | `stand` の `bend` と `lean` を動かす。バーは体に付いてくる |
 | D 床から引く | `deadlift` | バーの道を先に決め、腕を伸ばしたまま、胴を `fromHands` で置く |
 | E 手が動かず、体が動く | E の例 | 上と下の肩の位置を決めて、`shouldersAt` |
-| F 肘を止めて、前腕だけ回す | F・F2 の例 | `barOf` |
-| G 左右で違う | G・G2 の例 | `{ L, R }` |
-| H 台にもたれる・床で丸まる・ひざ立ち | H・H2・H3 の例 | `pinTorso`・`lieOnFloor`・`kneel` |
+| F 肘を止めて、前腕だけ回す | F・F2・F3 の例 | `barOf` で手の場所を出し、そこにバーを置く |
+| G 左右で違う | G・G2 の例 | `{ L, R }` で、片方ずつ書く |
+| H 台にもたれる・床で丸まる・ひざ立ち | H・H2・H3 の例 | 支えられている所を決めて、そのまわりに体を動かす（`pinTorso`・`lieOnFloor`・`kneel`） |
 | I マシン | I の例 | `machines.ts` が返す動きを使い、角度の範囲と、足りない所だけを書く |
 
-以下の例は、実際に動かして、6章の確かめを通した、出発点の形（`import` は省いてある）。
+以下の例は、実際に動かして、6章の確かめを通した、出発点の形。`import` は省いてある。元は次のとおり（拡張子 `.ts` を付ける。型は `import type`）:
+
+| 元 | 名前 |
+|---|---|
+| `../motion.ts` | 3章の部品と、型 `Motion` |
+| `../math.ts` | 向きと位置の計算 `add`・`sub`・`scale`・`addScaled`（a に、向き d を t 倍して足す）・`norm`（長さを1に）・`dist`、回転 `qAxis(軸, 度)`・`qRot(回転, 向き)` |
+| `../rig.ts` | `shoulderOf`・`armOf`・`SIZE`、型 `LegPlant`・`ArmReach`・`TorsoSpec` |
+| `../gear.ts`・`../machines.ts` | 器具・マシン（9章） |
+| `../skeleton.ts` | 型 `Vec3` |
 
 ```ts
 // 例 A2: ベントオーバーロウ。前に倒れて立ち、腕を真下に伸ばした所から、へその上まで引く
@@ -260,7 +268,7 @@ export const at: Motion = u => {
 ```ts
 // 例 G: ブルガリアンスクワット。後ろ足は、甲を台に乗せる: up を下へ、つま先（toe）を後ろの 30度下へ向ける。knee で膝を前の下へ向ける（書かないと、膝が上を向く）
 const box = crossBench({ z: -0.7 });   // 横向きに置いたベンチ
-const rear: LegPlant = { sole: add(box.edge, [-0.11, 0.069, -0.04]), up: [0, -0.87, 0.5], toe: [0, -0.5, -0.87], out: 0, knee: [0, -0.7, 1] };
+const rear: LegPlant = { sole: add(box.edge, [-0.11, 0.069, -0.08]), up: [0, -0.87, 0.5], toe: [0, -0.5, -0.87], out: 0, knee: [0, -0.7, 1] };
 export const at: Motion = u => ({
   hips: [0, mix(0.86, 0.53, u), mix(0.02, -0.06, u)], lean: mix(8, 24, u), spine: -4, neck: mix(0, -12, u), arms: armsDown({ out: 9, turn: 88 }),
   legs: { L: { sole: [0.1, 0, 0.16], out: 6 }, R: rear }, gear: rig => [box, ...dumbbells(rig)], touch: [{ part: 'foot', gear: box.name, side: 'R' }],
@@ -317,7 +325,7 @@ export const at: Motion = u => {
 
 ```ts
 // 例 I: レッグエクステンション。体・手足・器具・触れる所は、マシンが返す。角度の範囲（ここでは膝の曲げ）と、変えたい所だけを書く。
-// 変える所がなければ、export const { at } = legExtension({ from: 100, to: 8 }); の1行でよい
+// 変える所がなければ、export const { at } = legExtension(); の1行でよい（省いた値は9章）
 const M = legExtension({ from: 100, to: 8 });
 export const at: Motion = u => ({ ...M.at(u), blades: { up: -3 } });
 ```
@@ -481,7 +489,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | オーバーヘッドプレス | `overhead-press` | `squat` の立ち方＋A | out・30/6 | `stand({ bend: 7, spine: -6 → -4 })`、`lean` は `keys` で -4・-4・1・2、`neck` は -6・-12・0・2（`u` = 0・0.4・0.75・1） | `hold` 0.52・`elbow: [0.25, -1, 0.35]`・`wrist: 18`・`barbell`。始めは `torso(…).at([0, 1.47, 0.135])` | バーは足の真ん中の上をまっすぐ。**顔と胴のほうが**後ろへよけて、額を過ぎたら戻る。腰を反らさない |
 | ダンベルサイドレイズ | `lateral-raise` | **見本** B | out・25/8 | `stand` | `aside(11 → 85, …)`・`dumbbells` | 肩の高さまで。少し前寄りの面 |
 | マシンラテラルレイズ | `machine-lateral-raise` | I | out・20/8 | `lateralRaise()` | マシンにふくまれる | 角度は腕を上げた角度。押し上げるのは手でなく、肘の外側。肩をすくめない |
-| アップライトロウ | `upright-row` | A | out・25/8 | `stand({ width: 0.34, bend: 12, lean: 3 })` | `hold` 0.48・`elbow: [1, 0 → 0.5, -0.8 → 0]`・`wrist: 0 → -10`・`barbell`。上は `torso(body).at([0, 1.19, 0.17])` | 肘が手より先に、高く上がる。手は、いつも肘より下。肘は肩の高さまで |
+| アップライトロウ | `upright-row` | A | out・25/8 | `stand({ width: 0.34, bend: 12, lean: 3 })` | `hold` 0.50・`elbow: [1, 0 → 0.5, -0.8 → 0]`・`barbell`。上は `torso(body).at([0, 1.19, 0.17])` | 肘が手より先に、高く上がる。手は、いつも肘より下。肘は肩の高さまで。手首を巻き上げない |
 | フェイスプル | `face-pull` | A3 | out・132/10 | `stand({ bend: 14, lean: -3 })` | `rope(結び目, rig.arm)`・`cableStation([0, 1.68, 1.18], …)`・`thumb: [0, 1, 0.1] → [0.1, 0.35, -1]`・`elbow: [1, -0.7, -0.2] → [1, -0.3, -0.5]` | 手は耳の横（x 0.26・高さ 1.63・z 0.05）、肘は肩の高さで開く。上を向いた親指が、後ろを向く。結び目は、両手の真ん中から滑車の方へ `Math.sqrt(0.36 ** 2 - x ** 2)`（ひもの長さ 0.36） |
 | ダンベルリアレイズ | `dumbbell-rear-raise` | `lateral-raise` | out・130/26 | `stand({ width: 0.34, bend: 24, lean: 75, spine: -4, neck: -10 })` | `aside(-4 → 88, 0)`・`bend: 18`・`toward: [0, -0.7, 1]`・`turn: 90 → 58`・`dumbbells` | 胴を起こさない。腕は肩の真横へ（お尻の方へ流れない）。手は肘より少し低い。肩甲骨を寄せすぎない |
 
