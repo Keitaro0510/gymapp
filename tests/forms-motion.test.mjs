@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dist, dot, norm, sub } from '../src/forms/math.ts';
-import { aim, armsDown, aside, barOf, clock, ease, fromHands, hold, keys, mix, reachTo, stand, torso, SPOT } from '../src/forms/motion.ts';
+import { aim, armsDown, aside, barOf, clock, ease, fromHands, hold, keys, mix, reachTo, stand, stepOf, torso, SPOT } from '../src/forms/motion.ts';
 import { armOf, solve } from '../src/forms/rig.ts';
 
 const near = (a, b, within, message) => assert.ok(Math.abs(a - b) <= within, `${message}: ${a}（${b} ± ${within}）`);
@@ -31,6 +31,21 @@ test('時間: 1周の長さは4つの和。行きと戻りの端で u が 0 と 
   near(c.at(0).u, 0, 1e-9, '始め'); near(c.at(2.2).u, 1, 1e-9, '止める'); near(c.at(3.8).u, 0, 1e-9, '休む'); near(c.at(4.7).u, c.at(0.7).u, 1e-9, 'くり返す'); near(c.at(-0.2).u, 0, 1e-9, '前へもどしても同じ');
   assert.ok(c.at(2.9).effort > c.at(1).effort, '押すのが back なら、back で強く光る');
   assert.equal(ease(0), 0); assert.equal(ease(1), 1);
+});
+
+test('場面: 1回の中で、始め・行き・終わり・戻りが1度ずつ、この順に来る。終わりから動き出したら、すぐ戻り', () => {
+  // 止める時間がない（hold や rest が 0 の）種目でも、4つとも来る
+  for (const tempo of [{ out: 2, hold: 0.4, back: 1.3, rest: 0.6, work: 'back' }, { out: 1.2, hold: 0, back: 1.8, rest: 0, work: 'out' }]) {
+    const { period, at } = clock(tempo), seen = [];
+    for (let t = 0; t < period; t += 0.002) { const step = stepOf(at(t)); if (step !== seen.at(-1)) seen.push(step); }
+    assert.deepEqual(seen, [0, 1, 2, 3, 0], '戻りきったら、もう始め');
+    const turn = tempo.out + tempo.hold;
+    assert.equal(stepOf(at(turn - 0.001)), 2); assert.equal(stepOf(at(turn + 0.15)), 3);
+  }
+  // 同じ姿勢でも、行きの途中と戻りの途中は、別の場面
+  assert.equal(stepOf({ u: 0.95, phase: 'out' }), 2); assert.equal(stepOf({ u: 0.95, phase: 'back' }), 3);
+  assert.equal(stepOf({ u: 0.05, phase: 'out' }), 0); assert.equal(stepOf({ u: 0.05, phase: 'back' }), 3);
+  assert.equal(stepOf({ u: 0, phase: 'out' }), 0); assert.equal(stepOf({ u: 1, phase: 'hold' }), 2);
 });
 
 test('reachTo: 肘がほぼ伸びる所のバー。fromHands: その逆（手を動かさずに胴を置く）', () => {

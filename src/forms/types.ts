@@ -21,6 +21,9 @@ export interface FormView {
   zoom: number;
 }
 
+/** コツの番号（上から 1・2・3）。0 は、どれも光らせない */
+export type CueNo = 0 | 1 | 2 | 3;
+
 export interface FormInfo {
   id: string;
   /** 一覧に出す名前 */
@@ -32,8 +35,13 @@ export interface FormInfo {
   light?: Aims;
   view: FormView;
   tempo: FormTempo;
-  /** コツ（3つ。1つ25字まで） */
+  /** コツ（3つ。1つ17字まで。体が動く順に並べる） */
   cues: readonly [string, string, string];
+  /**
+   * 1回の動きの中で光らせるコツの番号。順に、始め・行き・終わり・戻り（motion.ts の stepOf）。合うコツがない場面は 0。
+   * 体がしていることと食いちがうコツを光らせない。光は上から下へ進み、3つとも1度は光る
+   */
+  cueAt: readonly [CueNo, CueNo, CueNo, CueNo];
   /** よくある間違い（1〜2つ。1つ25字まで） */
   mistakes: readonly string[];
 }

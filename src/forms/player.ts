@@ -5,8 +5,8 @@ import type { FormCamera } from '../avatar/form-stage.ts';
 import { frameMove } from './camera.ts';
 import { describeMove } from './describe.ts';
 import { DEG } from './math.ts';
-import { clock, find, glow, poseAt } from './motion.ts';
-import type { Move } from './motion.ts';
+import { clock, find, glow, poseAt, stepOf } from './motion.ts';
+import type { Move, Step } from './motion.ts';
 import { createProps } from './props.ts';
 import { makeFrame } from './rig.ts';
 
@@ -14,8 +14,8 @@ export interface PlayerOptions {
   /** 体を収める所。canvas は、これより広い box いっぱいに描く（寄せたときに、途中で切れないように） */
   room: HTMLElement;
   reducedMotion: boolean;
-  /** 1コマごと: 進み具合（0 = 始めの姿勢、1 = 終わりの姿勢）・力の入れぐあい（0〜1）・何回目か（0 から） */
-  onBeat(u: number, effort: number, rep: number): void;
+  /** 1コマごと: 進み具合（0 = 始めの姿勢、1 = 終わりの姿勢）・力の入れぐあい（0〜1）・場面・何回目か（0 から） */
+  onBeat(u: number, effort: number, step: Step, rep: number): void;
   /** 3D が使えなくなった。このあとは dispose だけを呼ぶ */
   onLost(): void;
 }
@@ -25,7 +25,7 @@ export interface Player {
   readonly words: string;
   /** くり返す。speed は 1 がふつう、0.5 が半分の速さ、0 で止まる。急に変えず、なめらかに変わる */
   play(speed: number): void;
-  /** 進み具合 u の姿勢にして、止める */
+  /** 進み具合 u の姿勢にして、止める。続けて呼んで、なぞって動かせる（小さいほうへなぞると、戻りの動きになる） */
   seek(u: number): void;
   pause(): void;
   resume(): void;
@@ -48,11 +48,12 @@ export async function createPlayer(box: HTMLElement, { info, at }: Move, o: Play
   let t = 0, rep = 0;                 // 1回の動きの中の時刻（秒）と、何回目か
   let speed = 0, want = 0;            // いまの速さと、なりたい速さ
   let goal: number | null = null;     // seek の行き先（時刻）
+  let drag: { back: boolean; edge: number } | null = null; // なぞっている向き（戻りか）と、その向きで、いちばん先まで行った所。再生したら忘れる
   let light = time.at(0).effort;      // いま見せている光（途中の姿勢へ飛んでも、急に変わらないように、なめらかに追う）
   function show(u: number): void {
     const { rig, gear } = poseAt(at, u, frame);
     stage.setFrame(rig.frame); stage.setLevels(glow(info, light)); props.update(gear, rig.frame, at);
-    o.onBeat(u, light, rep);
+    o.onBeat(u, light, stepOf(time.at(goal ?? t)), rep); // なぞっている間は、行き先の場面（途中の場面を、ちらっと通らない）
   }
   /** a を b へ、なめらかに近づける。near より近ければ b */
   const toward = (a: number, b: number, k: number, near: number): number => (o.reducedMotion || Math.abs(b - a) < near ? b : a + (b - a) * (1 - Math.exp(-k)));
@@ -68,8 +69,11 @@ export async function createPlayer(box: HTMLElement, { info, at }: Move, o: Play
     if (goal === null && !speed && light === effort) stage.onFrame(null); // 止まったら、描くのもやめる（指で回したときだけ描く）
     show(u);
   }
-  /** 行きの途中で、進み具合が u になる時刻 */
-  const timeOf = (u: number): number => (u <= 0 ? 0 : u >= 1 ? info.tempo.out : find(0, info.tempo.out, x => time.at(x).u - u));
+  /** 行き（back なら戻り）の途中で、進み具合が u になる時刻 */
+  function timeOf(u: number, back: boolean): number {
+    const { out, hold, back: length } = info.tempo, turn = out + hold, [start, end] = back ? [turn + length, turn] : [0, out];
+    return u <= 0 ? start : u >= 1 ? end : find(start, end, x => time.at(x).u - u);
+  }
 
   let size = '';
   const sized = new ResizeObserver(() => {
@@ -88,8 +92,15 @@ export async function createPlayer(box: HTMLElement, { info, at }: Move, o: Play
 
   return {
     words,
-    play(to) { goal = null; want = to; stage.onFrame(tick); },
-    seek(u) { t = timeOf(time.at(t).u); speed = want = 0; goal = timeOf(u); stage.onFrame(tick); },
+    play(to) { goal = drag = null; want = to; stage.onFrame(tick); },
+    seek(u) {
+      const now = time.at(t);
+      drag ??= { back: now.phase === 'back', edge: now.u };
+      // 指が向きを変えたら、行きと戻りを入れかえる（体の動く向きに合うコツが光る）。わずかなふるえでは変えない
+      if (drag.back ? u > drag.edge + 0.04 : u < drag.edge - 0.04) drag = { back: !drag.back, edge: u };
+      else drag.edge = drag.back ? Math.min(drag.edge, u) : Math.max(drag.edge, u);
+      t = timeOf(now.u, drag.back); goal = timeOf(u, drag.back); speed = want = 0; stage.onFrame(tick);
+    },
     pause: () => stage.pause(), resume: () => stage.resume(),
     dispose() { sized.disconnect(); props.dispose(); stage.dispose(); },
   };

@@ -9,7 +9,7 @@ import type { Muscle, Parts } from '../muscles.ts';
 import { Chip, GhostButton, Icon, useActive } from '../react/index.ts';
 import { loadMove } from './index.ts';
 import type { Player } from './player.ts';
-import type { FormInfo } from './types.ts';
+import type { CueNo, FormInfo } from './types.ts';
 
 const START_AFTER = 380;   // 画面が右から入り終わるまで、3Dを作り始めない（作る間は、画面が一瞬止まるため）
 const RETRY_AFTER = 800;
@@ -53,11 +53,11 @@ export interface FormBodyProps {
   near: boolean;
   /** 上にシートが重なっている（止める） */
   covered: boolean;
-  /** くり返しが始まるたびに呼ぶ（0 から。動きが使えなくなったら -1） */
-  onRep(rep: number): void;
+  /** 光らせるコツが変わるたびに呼ぶ（1〜3。合うコツがない場面と、動きが使えないときは 0） */
+  onCue(cue: CueNo): void;
 }
 
-export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX.Element {
+export function FormBody({ ex, info, near, covered, onCue }: FormBodyProps): JSX.Element {
   const reduced = useReducedMotion(), active = useActive() && !covered;
   const [phase, setPhase] = useState<'wait' | 'live' | 'lost'>('wait');
   const [round, setRound] = useState(0);            // 作り直すたびに増える
@@ -66,8 +66,8 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
   const [words, setWords] = useState('');
   const [misses, setMisses] = useState(0);          // 続けて読めなかった回数
   const [hint, setHint] = useState(!turned);
-  const now = useRef({ playing, slow, active, onRep });
-  now.current = { playing, slow, active, onRep };
+  const now = useRef({ playing, slow, active, onCue });
+  now.current = { playing, slow, active, onCue };
   const box = useRef<HTMLDivElement>(null), room = useRef<HTMLDivElement>(null);
   const light = useRef<HTMLElement>(null), dot = useRef<HTMLElement>(null), way = useRef<HTMLElement>(null), range = useRef<HTMLInputElement>(null);
   const player = useRef<Player | null>(null);
@@ -75,12 +75,12 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
   const drawn = useRef(false);                      // 最初の1枚が描けたか
 
   useEffect(() => {
-    let gone = false, shownAt = 0, last = -1;
+    let gone = false, shownAt = 0, last: CueNo = 0;
     const [canvas, space] = [box.current!, room.current!];
     const end = () => { gone = true; drawn.current = false; player.current?.dispose(); player.current = null; };
     const lost = () => {
       if (gone) return;
-      end(); now.current.onRep(-1);
+      end(); now.current.onCue(0);
       // 見せていたものが途中で失われたときは、自分で作り直す。作り直したものがすぐに失われたら、あきらめて知らせる
       if (shownAt && (round === 0 || performance.now() - shownAt > 5000)) { setPhase('wait'); setRound(round + 1); } else setPhase('lost');
     };
@@ -95,7 +95,7 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
       const from = pose.current; // 止めている間に失われて作り直すときは、その姿勢から
       const made = await createPlayer(canvas, move, {
         room: space, reducedMotion: reduced, onLost: lost,
-        onBeat(u, effort, rep) {
+        onBeat(u, effort, step, rep) {
           if (gone) return;
           pose.current = u;
           // 毎コマ変わるものは、React を通さずに書く（transform と opacity だけ）
@@ -103,7 +103,9 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
           if (dot.current) dot.current.style.opacity = String(effort);
           if (way.current) way.current.style.transform = `translateX(${u * 100}%)`;
           if (!now.current.playing && range.current) range.current.valueAsNumber = Math.round(u * 100);
-          if (now.current.playing && rep !== last) { last = rep; now.current.onRep(rep); if (rep === 2) setHint(false); }
+          if (rep === 2) setHint(false);
+          const cue = info.cueAt[step];
+          if (cue !== last) { last = cue; now.current.onCue(cue); }
         },
       });
       if (gone) { made.dispose(); return; }

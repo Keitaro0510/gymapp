@@ -11,7 +11,7 @@ import { Chip, GhostButton, Icon, PrimaryButton, Row, Sheet, SubPage, useAppStat
 import type { IconName } from '../react/index.ts';
 import { FormBody, NoBody } from './form-body.tsx';
 import { FORM_LIST, chooseForm, formByName, formFor } from './index.ts';
-import type { FormInfo } from './types.ts';
+import type { CueNo, FormInfo } from './types.ts';
 import './form-page.css';
 
 /** その画面が、すぐ下に開いていれば、閉じてそこへもどる。なければ開く（フォームと種目のページを行き来しても、画面が積み重ならない） */
@@ -22,7 +22,7 @@ function goTo(o: Overlay): void {
 /** 種目のフォーム（全画面）。3D の体が動いて見せる */
 export function FormPage({ ex }: { ex: string }) {
   const named = formByName(ex);
-  const [id, setId] = useState(() => formFor(ex)), [picking, setPicking] = useState(false), [rep, setRep] = useState(-1);
+  const [id, setId] = useState(() => formFor(ex)), [picking, setPicking] = useState(false), [cue, setCue] = useState<CueNo>(0);
   const { exerciseInfos, partsByName } = useAppState();
   const mine = exerciseInfos.find(e => e.name === ex), parts = partsByName.get(ex);
   const info = FORM_LIST.find(f => f.id === id), chosen = info !== undefined && id !== named;
@@ -30,14 +30,14 @@ export function FormPage({ ex }: { ex: string }) {
   const choose = (next: string | null) => {
     chooseForm(ex, next === named ? null : next);
     setPicking(false);
-    if ((next ?? named) !== id) { setId(next ?? named); setRep(-1); }
+    if ((next ?? named) !== id) { setId(next ?? named); setCue(0); }
   };
 
   return (
     <SubPage bare title={ex} onClose={closeOverlay} className="form-page">
-      {info ? <FormBody key={info.id} ex={ex} info={info} near={chosen} covered={picking} onRep={setRep} /> : <NoBody ex={ex} parts={parts} />}
+      {info ? <FormBody key={info.id} ex={ex} info={info} near={chosen} covered={picking} onCue={setCue} /> : <NoBody ex={ex} parts={parts} />}
       <div className="form-text">
-        {info ? <Points info={info} rep={rep} /> : <>
+        {info ? <Points info={info} on={cue} /> : <>
           <p className="text-19 font-semibold break-keep">この種目の動きは、準備中です</p>
           <p className="mt-1 text-15 break-keep text-ice">近い動きを選ぶと、ここで見られます</p>
           <PrimaryButton className="mt-5" onClick={() => setPicking(true)}>近い動きを選ぶ</PrimaryButton>
@@ -54,12 +54,12 @@ export function FormPage({ ex }: { ex: string }) {
   );
 }
 
-/** コツ（3つ。1回くり返すごとに、1つずつ光る）と、よくある間違い */
-function Points({ info, rep }: { info: FormInfo; rep: number }) {
+/** コツ（3つ。体がいましていることに合う1つが光る）と、よくある間違い */
+function Points({ info, on }: { info: FormInfo; on: CueNo }) {
   return <>
     <h2 className="sr-only">コツ</h2>
     <ol className="form-cues">
-      {info.cues.map((c, i) => <li key={c} className={rep % info.cues.length === i ? 'on' : ''}><b className="num" aria-hidden="true">{i + 1}</b><span>{c}</span></li>)}
+      {info.cues.map((c, i) => <li key={c} className={on === i + 1 ? 'on' : ''}><b className="num" aria-hidden="true">{i + 1}</b><span>{c}</span></li>)}
     </ol>
     <h2 className="mt-5 text-13 text-mist">よくある間違い</h2>
     <ul className="form-bad">{info.mistakes.map(m => <li key={m}><Icon name="close" size={16} />{m}</li>)}</ul>
