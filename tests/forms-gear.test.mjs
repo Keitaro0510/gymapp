@@ -127,6 +127,15 @@ test('スミスの柱: いちばん低いバーのすぐ下にセーフティ、
   }
 });
 
+test('ロープ: 滑車から手まで、横から見て1本のまっすぐな線。曲がるのは、手のすぐ前だけ', async () => {
+  const { at } = await loadMove('face-pull'), side = p => norm([0, p.to[1] - p.from[1], p.to[2] - p.from[2]]);
+  for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+    const { rig, gear } = poseAt(at, u), of = name => placed(gear.find(g => g.name === name)), strand = of('ロープ').find(p => p.round && p.to[0] > 0); // 結び目から、曲がり始める所まで
+    assert.ok(Math.abs(dot(side(of('ケーブル')[0]), side(strand))) > Math.cos((3 * Math.PI) / 180), `u=${u}: 結び目で折れている`);
+    assert.ok(dist(strand.to, rig.arm.L.grip) < 0.09, `u=${u}: 手から遠い所で曲がっている`);
+  }
+});
+
 // ---------- マシン ----------
 
 const MACHINES = { レッグエクステンション: legExtension(), レッグカール: legCurl(), レッグプレス: legPress(), チェストプレス: chestPress(), ペックデックフライ: pecDeck(), マシンラテラルレイズ: lateralRaise() };
