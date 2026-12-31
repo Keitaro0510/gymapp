@@ -165,22 +165,23 @@ attribute vec4 _bon;
 attribute vec4 _grt;
 attribute vec4 _grb;
 float open = 1.0;
+vec3 axis = vec3(0.0, 1.0, 0.0);   // 休めの姿勢で上を向いていた向き（手足や胴の、長い方）の、いまの向き
 vec3 spin(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void bend(inout vec3 p, inout vec3 n) {
   float s = n.z >= 0.0 ? 1.0 : -1.0, k = -1.0 / (s + n.z), m = n.x * n.y * k;
   vec3 t = vec3(1.0 + s * n.x * n.x * k, s * m, -s * n.x), b = vec3(m, s + n.y * n.y * k, -n.y);
-  vec3 x[4], at = vec3(0.0), tt = vec3(0.0), bb = vec3(0.0), nn = vec3(0.0);
+  vec3 x[4], at = vec3(0.0), tt = vec3(0.0), bb = vec3(0.0), nn = vec3(0.0), up = vec3(0.0);
   for (int i = 0; i < 4; i++) {
     int j = int(_jnt[i] + 0.5) * 2;
     vec4 q = uBone[j];
     float w = _bon[i];
     x[i] = spin(q, p) + uBone[j + 1].xyz;
-    at += w * x[i]; tt += w * spin(q, t); bb += w * spin(q, b); nn += w * spin(q, n);
+    at += w * x[i]; tt += w * spin(q, t); bb += w * spin(q, b); nn += w * spin(q, n); up += w * spin(q, vec3(0.0, 1.0, 0.0));
   }
   vec4 gt = _grt * abs(_grt) * ${GRAD.toFixed(1)}, gb = _grb * abs(_grb) * ${GRAD.toFixed(1)};
   for (int i = 0; i < 4; i++) { vec3 d = x[i] - at; tt += gt[i] * d; bb += gb[i] * d; }
   vec3 c = cross(tt, bb);
   open = length(c) / max(1.0, max(dot(tt, tt), dot(bb, bb)));
-  p = at; n = normalize(c + 0.35 * nn);
+  p = at; n = normalize(c + 0.35 * nn); axis = up;
 }
 `;

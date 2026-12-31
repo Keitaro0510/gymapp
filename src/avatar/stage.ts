@@ -120,13 +120,14 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     if (!body || disposed || isLost) return;
     renderer.info.reset();
     options.before?.();
-    const glow = body.hottest > 0.03;
-    if (glow) {
+    const glow = body.hottest > 0.03, { uMask, uView } = body.uniforms;
+    if (glow || uMask) {
       body.glowOnly(true);
       renderer.setRenderTarget(heat); renderer.clear(); renderer.render(scene, camera);
       body.glowOnly(false);
       blur(heat, b, 1, 0); blur(b, a, 0, 1);
-      blur(a, d, 1.6, 0); blur(d, c, 0, 1.6); blur(c, d, 2.2, 0); blur(d, c, 0, 2.2);
+      if (glow) { blur(a, d, 1.6, 0); blur(d, c, 0, 1.6); blur(c, d, 2.2, 0); blur(d, c, 0, 2.2); }
+      if (uMask) { uMask.value = a.texture; renderer.getDrawingBufferSize(uView!.value); }
     }
     renderer.setRenderTarget(null); renderer.clear();
     renderer.render(scene, camera);
