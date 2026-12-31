@@ -223,7 +223,7 @@ if FORM:   # ここから先は、わきと股を開いた皮ふ（carve.py）�
         b = tuple(slice(int((p - o) / h), int((q - o) / h)) for (p, q), o in zip(((-170, 16), (-160, 60), (600, 980)), lo)); x, y, z = np.meshgrid(*[lo[k] + h * np.arange(b[k].start, b[k].stop) for k in range(3)], indexing='ij', sparse=True)
         o = [x[0, 0, 0], y[0, 0, 0], z[0, 0, 0]]; shape = np.broadcast_shapes(x.shape, y.shape, z.shape); p = np.vstack([trimesh.sample.sample_surface(m, int(m.area), seed=1)[0], m.vertices]); i = np.round((np.vstack([p, p * [-1, 1, 1]]) - o) / h).astype(int); i = i[np.all((i >= 0) & (i < shape), 1)]
         occ = np.zeros(shape, bool); occ[tuple(i.T)] = True; d = ndi.distance_transform_edt(~occ) * h; lab, _ = ndi.label(d > 3); out = lab == lab[0, 0, 0]; A = ndi.gaussian_filter(np.where(out, -ndi.distance_transform_edt(out), ndi.distance_transform_edt(~out)) * h - 3, 1.)
-        A = A - 45 * smoothstep(-6, 32, np.interp(-x, [45, 60, 75, 85, 95, 105, 115, 125, 135], [700, 706, 713, 723, 741, 768, 800, 832, 862]) - z) - 14 * smoothstep(-4, 18, z - np.interp(-x, [0, 10, 20, 30, 40, 48, 56], [812, 820, 838, 858, 880, 910, 960]))   # 外の下のかどは丸く、仙骨のわきの V 字の縁はまっすぐに、もぐらせる
+        A = A - 45 * smoothstep(-6, 32, np.interp(-x, [45, 60, 75, 85, 95, 105, 115, 125, 135], [700, 708, 723, 740, 762, 786, 809, 832, 860]) - z) - 14 * smoothstep(-4, 18, z - np.interp(-x, [0, 10, 20, 30, 40, 48, 56], [812, 820, 838, 858, 880, 910, 960]))   # 外の下のかどは丸く、仙骨のわきの V 字の縁はまっすぐに、もぐらせる
         u = z - np.interp(-x, *BUTTOCK); deep = plump(x, y, z) - 1 + 8 * smoothstep(4, -8, np.where(x < -30, u, 9)) + 50 * smoothstep(-20, -30, x) * smoothstep(-40, -60, y) + 14 * smoothstep(-122, -142, y) + 50 * smoothstep(-8, -28, u) * (x < -30) + 50 * smoothstep(20, 60, u) + 50 * smoothstep(-58, -78, x)
         # 股の下をまたいで、内ももの上の端まで（内転筋の上の端の、切れ端のような先をおおう）
         web = 9 - 1.5 * smoothstep(-60, -95, y) + 16 * smoothstep(748, 724, z - 22 * smoothstep(-100, -132, y)) + (5 + 11 * smoothstep(-10, -22, x)) * smoothstep(-126, -144, y) + 50 * smoothstep(-30, -44, x) + 50 * smoothstep(795, 835, z) + 20 * smoothstep(-30, -5, y)
@@ -245,7 +245,7 @@ def make_core():
     if FORM: ins = np.where(hand > 0, ins + hand * (0.4 - 1.4 * smoothstep(-8, 8, beyond(X, Y, Z))), ins)   # 指の芯は、皮ふのすぐ内側まで。甲と手のひらは、上に腱と筋肉がのる分、深く
     F = np.maximum(Fcore - 3.2, Fskin - ins)
     if FORM:   # もとのデータでは空洞の所を、皮ふの d mm 内側までの丸い詰め物でふさぐ: 骨盤の底（深く曲げると、後ろから穴が見える）と、下腹の中（横から、脚の付け根のすき間ごしに、向こう側が透ける）と、肘（曲げると、内側に黒いすき間が開く）と、大転子の後ろの空洞（口が、大臀筋の外の縁に出る）と、腰骨の上（広背筋と腹の間の三角のすき間から、中の空洞が見える）
-        fill = [((0, -76, 808), (44, 74, 58), 14, 0, 0), ((0, -130, 900), (55, 60, 85), 20, -45, 24), ((-204, -64, 1052), (36, 32, 50), 14, 0, 0), ((-112, -44, 797), (30, 28, 28), float(at(Fskin, np.array([[-124., -33, 795]]))[0]) + 1, 0, 0), ((-84, -70, 962), (34, 46, 42), 22, 0, 0)]
+        fill = [((0, -76, 808), (44, 74, 58), 14, 0, 0), ((0, -130, 900), (55, 60, 85), 20, -45, 24), ((-204, -64, 1052), (36, 32, 50), 14, 0, 0), ((-112, -44, 797), (30, 28, 28), float(at(Fskin, np.array([[-124., -33, 795]]))[0]) + 1, 0, 0), ((-84, -70, 962), (34, 46, 42), 28, 0, 0)]
         # 鼠径部（腹の下の縁に沿って、恥骨から骨盤の前の角まで）: 縁の下が深い溝だと、寝たときや丸まったときに、口が開いたように見える。腹の裏へは、深くする（丸まると、腹の上へ突き出る）
         for x, z, d in ((-28, 798, 27), (-39, 801, 32), (-50, 804, 38), (-65, 812, 43), (-80, 824, 42), (-95, 842, 38), (-110, 858, 36), (-125, 876, 34)):
             y = np.arange(-230, -60, .5); y = y[(at(Fskin, np.stack([np.full(len(y), x), y, np.full(len(y), z)], 1).astype(float)) > 0).argmax()]; fill.append(((x, y + d + 29, z), (34, 34, 34), d, 12, 12))
@@ -359,6 +359,8 @@ def trim(m, s, more=0, fold=0, level=0.3):   # フォーム用の cull。s を�
     x[(x < 0) & (np.bincount(g)[g] < 12)] = 1e-3   # 小さな穴は、ふさぐ
     e = m.edges_unique; y = x.copy()
     for _ in range(more): z = y.copy(); np.maximum.at(z, e[:, 0], y[e[:, 1]]); np.maximum.at(z, e[:, 1], y[e[:, 0]]); y = z
+    if fold:
+        for _ in range(3): y = 0.5 * y + 0.5 * (W_ @ y) / deg
     if not fold: y = np.where(v[:, 2] > 695, y, x)   # もも裏と内ももは、大臀筋の縁のそばだけ
     if fold: a, b = e[(x[e[:, 0]] < 0) != (x[e[:, 1]] < 0)].T; u = (x[a] / (x[a] - x[b]))[:, None]; HEM.append(v[a] * (1 - u) + v[b] * u); v = v + grad(Fskin, v) * (fold * smoothstep(-.1, -.3, x))[:, None]
     x = y; t = x[f] >= 0; k = t.sum(1); r = np.arange(len(f)); i = np.where(k == 1, t.argmax(1), (~t).argmax(1)); a, b, c = (f[r, (i + j) % 3] for j in range(3)); m1, m2 = k == 1, k == 2; cut = m1 | m2
@@ -369,7 +371,7 @@ def trim(m, s, more=0, fold=0, level=0.3):   # フォーム用の cull。s を�
     q.update_faces(q.nondegenerate_faces()); ar = q.area_faces; mk = np.zeros(len(q.faces), bool)
     for c in trimesh.graph.connected_components(q.face_adjacency, nodes=np.arange(len(q.faces))): mk[c] = len(c) >= 6 and ar[c].sum() > max(70.0, 0.03 * ar.sum())
     if not mk.any(): return None
-    q.update_faces(mk); q.remove_unreferenced_vertices(); q = smooth_border(q, 4); return q if fold else lift(q)
+    q.update_faces(mk); q.remove_unreferenced_vertices(); q = smooth_border(q, 16 if fold else 4); return q if fold else lift(q)
 def lift(m, gap=1.2):   # 芯のすぐ下にもぐる頂点を、芯の上へ出す（ほとんど重なる2つの面がまざって、縁がぎざぎざに見えるのを防ぐ）
     v = np.array(m.vertices); i = near_core.query(v)[1]; n = core_n[i]; h_ = ((v - core.vertices[i]) * n).sum(1); b = (h_ > -8) & (h_ < gap); v[b] += n[b] * (gap - h_[b])[:, None]; m.vertices = v; return m
 def snap(m):   # 正中の縁の頂点を、ぴったり x=0 にそろえる（左右の継ぎ目を消す）
