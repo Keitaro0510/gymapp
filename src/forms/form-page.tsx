@@ -96,8 +96,7 @@ function Picker({ open, onClose, now, first, undo, onChoose }: { open: boolean; 
   );
 }
 
-/** 「フォーム」の小さなボタン。種目の名前の横に置く。動きが1つもないうちは出ない（開発中は、置き場所がわかるように出る） */
+/** 「フォーム」の小さなボタン。種目の名前の横に置く */
 export function FormButton({ ex, className = '' }: { ex: string; className?: string }) {
-  if (!FORM_LIST.length && !import.meta.env.DEV) return null;
   return <GhostButton small icon="play" className={className} aria-label={`${ex}のフォームを見る`} onClick={() => goTo({ kind: 'form', ex })}>フォーム</GhostButton>;
 }

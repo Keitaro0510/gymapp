@@ -102,17 +102,18 @@ await check('止めると描くのも止まり、止めたまま回せる・寄�
   assert.notEqual(await at(), u);
 });
 
-await check('「ゆっくり」は半分の速さ', async ({ page, at, button }) => {
+await check('1回の長さは、動きで決めたとおり。「ゆっくり」は半分の速さ', async ({ page, button }) => {
   /** 1回くり返す時間（秒） */
   const lap = () => page.evaluate(() => new Promise(done => {
     const way = document.querySelector('.form-rail .way'), times = []; let last = 1;
     const look = () => { const u = parseFloat(way.style.transform.slice(11)) / 100; if (last <= 0.5 && u > 0.5) times.push(performance.now()); last = u; if (times.length === 2) done((times[1] - times[0]) / 1000); else setTimeout(look, 8); };
     look();
   }));
+  const { out, hold, back, rest } = await page.evaluate(ex => import('/src/forms/index.ts').then(m => m.FORM_LIST.find(f => f.label === ex).tempo), EX), set = out + hold + back + rest;
   const full = await lap(); await button('ゆっくり').click(); await page.waitForTimeout(800);
-  const slow = await lap();
-  assert.ok(Math.abs(slow / full - 2) < 0.12, `${full.toFixed(2)}秒 → ${slow.toFixed(2)}秒`);
-  return `1回 ${full.toFixed(1)}秒 → ${slow.toFixed(1)}秒`;
+  const slow = await lap(), note = `1回 ${full.toFixed(2)}秒 → ${slow.toFixed(2)}秒。動きで決めた長さは ${set.toFixed(2)}秒`;
+  assert.ok(Math.abs(full - set) < 0.15 && Math.abs(slow - set * 2) < 0.3, note);
+  return note;
 });
 
 await check('上に別の画面が重なる・アプリが裏に回ると、描かない。もどると動く', async ({ page, draws }) => {
