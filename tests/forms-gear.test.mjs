@@ -1,6 +1,7 @@
 // 器具（src/forms/gear.ts）とマシン（machines.ts）の、形・寸法・握る所と、描く側（props.ts）が動かすだけで済むことのテスト
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { checkMove } from '../src/forms/check.ts';
 import {
   EZ_GRIP, PLATE_R, abWheel, barbell, bench, cableBar, cableTower, calfBlock, closeGrip, crossBench, dipBars, distanceTo, dumbbell, ezBar, footPlate, grip, handle, joined, latBar, latMachine, lever, mat, mirrored, pad, placed, pullUpBar, put,
@@ -175,6 +176,20 @@ test('描く側: 動かしても形を作り直さず、1種目のメッシュ�
     assert.ok(from.length === to.length && from.every((g, i) => g === to[i]), `${name}: 形を作り直している`);
     props.dispose(); assert.equal(props.object.children.length, 0, `${name}: 片付け`);
   }
+});
+
+test('描く側: 円い重りは1枚ずつのメッシュで、メッシュの場所が板の真ん中（奥の板から順に描かれる）', () => {
+  const props = createProps(), g = barbell([0, 0.4, 0.1]), meshes = [];
+  props.update([g], poseAt(legExtension().at, 0).rig.frame); props.object.updateMatrixWorld(true); props.object.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const p of placed(g).filter(x => x.look === 'plate')) assert.equal(meshes.filter(m => dist(new Vector3().setFromMatrixPosition(m.matrixWorld).toArray(), lerp(p.from, p.to, 0.5)) < 1e-6).length, 1);
+  props.dispose();
+});
+
+test('描く側: 体の手前の器具を透かす骨は、つま先の先まで届く（足の板で、指だけが隠れない）', () => {
+  const props = createProps(), { rig, gear } = poseAt(legPress().at, 0.5), ends = [];
+  props.update(gear, rig.frame); props.object.traverse(o => { if (o.isMesh && !ends.length) ends.push(...o.material.uniforms.uBones.value.map(v => [v.x, v.y, v.z])); });
+  for (const s of [1, -1]) { const tip = rig.at(s > 0 ? 'toesL' : 'toesR', [s * 0.115, 0.018, 0.168]); assert.ok(Math.min(...ends.map(p => dist(p, tip))) < 0.015); }
+  props.dispose();
 });
 
 test('描く側: 種目を何度替えても、柱はまとまったまま（部品ごとに分けるのは、続けて形の変わる器具だけ）', () => {

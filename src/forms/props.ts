@@ -57,6 +57,8 @@ float overBody() {
   return most;
 }
 void main() {
+  // 角の印。形の縁では補間が 0〜1 をはみ出すので切り、1画素より細い角では、その分だけ弱める（どちらも、点々に見えるのを防ぐ）
+  float e = clamp(vE, 0.0, 1.0) * min(1.0, 1.0 / max(fwidth(vE), 0.001));
   vec3 v = normalize(-vP), n = normalize(vN);
   if (dot(n, v) < 0.0) n = -n;
   float f = 1.0 - clamp(dot(n, v), 0.0, 1.0), d = dot(n, normalize(vec3(-0.40, 0.70, 0.60))) * 0.5 + 0.5;
@@ -66,11 +68,11 @@ void main() {
     + 0.7 * smoothstep(0.66, 0.80, r.x) * (1.0 - smoothstep(0.86, 0.98, r.x)) * smoothstep(-0.60, 0.10, r.y) + smoothstep(0.70, 0.97, r.y);
   vec3 from = vAt - (uBones[0].xyz + uBones[1].xyz) * 0.5;
   float near = exp(-dot(from, from) * 0.55); // 体の青い光が、近くの器具を照らす
-  float line = (uEdge * vE * (0.30 + 0.70 * d) + uRim * pow(f, 3.0)) * (0.45 + 0.55 * near);
+  float line = (uEdge * e * (0.30 + 0.70 * d) + uRim * pow(f, 3.0)) * (0.45 + 0.55 * near);
   vec3 c = mix(uDeep, uLit, d * d * (0.40 + 0.75 * near)) + mix(vec3(0.05, 0.28, 1.0), vec3(0.42, 0.74, 1.0), clamp(line * 1.6, 0.0, 1.0)) * line + vec3(0.40, 0.70, 1.0) * strip * uGloss * 0.30;
   float a = clamp(uFill + line * 1.7 * (1.0 - uFill), 0.0, 1.0);
   // 体の手前に重なる所だけ、面を透かす（角の線は uKeep だけ残す）
-  if (uVeil > 0.0) a *= 1.0 - uVeil * (1.0 - uKeep * vE) * overBody();
+  if (uVeil > 0.0) a *= 1.0 - uVeil * (1.0 - uKeep * e) * overBody();
   gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)) * a, a); // 乗算済みアルファ（体と同じ）
 }`;
 
@@ -196,8 +198,12 @@ export function createProps(): PropsView {
     if (loose) for (const p of parts) group.add(meshOf(p.shape === 'rod' ? tube(1, 1, 0.001) : shapeOf(p), p));
     else {
       const sets = new Map<string, Part[]>();
-      for (const p of parts) { const key = seen(p), set = sets.get(key); if (set) set.push(p); else sets.set(key, [p]); }
-      for (const set of sets.values()) group.add(meshOf(merge(set), set[0]!));
+      parts.forEach((p, i) => { const key = p.look === 'plate' ? `${i}` : seen(p), set = sets.get(key); if (set) set.push(p); else sets.set(key, [p]); }); // 円板は透けるので、1枚ずつ（奥から順に描かれるように）
+      for (const set of sets.values()) {
+        const one = set.length === 1 ? set[0]! : null, m = meshOf(one ? shapeOf(one) : merge(set), set[0]!);
+        if (one) { m.matrixAutoUpdate = false; m.matrix.copy(matrixOf(one)); }
+        group.add(m);
+      }
     }
     object.add(group);
     if (loose) place(group, parts);
