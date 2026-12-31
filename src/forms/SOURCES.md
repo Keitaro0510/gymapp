@@ -64,4 +64,6 @@
 
 ## 腹
 
-（まだない）
+### クランチ
+- https://www.acefitness.org/resources/everyone/exercise-library/52/crunch/ … 膝を立て、足の裏は床、かかとはお尻から30〜46cm。手は頭の後ろで、肘は開いたまま動かさない。あばら骨を骨盤へ近づけるように、背中の上が床を離れるまで丸める。足・尾骨・腰は床に付けたまま
+- https://www.stmarys.ac.uk/document-library/pdfs/emg-of-trunk-exercises-and-implications.pdf … 腹の種目をくらべた大学の研究。左右の肩甲骨の下の端が床を離れるまで丸める。指は軽く触れるだけにして、首を引かない
