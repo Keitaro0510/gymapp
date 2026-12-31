@@ -3,6 +3,14 @@ import type { FormSource } from '../types.ts';
 
 export const SHOULDERS: readonly FormSource[] = [
   {
+    id: 'smith-shoulder-press', label: 'スミスショルダープレス',
+    aliases: ['スミスマシンショルダープレス', 'スミスマシンのショルダープレス', 'シーテッドスミスショルダープレス', 'スミスマシンオーバーヘッドプレス', 'スミスミリタリープレス', 'スミスマシンミリタリープレス', 'スミスフロントプレス'],
+    view: { yaw: 40, pitch: 8, zoom: 1 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
+    cues: ['背中とお尻を、背もたれに付ける', 'バーは、あごの高さまで下ろす', '前腕を立てたまま、真上へ押す'],
+    mistakes: ['腰を反らせて、胸で押す', '肘が、バーより後ろへ引ける'],
+    load: () => import('../moves/smith-shoulder-press.ts'),
+  },
+  {
     id: 'lateral-raise', label: 'ダンベルサイドレイズ', aliases: ['サイドレイズ', 'ラテラルレイズ', 'ダンベルラテラルレイズ', 'スタンディングサイドレイズ'],
     view: { yaw: 25, pitch: 8, zoom: 1 }, tempo: { out: 1.2, hold: 0.4, back: 1.8, rest: 0.4, work: 'out' },
     cues: ['肘から、横へ持ち上げる', '真横より、少し前へ', '肩の高さで止める'],

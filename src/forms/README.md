@@ -550,7 +550,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 ### 肩（`list/shoulders.ts`）
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|---|
-| スミスショルダープレス | `smith-shoulder-press` | `bench-press`（9章の例 1） | back・40/8 | `sitOn(bench({ back: 80 }), { spine: -8, neck: -3 })` | `hold` 0.62・`elbow: [0.1, -1, 0.1]`・`wrist: 14`・`smithRack`・`smithBar`。下は `torso(body).at([0, 1.48, 0.175])` | 始めは腕を伸ばした所。バーは顔のすぐ前を**まっすぐ**、あごの高さまで |
+| スミスショルダープレス | `smith-shoulder-press` | `bench-press`（9章の例 1） | back・40/8 | `sitOn(bench({ back: 82 }), { spine: -8 })`。`neck` は `keys` で -2・-8・-6（顔の前を通る間だけ、よける） | `hold` 0.63・`elbow: [0.5, -1, 0.3]`・`wrist: 12`・`smithRack`・`smithBar`。下は、肩（`SPOT.shoulders`）から上へ 0.135・前へ 0.135 | 始めは腕を伸ばした所。バーは顔のすぐ前を**まっすぐ**、あごの高さまで。前腕は、下ろした所で床に垂直 |
 | ダンベルショルダープレス | `dumbbell-shoulder-press` | `dumbbell-bench-press` と同じ書き方 | out・30/8 | `sitOn(bench({ back: 80 }), { spine: -8 })` | `grip` を `keys` で（肩の場所 `shoulderOf(body, [1, 0, 0])` から見て、下 x 0.34・上 0.16・前 0.08 → 上 x 0.19・上 0.65・前 0.02）・`thumb: [-1, 0, 0]`・`elbow: [0, -1, 0]`・`dumbbells` | 前腕は縦。肘は真横より少し前。下は耳の高さ、上は腕が耳の横 |
 | オーバーヘッドプレス | `overhead-press` | `squat` の立ち方＋A | out・30/6 | `stand({ bend: 7, spine: -6 → -4 })`、`lean` は `keys` で -4・-4・1・2、`neck` は -6・-12・0・2（`u` = 0・0.4・0.75・1） | `hold` 0.52・`elbow: [0.25, -1, 0.35]`・`wrist: 18`・`barbell`・`blades: { up: -2 → 8 }`。始めは `torso(…).at([0, 1.48, 0.14])` | バーは足の真ん中の上をまっすぐ。**顔と胴のほうが**後ろへよけて、額を過ぎたら戻る。腰を反らさない |
 | ダンベルサイドレイズ | `lateral-raise` | **見本** B | out・25/8 | `stand` | `aside(11 → 85, …)`・`dumbbells` | 肩の高さまで。少し前寄りの面 |

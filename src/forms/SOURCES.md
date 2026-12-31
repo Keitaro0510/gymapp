@@ -28,6 +28,10 @@
 
 ## 肩
 
+### スミスショルダープレス
+- https://www.acefitness.org/resources/everyone/exercise-library/43/seated-shoulder-press/ … 手は肩幅より少し広く。バーは体の前へ、あごの高さまで下ろす。足で床を押してお腹を締め、肘を前に向けたまま真上へ押す
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-5 … 毎回、腕を頭の上に伸ばした所から始める。背もたれは立てる。左右の前腕を平行に、手首は固めて、首を少し後ろへよけてバーを通す。腰を反らせず、お尻を浮かせない
+
 ### ダンベルサイドレイズ
 - https://www.acefitness.org/resources/everyone/exercise-library/26/lateral-raise/ … 手のひらは体のほう。肘を軽く曲げ、肘と上腕から先に、肩の高さまで上げる。上のほうでは、ダンベルの前（親指の側）を少し上げる（小指の側を上げすぎない）。胴はまっすぐ、手首は曲げない
 - https://www.unmc.edu/cfhl/_documents/dumbbell_lateral_raise_transcript.txt … 肩を耳に近づけない。肘と手を一緒に上げ、ゆっくり下ろす
