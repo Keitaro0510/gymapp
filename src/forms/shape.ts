@@ -20,7 +20,8 @@ export interface Ball { part: BodyPart; side: 'L' | 'R' | 'C'; rest: Vec3; r: nu
 
 /** 体を、球の集まりで表したもの。皮ふとのずれは、休めの姿勢で 1cm くらいまで。指は入れない */
 export const BALLS: readonly Ball[] = BALL_ROWS.flatMap(([part, x, y, z, r, ...w]) => {
-  const on = (side: 'L' | 'R'): Weights => w.flatMap((j, i) => (typeof j === 'string' ? [[(CENTER_JOINTS as readonly string[]).includes(j) ? j as CenterJoint : `${j}${side}` as JointName, w[i + 1] as number] as const] : []));
+  const all = w.reduce<number>((n, v) => (typeof v === 'number' ? n + v : n), 0); // 丸めた重みの合計は 0.99〜1.01。1 にそろえないと、球が 2cm ほどずれる
+  const on = (side: 'L' | 'R'): Weights => w.flatMap((j, i) => (typeof j === 'string' ? [[(CENTER_JOINTS as readonly string[]).includes(j) ? j as CenterJoint : `${j}${side}` as JointName, (w[i + 1] as number) / all] as const] : []));
   const left: Ball = { part, side: x ? 'L' : 'C', rest: [x, y, z], r, weights: on('L') };
   return x ? [left, { ...left, side: 'R', rest: flip(left.rest), weights: on('R') }] : [left];
 });

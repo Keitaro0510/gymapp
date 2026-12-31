@@ -64,6 +64,10 @@ test('名前から選ぶ: 書き方の違いは同じとみなし、知らない
   assert.equal(formFor('バーベル・スクワット'), 'squat');
   assert.equal(formFor(' ﾊﾞｰﾍﾞﾙ スクワット '), 'squat');
   assert.equal(formFor('スクワット'), 'squat');
+  // かっこの中の器具で、違う動きになる。まとめて外さず、1つずつ別名に書く
+  assert.equal(formFor('ベンチプレス(バーベル)'), 'bench-press');
+  assert.equal(formFor('ベンチプレス（ダンベル）'), 'dumbbell-bench-press');
+  assert.equal(formFor('ベンチプレス（スミスマシン）'), null);
   for (const name of ['', 'ゴブレットスクワット', 'スクワットジャンプ', '自分で作った種目', 'constructor', '__proto__']) assert.equal(formFor(name), null, name);
 });
 

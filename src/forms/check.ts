@@ -34,7 +34,7 @@ export const LIMIT = {
   /** 体どうし。太ももと胴（lap）は深く曲げると、上腕と胴（armpit）は腕を下ろすと、本物でも押し合ってつぶれる */
   self: 2, lap: 3, armpit: 3,
   /** 器具が床に入る深さ・手に持った器具が、ほかの器具に入る深さ */
-  floor: 0.5, gear: 1,
+  floor: 0.5, frame: 1, gear: 1,
   /** ケーブルの端と、いちばん近い器具のすき間 */
   cable: 2,
   /** 1/60秒で動く距離（4.2cm = 2.5m/秒。ふつうの種目は 1.2m/秒まで）・回る角度・なめらかな動きからのずれ（位置と、回り方） */
@@ -448,7 +448,8 @@ function checkContact(book: Notebook, sample: Sample, i: number, held: Held): vo
   const rests = new Set((scene.touch ?? []).map(t => t.gear)), touches = new Set((scene.touch ?? []).map(t => t.part + t.gear));
   for (const piece of [FLOOR_PIECE, ...pieces]) {
     const { name, part } = piece, { c, r: far } = bound(part), label = gearLabel(piece);
-    if (part.ghost && part.look !== 'cable') continue;
+    const behind = !!part.ghost && part.look !== 'cable'; // 柱や枠。手前に来ると透けるが、体の中を通ったり、床に沈んだりはしない
+    if (behind && part.look === 'pad') continue; // 透けるクッションは、体を乗せるもの
     if (part.look === 'cable' && part.shape === 'rod') for (const end of [part.from, part.to]) {
       const gap = Math.min(...pieces.filter(p => p !== piece).map(p => distanceTo(p.part, end))) * 100;
       book.note(i, 'C', `${name}の端`, gap, gap - LIMIT.cable, 'cm', null, (_, v) => `${name}の端が、どこにもつながっていない（いちばん近い器具まで ${v}）`);
@@ -467,7 +468,7 @@ function checkContact(book: Notebook, sample: Sample, i: number, held: Held): vo
     }
     if (piece === FLOOR_PIECE) continue;
     const sunk = -lowest(part) * 100;
-    book.note(i, 'C', `${label}×床`, sunk, sunk - LIMIT.floor, 'cm', null, (_, v) => `${label}が、床に ${v} めり込む`);
+    book.note(i, 'C', `${label}×床`, sunk, sunk - (behind ? LIMIT.frame : LIMIT.floor), 'cm', null, (_, v) => `${label}が、床に ${v} めり込む`);
   }
   // 手に持った器具（棒と円板だけ）と、ほかの器具
   const mine = new Set(SIDES.map(s => held[s][i]?.name));

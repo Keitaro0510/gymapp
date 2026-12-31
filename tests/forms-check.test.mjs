@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkMove } from '../src/forms/check.ts';
-import { barbell, bench, cable, cableBar, dumbbell, footPlate, mirrored, pullUpBar, rope, step } from '../src/forms/gear.ts';
+import { barbell, bench, cable, cableBar, dumbbell, footPlate, gear, mirrored, pullUpBar, rope, step, strut } from '../src/forms/gear.ts';
 import { loadMove } from '../src/forms/index.ts';
 import { add, addScaled, norm, sub } from '../src/forms/math.ts';
 import { aim, armsDown, dumbbells, feet, fromHands, hold, kneel, lieOn, lieOnFloor, mix, reachTo, sitOn, stand, torso, touchAt, SPOT } from '../src/forms/motion.ts';
@@ -106,6 +106,7 @@ finds('バーが胸を通りぬける', press({ low: 0.1 }), /^胸・背中が�
 finds('腕が体を通りぬける', u => ({ ...STILL, arms: { upper: aim(mix(0, 20, u), 4), bend: 60, toward: [-1, 0, 0.6], turn: 90 } }), /^左右の(前腕|手)が、(お尻|腹・腰|胸・背中)に [\d.]+cm めり込む/);
 finds('ダンベルが太ももに入る', u => ({ ...STILL, arms: armsDown({ out: 0, turn: mix(90, 10, u) }), gear: dumbbells }), /^左右の太ももが、同じ側のダンベルに [\d.]+cm めり込む/);
 finds('重りが床に入る', () => ({ ...STILL, arms: armsDown(), gear: rig => [barbell([0, 0.175, 0.7]), ...dumbbells(rig)] }), '「バーベル」の握る所を、だれも握っていない', 'バーベルの重りが、床に 5cm めり込む（ずっと）');
+finds('柱や枠が、体を通る・床に沈む（手前に来ると透ける部品も見る）', () => ({ ...STILL, arms: armsDown(), gear: [gear('枠', [strut([-0.5, 0.3, -0.02], [0.5, 0.3, -0.02], 0.05)]), gear('台の足', [strut([0.6, 0, -0.5], [0.6, 0, 0.5], 0.06)])] }), /^左右のすねが、枠に [\d.]+cm めり込む（ずっと）$/, '台の足が、床に 3cm めり込む（ずっと）');
 finds('左右のダンベルがぶつかる', u => { const y = 1.15, h = (s, x) => ({ grip: [s * x, y, 0.35], thumb: [-s, 0, 0], elbow: [s, -1, -0.5] }), x = mix(0.3, 0.12, u); return { ...STILL, arms: { L: h(1, x), R: h(-1, x) }, gear: dumbbells }; }, /^右のダンベルが、左のダンベルに [\d.]+cm めり込む/);
 finds('台が体を通る（握っていない器具）', but((s, u) => ({ gear: [...barAt(s), dumbbell([0, s.hips[1], s.hips[2] - mix(0.4, 0.1, u)], [1, 0, 0], '置いたダンベル')] })), /^お尻が、置いたダンベルに [\d.]+cm めり込む/, '「置いたダンベル」の握る所を、だれも握っていない');
 
