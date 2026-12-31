@@ -187,7 +187,24 @@ arms: { upper: aim(10, 9), bend: 90, toward: [0, 0, 1], turn: 0 }
 | H 台にもたれる・床で丸まる・ひざ立ち | H・H2・H3 の例 | 支えられている所を決めて、そのまわりに体を動かす（`pinTorso`・`lieOnFloor`・`kneel`） |
 | I マシン | I の例 | `machines.ts` が返す動きを使い、角度の範囲と、足りない所だけを書く |
 
-以下の例は、実際に動かして、6章の確かめを通した、出発点の形。`import` は省いてある。元は次のとおり（拡張子 `.ts` を付ける。型は `import type`）:
+次の8つは、できあがった種目がそのまま例になる。`moves/` のファイルを写して、数字を変える（数字のわけは、ファイルの中のコメントと、8章の行）。
+
+| 例 | 写すファイル | 作り方 | 写すときに気をつける所 |
+|---|---|---|---|
+| A2 前に倒れて立つロウ | `bent-over-row.ts` | 前に倒れた形を `stand` で1回だけ解く。遠い所は `reachTo`、近い所は `torso(body).at(…, 'spine2')`、バーの前後は `keys` | 手に持つ重りは、いつも足の甲の上（足の真ん中から前へ 6cm まで）を通す。前へ離れるときは、`hips` でお尻を後ろへ引いて、すねを床に垂直に立てる。前腕は、どのこまでも床に垂直に近く |
+| A3 座って引くロウ | `seated-row.ts`（立って引くのは `standing-cable-row.ts`） | 座面・足の板・脚は `rowSeat`、柱とケーブルと重りは `cableStation`（`machines.ts`） | 引ききった所で、肘・手・滑車が1本の線になる高さへ引く。胴の動きは、座って 6度・立って 2度まで |
+| E 懸垂 | `pull-up.ts` | 腕を伸ばしてぶら下がった肩の高さを `fromHands` で出し、上の高さまで `shouldersAt` で上げる | 棒は、顔より手前にある。途中は体を後ろへよけ、上では、あごを棒より 6cm 上まで（それより低いと、棒があごに重なって見える） |
+| F バーで巻く | `barbell-curl.ts` | ダンベルカールと同じ書き方の腕を `barOf` に渡して手の場所を出し、そこにバーを置く。重りは小さめ（半径 0.14） | `wrist` は、`barOf` と `hold` の両方に、同じ値を書く |
+| F2 斜めに握って巻く | `ez-bar-curl.ts` | 握る所の場所と親指の向きは `EZ_GRIP`。バーは、前腕と一緒に回す（回転 `q`） | `wrist` を、`q` の角度にも足す |
+| F3 あおむけで曲げる | `skull-crusher.ts` | F2 と同じ書き方で、バーを裏返し（`270 - …`）、親指を反対にする | 上腕は、真上より少し頭の側（`aim(186)`）で止める |
+| G2 片手と片膝を台に | `one-arm-dumbbell-row.ts` | `arms`・`legs`・`blades` を `{ L, R }` に分ける。引く腕は `upper` と `bend` で書き、`bend` を「上腕と、真下の間の角度」にする（前腕が、いつも真下へ垂れる） | 膝だけでなく、すねと足の甲も台に乗せる（`touch` に `knee`・`shin`・`foot`）。支える手は、肩の真下 |
+| 9章の例 2 ケーブルを押し下げる | `triceps-pushdown.ts` | F と同じ書き方で、バーの 0.05 上を `cableStation` につなぐ | 股関節から少し前へ倒す（この体は `lean: 0` でも、胴が 3度うしろへ傾いて見える） |
+
+**引く種目は、肩甲骨が先、肘があと。** 腕が伸びた所は、手が 1cm 動くだけで肘が 10度ほど曲がる。手を `mix(…, u)` でまっすぐ動かすと、肩が動く前に、肘がいきなり曲がって見える。`blades` は `keys` で早めに動かし（u = 0.2〜0.3 までに大半）、手は、ゆっくり動き出す式に通す。
+- 肩甲骨が少し先に寄る種目（ケーブルのロウ）… `mix(far, near, (u * (1.6 + u)) / 2.6)`
+- 肩だけが下がる所をはっきり見せる種目（懸垂・ラットプルダウン）… `PULL`（u = 0.13）まで肘を伸ばしたままにする。`reachTo`・`fromHands` に、その `u` の `blades(u)` を渡すと、肩が下がった分だけ、バー（か体）が動く。続きの式は、`lat-pulldown.ts` の `pull`。`tempo` の行きは、その分長く（1.8〜2 秒）
+
+ファイルの中や、下の例で使っている名前の元は、次のとおり（拡張子 `.ts` を付ける。型は `import type`）:
 
 | 元 | 名前 |
 |---|---|
@@ -197,72 +214,7 @@ arms: { upper: aim(10, 9), bend: 90, toward: [0, 0, 1], turn: 0 }
 | `../gear.ts`・`../machines.ts` | 器具・マシン（9章） |
 | `../skeleton.ts` | 型 `Vec3` |
 
-```ts
-// 例 A2: ベントオーバーロウ。前に倒れて立ち、腕を真下に伸ばした所から、へその上まで引く
-const body = stand({ width: 0.33, out: 13, bend: 24, lean: 55, spine: -6, neck: -10 });
-const blades = (u: number) => ({ back: mix(-6, 20, u), up: mix(0, -4, u) }), grip = (bar: Vec3) => hold(bar, { width: 0.54, elbow: [0.4, 0.6, -1] });
-const low = reachTo(body, [0, 0.95, torso(body).at(SPOT.shoulders)[2]], [0, -1, 0], grip, 9, blades(0)), top = torso(body).at(SPOT.barOnBelly, 'spine2');
-export const at: Motion = u => { const bar = mix(low, top, u); return { ...body, blades: blades(u), arms: grip(bar), gear: [barbell(bar)] }; };
-```
-
-```ts
-// 例 A3: シーテッドロウ。座面・足の板・脚は rowSeat、柱とケーブルと重りは cableStation（machines.ts）が作る
-const S = rowSeat(), sit = (u: number) => sitAt(S.seat, { lean: mix(6, -1, u), spine: mix(0, -6, u), neck: mix(-6, 1, u) });
-const blades = (u: number) => ({ back: mix(-12, 18, u), up: mix(2, -6, u) }), grips = (at: Vec3) => hold(at, { width: 0.13, style: 'neutral', elbow: [0.5, -0.6, -1] });
-const far = reachTo(sit(0), torso(sit(0)).at([0, 1.22, 0.2]), [0, 0, 1], grips, 9, blades(0)), near = torso(sit(1)).at([0, 1.17, 0.215], 'spine2');
-const pull = (at: Vec3) => norm(sub(S.pulley, at)), tie = (at: Vec3) => addScaled(at, pull(at), 0.165);   // tie = 取っ手（長さ 0.165）と、ケーブルがつながる所
-const station = cableStation(S.pulley, tie(far));
-export const at: Motion = u => {
-  const bar = mix(far, near, u);
-  return {
-    ...sit(u), blades: blades(u), legs: S.legs, arms: grips(bar), gear: [...S.gear, closeGrip(bar, pull(bar)), ...station(tie(bar))],
-    touch: [{ part: 'hips', gear: 'シート' }, { part: 'foot', gear: '足の板' }],
-  };
-};
-```
-
-```ts
-// 例 E: 懸垂。腕を伸ばした所の肩を fromHands で求め、あごが棒の上に出る所まで、肩を動かす
-const Y = 2.3, rack = pullUpBar(Y), arms = hold([0, Y, 0], { width: 0.62, elbow: [0.5, -1, 0.1], r: 0.016 });
-const blades = (u: number) => ({ up: mix(10, -8, u), back: mix(0, 16, u) });
-const low = torso(fromHands(arms, [0, -1, 0], { lean: -2 }, 9, blades(0))).at(SPOT.shoulders);
-export const at: Motion = u => ({
-  ...shouldersAt(mix(low, [0, Y - 0.115, -0.16], u), { lean: mix(-2, -12, u), spine: mix(0, -11, u), neck: -5 }),
-  blades: blades(u), arms, legs: { thigh: aim(-2, 2), bend: 78, ankle: -30 }, gear: [rack],
-});
-```
-
-```ts
-// 例 F: バーベルカール。ダンベルカールと同じ書き方で手の高さと前後を決め、そこにバーを置く（重りは小さめの、半径 0.14）
-const body = stand({ width: 0.3, out: 14, bend: 10, lean: 3 }), blades = { back: 6, up: -2 };
-export const at: Motion = u => {
-  const bar = barOf(body, { upper: aim(mix(2, 12, u), 8), bend: mix(14, 130, u), toward: [0, 0, 1], turn: 0 }, blades);
-  return { ...body, blades, arms: hold(bar, { width: 0.44, style: 'under', elbow: [0.1, -1, -0.5] }), gear: [barbell(bar, { plate: 0.14 })] };
-};
-```
-
-```ts
-// 例 F2: EZバーカール。握る所が斜めなので、バーも前腕と一緒に回す（EZ_GRIP に、握る所の場所と親指の向きがある）
-const body = stand({ width: 0.3, out: 14, bend: 10, lean: 3 }), blades = { back: 6, up: -2 }, G = EZ_GRIP.wide;
-export const at: Motion = u => {
-  const front = mix(4, 12, u), bend = mix(14, 130, u), hand = barOf(body, { upper: aim(front, 5), bend, toward: [0, 0, 1], turn: 0 }, blades);
-  const q = qAxis([1, 0, 0], 90 - front - bend), bar = sub(hand, qRot(q, [0, G.y, 0]));
-  return { ...body, blades, arms: hold(hand, { width: G.x * 2, thumb: qRot(q, G.thumb), elbow: [0.3, -1, -0.5] }), gear: [ezBar(bar, q)] };
-};
-```
-
-```ts
-// 例 F3: スカルクラッシャー。上から握って、頭の方へ曲げる。例 F2 と同じ書き方で、バーを裏返し（270 - …）、親指を反対にする
-const flat = bench(), body = lieOn(flat.back, { spine: -8, neck: 4 }), blades = { back: 8 }, G = EZ_GRIP.narrow;
-export const at: Motion = u => {
-  const front = mix(186, 188, u), bend = mix(14, 116, u), hand = barOf(body, { upper: aim(front, 2), bend, toward: [0, 0, -1], turn: 180 }, blades);
-  const q = qAxis([1, 0, 0], 270 - front - bend), bar = sub(hand, qRot(q, [0, G.y, 0]));
-  return {
-    ...body, blades, legs: feet({ width: 0.5, z: 0.42, out: 18 }), arms: hold(hand, { width: G.x * 2, thumb: qRot(q, scale(G.thumb, -1)), elbow: [0.1, 1, 0.5] }),
-    gear: [flat, ezBar(bar, q)], touch: [{ part: 'back', gear: flat.name }, { part: 'hips', gear: flat.name }],
-  };
-};
-```
+ここから下は、ほかの型の例。実際に動かして、6章の確かめを通した、出発点の形（`import` は省いてある）。
 
 ```ts
 // 例 G: ブルガリアンスクワット。後ろ足は、甲を台に乗せる: up を下へ、つま先（toe）を後ろの 30度下へ向ける。knee で膝を前の下へ向ける（書かないと、膝が上を向く）
@@ -271,18 +223,6 @@ const rear: LegPlant = { sole: add(box.edge, [-0.11, 0.069, -0.04]), up: [0, -0.
 export const at: Motion = u => ({
   hips: [0, mix(0.862, 0.49, u), mix(-0.06, -0.16, u)], lean: mix(5, 20, u), spine: -4, neck: mix(0, -12, u), arms: armsDown({ out: 9, front: -4, turn: 88 }),
   legs: { L: { sole: [0.1, 0, 0.16], out: 6 }, R: rear }, gear: rig => [box, ...dumbbells(rig)], touch: [{ part: 'foot', gear: box.name, side: 'R' }],
-});
-```
-
-```ts
-// 例 G2: ワンハンドダンベルロウ。右手と右ひざを台に。動かすのは左（カメラの側）。左手は、肩の真下から腰の横へ、弧を描いて上がる
-const H = 0.43, flat = bench({ height: H, z: 0.82 }), body = { hips: [0.1, 0.87, -0.12] as Vec3, lean: 82, spine: -3, neck: -14 };
-const low = add(shoulderOf(body, [0, -1, 0], { back: -6 }), [0.02, -0.6, 0]), pull = (u: number) => keys(u, [[0, low], [0.5, add(low, [0.03, 0.13, -0.2])], [1, add(low, [0.05, 0.36, -0.33])]]);
-export const at: Motion = u => ({
-  ...body, blades: { L: { back: mix(-6, 18, u), up: mix(0, -4, u) }, R: {} },
-  arms: { L: { grip: pull(u), thumb: [0, 0, 1], elbow: [0.2, 1, -0.8], r: 0.015 }, R: touchAt([-0.08, H, 0.4], [0, -1, 0], [1, 0, 0.2], [-0.3, 0, -1]) },
-  legs: { L: { sole: [0.26, 0, -0.18], out: 12 }, R: { thigh: aim(20), bend: 108, ankle: -45 } },
-  gear: rig => [flat, dumbbell(rig.arm.L.grip, rig.arm.L.thumb)], touch: [{ part: 'knee', gear: flat.name, side: 'R' }, { part: 'hand', gear: flat.name, side: 'R' }],
 });
 ```
 
@@ -346,7 +286,7 @@ export const at: Motion = u => ({ ...M.at(u), blades: { up: -3 } });
    ```ts
    {
      id: 'pull-up', label: '懸垂', aliases: ['チンニング', 'プルアップ'],
-     view: { yaw: 150, pitch: 3, zoom: 1 }, tempo: { out: 1.4, hold: 0.4, back: 2, rest: 0.5, work: 'out' },
+     view: { yaw: 150, pitch: 3, zoom: 1 }, tempo: { out: 2, hold: 0.4, back: 2.4, rest: 0.5, work: 'out' },
      cues: ['…', '…', '…'], mistakes: ['…', '…'],
      load: () => import('../moves/pull-up.ts'),
    },
@@ -518,6 +458,8 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | `barOf` の種目で、伸ばした所の肘が思ったより曲がる | 上腕を外へ開いた分と、`hold` の幅が合わない | 幅の半分が肩（0.165）と同じくらいなら、`aim(6)` のように開かない |
 | 肩が台に沈む | `blades.back` の寄せすぎ | ベンチの上では 18 まで |
 | 胸を張ると、背中が台から浮く | `spine` だけを変えた | `lieOn`・`sitOn` に `spine` を渡す（お尻と肩甲骨の、両方が付く傾きを計算する） |
+| 前へつんのめって（引く種目は、前へ引かれて）見える | 重りやケーブルの力まで合わせると、足のつま先の側で踏んでいる（`check.mjs` は、重心が足の裏から外れるまで、文を出さない） | `stand` の `hips` でお尻を後ろへ引いて、すねを床に垂直に立てる。手に持つ重りは、足の甲の上へ |
+| 動き出しで、肘がいきなり曲がる | 腕が伸びた所から、手をまっすぐ `mix` で動かした | ゆっくり動き出す式に通す（4章の「引く種目は、肩甲骨が先」） |
 | 後ろ足の膝が、上や横を向く | `knee` を書いていない | 膝を向けたい方を `knee` に書く（例 G） |
 | すくんだ肩に見える | 腕を上げた分は、もう自動で足されている | `blades.up` は 0〜8。上げる種目の終わりで、耳から離す |
 | 背中が丸く見える | `lean` が深いのに、`spine` が 0 以上 | `spine: -3〜-6`、`neck: -10〜-14` くらい |
@@ -679,13 +621,7 @@ export const at: Motion = u => {
 };
 ```
 
-```ts
-// 例 2: ケーブル。始めの結び目（tie）で cableStation を作り、at の中では、いまの結び目を渡す
-const body = stand({ width: 0.3, out: 12, bend: 15, lean: 8, neck: -4 }), blades = { up: -6, back: 4 }, tie = (bar: Vec3) => add(bar, [0, 0.05, 0]);
-const barAt = (u: number) => barOf(body, { upper: aim(6), bend: mix(100, 9, u), toward: [0, 0, 1], turn: 180 }, blades), start = barAt(0);
-const station = cableStation([0, 2.05, start[2] + 0.03], tie(start));   // 滑車は、始めのバーのほぼ真上
-export const at: Motion = u => { const bar = barAt(u); return { ...body, blades, arms: hold(bar, { width: 0.34, elbow: [0.2, -1, -0.6] }), gear: [cableBar(bar), ...station(tie(bar))] }; };
-```
+**例 2: ケーブル** … `moves/triceps-pushdown.ts`。始めの結び目（`tie`）で `cableStation` を作り、`at` の中では、いまの結び目を渡す。滑車は、始めのバーの真上から 8cm 前（真上だと、押しきった所で、ケーブルが胸に近づきすぎる）。
 
 ```ts
 // 例 3: カーフレイズ。台にはつま先だけを乗せ、手は前の棒に添える
