@@ -1,7 +1,7 @@
 // 器具を描く（three を使う）。形は gear.ts のデータ（棒と箱）から作るので、ここに種目ごとの形は書かない。
 // 青いガラスの体より目立たないように、暗い金属と、角に走る薄い水色の光だけで描く。
 // 1つの器具の中で、見た目の同じ部品は1つのメッシュにまとめる（描く回数を減らす）
-import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, MathUtils, Matrix4, Mesh, PerspectiveCamera, Quaternion, Ray, ShaderMaterial, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, MathUtils, Matrix4, Mesh, PerspectiveCamera, Quaternion, ShaderMaterial, Vector3 } from 'three';
 import { placed } from './gear.ts';
 import type { Gear, Look, Part, Rod } from './gear.ts';
 import { poseAt } from './motion.ts';
@@ -162,26 +162,36 @@ function pointsOn(p: Part): Vector3[] {
   return xs.flatMap(x => ys.flatMap(y => zs.map(z => at(x, y, z))));
 }
 /** 1つの姿勢の、体の骨の線と、ガラスになる部品ごとの点 */
-interface Pose { bones: { a: Vector3; b: Vector3; r: number }[]; parts: Vector3[][] }
+interface Pose { bones: { a: Vector3; u: Vector3; r: number }[]; parts: Vector3[][] }
 const poseOf = ({ p }: RigFrame, gear: readonly Gear[]): Pose => ({
-  bones: BONES.map(([from, to, r]) => ({ a: new Vector3().fromArray(p, jointIndex(from) * 3), b: new Vector3().fromArray(p, jointIndex(to) * 3), r })),
+  bones: BONES.map(([from, to, r]) => { const a = new Vector3().fromArray(p, jointIndex(from) * 3); return { a, u: new Vector3().fromArray(p, jointIndex(to) * 3).sub(a), r }; }),
   parts: gear.flatMap(g => placed(g).filter(p => p.look === 'plate' || (p.shape === 'box' && p.veil)).map(pointsOn)), // 細い案内棒は、まわりの柱に合わせるだけで、数えない
 });
-const ray = new Ray(), on = new Vector3(), TURN = 4, NEAR = 3.5;
-/** eye から見て、部品の面のうち、体を隠す割合の、いちばん大きいもの（0〜1。向きを変えると、なめらかに変わる） */
-function overlap(eye: Vector3, poses: readonly Pose[]): number {
-  let most = 0;
-  for (const { bones, parts } of poses) for (const points of parts) {
-    let sum = 0;
-    for (const p of points) {
-      const far = eye.distanceTo(p); let hit = 0;
-      ray.origin.copy(eye); ray.direction.copy(p).sub(eye).divideScalar(far);
-      for (const { a, b, r } of bones) hit = Math.max(hit, (1 - MathUtils.smoothstep(Math.sqrt(Math.max(0, ray.distanceSqToSegment(a, b, on))), r - 0.02, r + 0.02)) * MathUtils.smoothstep(on.distanceTo(eye) - far, -0.01, 0.03));
-      sum += hit;
+const on = new Vector3(), STEP = [5, 8] as const, NEAR = 2.8;
+/** eye から見て、体を隠す度合い（0〜1）。部品ごとに、面のうち体に重なる割合を数え、いちばん大きいもので決める。4% までは 0、34% からは 1 */
+function hides(eye: Vector3, poses: readonly Pose[]): number {
+  let most = 0.04;
+  for (const { bones, parts } of poses) {
+    const lines = bones.map(({ a, u, r }) => { const f = a.clone().sub(eye); return { f, u, r, ff: f.lengthSq(), fu: f.dot(u), uu: u.lengthSq() }; });
+    for (const points of parts) {
+      let sum = 0;
+      for (const p of points) {
+        const far = on.copy(p).sub(eye).length(); let hit = 0;
+        on.divideScalar(far); // eye から、部品の点への向き
+        for (const { f, u, r, ff, fu, uu } of lines) {
+          // 骨の線（f + t・u）の、見通しの線にいちばん近い所。past = 部品の点から奥への長さ、gap = 見通しの線との間
+          const df = on.dot(f), du = on.dot(u), b = fu - df * du, c = uu - du * du, t = MathUtils.clamp(-b / c, 0, 1), past = df + t * du - far;
+          if (past <= -0.01) continue;
+          const gap = Math.sqrt(Math.max(0, ff - df * df + t * (2 * b + t * c)));
+          if (gap < r + 0.02) hit = Math.max(hit, (1 - MathUtils.smoothstep(gap, r - 0.02, r + 0.02)) * MathUtils.smoothstep(past, -0.01, 0.03));
+        }
+        sum += hit;
+      }
+      most = Math.max(most, sum / Math.max(9, points.length)); // 小さい部品（すべり止めの筋など）は、軽く数える
+      if (most >= 0.34) return 1;
     }
-    most = Math.max(most, sum / Math.max(9, points.length)); // 小さい部品（すべり止めの筋など）は、軽く数える
   }
-  return most;
+  return MathUtils.smoothstep(most, 0.04, 0.34);
 }
 
 // ---------- 描く ----------
@@ -196,18 +206,19 @@ const samePlace = (a: Part, b: Part): boolean => (a.shape === 'rod' && b.shape =
 
 export function createProps(): PropsView {
   const object = new Group(), materials = new Map<string, ShaderMaterial>(), uBody = { value: new Vector3() }, uVeil = { value: 0 }, solid = { value: 0 };
-  let poses: Pose[] = [], known: Motion | undefined, far = 0, high = 0;
-  const middle = new Vector3(), eye = new Vector3(), hidden = new Map<number, number>();
-  /** 体を隠す度合いを、向き TURN 度ごとに一度だけ数えて覚えておき、近くの向き（前後 NEAR 個分）とならす。指で回しても、急に切りかわらない */
+  let poses: Pose[] = [], known: Motion | undefined, away = 0;
+  const middle = new Vector3(), eye = new Vector3(), last = new Vector3(), counted = new Map<number, number>();
+  /** 体を隠す度合いを、横 5 度・縦 8 度ごとの向きで一度だけ数えて覚えておき、いまの向きの近くのものをならす。指で回しても、急に切りかわらない */
   const lookFrom: Mesh['onBeforeRender'] = (_renderer, _scene, camera) => {
-    if (!(camera instanceof PerspectiveCamera)) return; // 床の影は、ほかのカメラで描く
-    const { x, y, z } = eye.setFromMatrixPosition(camera.matrixWorld).sub(middle), r = Math.hypot(x, z), turn = MathUtils.radToDeg(Math.atan2(x, z)) / TURN;
-    if (Math.abs(r - far) > far * 0.1 || Math.abs(y - high) > far * 0.05) { far = r; high = y; hidden.clear(); } // 寄せたとき・見下ろす角度を変えたとき
+    if (!(camera instanceof PerspectiveCamera) || last.equals(eye.setFromMatrixPosition(camera.matrixWorld))) return; // 床の影は、ほかのカメラで描く
+    last.copy(eye);
+    const { x, y, z } = eye.sub(middle), d = eye.length(), turn = MathUtils.radToDeg(Math.atan2(x, z)) / STEP[0], tilt = MathUtils.radToDeg(Math.asin(y / d)) / STEP[1];
+    if (Math.abs(d - away) > away * 0.15) { away = d; counted.clear(); } // 寄せたとき
     let sum = 0, all = 0;
-    for (let i = Math.ceil(turn - NEAR); i < turn + NEAR; i++) {
-      const key = MathUtils.euclideanModulo(i, 360 / TURN), a = MathUtils.degToRad(key * TURN), w = NEAR - Math.abs(i - turn);
-      if (!hidden.has(key)) hidden.set(key, MathUtils.smoothstep(overlap(eye.set(far * Math.sin(a), high, far * Math.cos(a)).add(middle), poses), 0.04, 0.34));
-      sum += w * hidden.get(key)!; all += w;
+    for (const row of [Math.floor(tilt), Math.floor(tilt) + 1]) for (let i = Math.ceil(turn - NEAR); i < turn + NEAR; i++) {
+      const w = (NEAR - Math.abs(i - turn)) * (1 - Math.abs(row - tilt)), column = MathUtils.euclideanModulo(i, 360 / STEP[0]), key = row * 1000 + column;
+      if (!counted.has(key)) counted.set(key, hides(eye.setFromSphericalCoords(away, MathUtils.degToRad(90 - row * STEP[1]), MathUtils.degToRad(column * STEP[0])).add(middle), poses));
+      sum += w * counted.get(key)!; all += w;
     }
     uVeil.value = Math.min(1, (sum / all) * 1.25);
   };
@@ -255,7 +266,7 @@ export function createProps(): PropsView {
       uBody.value.fromArray(frame.p, jointIndex('pelvis') * 3).lerp(on.fromArray(frame.p, jointIndex('neck') * 3), 0.5);
       if (!at || at !== known) {
         poses = at ? [0, 0.25, 0.5, 0.75, 1].map(u => { const { rig, gear: g } = poseAt(at, u); return poseOf(rig.frame, g); }) : [poseOf(frame, gear)];
-        known = at; far = 0; middle.copy(uBody.value);
+        known = at; away = 0; last.x = NaN; middle.copy(uBody.value);
       }
       items.splice(gear.length).forEach(clear);
       gear.forEach((g, i) => {

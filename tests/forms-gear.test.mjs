@@ -214,10 +214,10 @@ test('描く側: 円い重りは1枚ずつのメッシュで、メッシュの�
   props.dispose();
 });
 
-/** 種目を、向き yaw から見たときに、幅の広い器具がガラスになる度合い（0 = 黒いまま、1 = ガラス） */
-const glassAt = async (id, yaw) => {
+/** 種目を、横の向き yaw・見下ろす角度 pitch から見たときに、器具がガラスになる度合い（0 = 黒いまま、1 = ガラス） */
+const glassAt = async (id, yaw, pitch = 10) => {
   const { at } = await loadMove(id), props = createProps(), spot = frameMove(at, { yaw, pitch: 10, zoom: 1 }, 0.95), camera = new PerspectiveCamera(), looks = [];
-  camera.position.set(...addScaled(spot.target, viewAxes(yaw, 10).toCamera, spot.distance)); camera.updateMatrixWorld();
+  camera.position.set(...addScaled(spot.target, viewAxes(yaw, pitch).toCamera, spot.distance)); camera.updateMatrixWorld();
   for (const u of [0, 0.2, 0.5, 0.8, 1]) {
     const { rig, gear } = poseAt(at, u); props.update(gear, rig.frame, at);
     props.object.traverse(m => { if (m.isMesh && m.material.transparent) { m.onBeforeRender(null, null, camera); looks.push(m.material.uniforms.uVeil.value); } });
@@ -229,10 +229,9 @@ const glassAt = async (id, yaw) => {
 test('描く側: 重りの円板は、体を隠す向きでは両側とも全体がガラスになり、隠さない向きでは黒いまま。動いている間は変わらない', async () => {
   for (const id of ['squat', 'overhead-press', 'barbell-curl']) assert.equal(await glassAt(id, 20), 0, id); // 斜め前から
   for (const id of ['squat', 'hip-thrust', 'bench-press']) assert.ok(await glassAt(id, 80) > 0.9, id); // 横から
-  for (const [id, from] of [['squat', 30], ['pull-up', 60], ['skull-crusher', 150]]) {
-    const turning = await Promise.all(Array.from({ length: 25 }, (_, i) => glassAt(id, from + i * 2)));
-    assert.ok(Math.max(...turning) - Math.min(...turning) > 0.8 && turning.every((x, i) => !i || Math.abs(x - turning[i - 1]) < 0.2), `${id}: 指で回すと、急に切りかわる（2度ごとの値 ${turning}）`);
-  }
+  const smooth = (all, name) => assert.ok(Math.max(...all) - Math.min(...all) > 0.8 && all.every((x, i) => !i || Math.abs(x - all[i - 1]) < 0.2), `${name}と、急に切りかわる ${all}`);
+  for (const [id, from] of [['squat', 30], ['pull-up', 60], ['skull-crusher', 150]]) smooth(await Promise.all(Array.from({ length: 25 }, (_, i) => glassAt(id, from + i * 2))), `${id}: 横に回す（2度ごと）`);
+  for (const [id, yaw] of [['standing-cable-row', 0], ['leg-curl', 180]]) smooth(await Promise.all(Array.from({ length: 30 }, (_, i) => glassAt(id, yaw, 33 + i))), `${id}: 見下ろす（1度ごと）`);
 });
 test('描く側: 柱・枠・背もたれは、体を隠す向きでガラスになる。レバー・握り・バー・ディップの棒は、体の手前でも透けない', async () => {
   const see = gears => { const props = createProps(), { frame } = poseAt(legExtension().at, 0).rig; props.update(gears, frame); const out = []; props.object.traverse(m => { if (m.isMesh) out.push(m.material.transparent); }); props.dispose(); return out; };
