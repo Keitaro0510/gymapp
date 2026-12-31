@@ -147,6 +147,12 @@ test('立つと足の裏が床に、寝る・座ると背中とお尻が台に�
   for (const lean of [0, 30]) touches(sitAt(bench().seat, { lean }), bench(), ['hips'], `座ったお尻（胴 ${lean}度）`);
 });
 
+test('首は、1つの数でも、付け根と頭の付け根に分けても書ける。分けると、前を向いたまま頭を後ろへ引ける', () => {
+  const head = neck => { const rig = solve({ ...stand(), hips: [0, 0.9, 0], neck, arms: REST_ARMS }); return { neck: anglesOf(rig).trunk.neck, nose: rig.at('head', [0, 1.585, 0.118]) }; };
+  same(head(-10).nose, head([-5, -5]).nose, 1e-9, '半分ずつ'); near(head([-20, 12]).neck, -8, 0.01, '顔の向きは、合計のぶんだけ');
+  assert.ok(head([-20, 12]).nose[2] < head(-8).nose[2] - 0.02, '鼻が、同じ向きのまま 2cm より後ろへ');
+});
+
 test('でたらめな姿勢でも、数にならない値が出ない。回転の長さは 1 のまま', () => {
   const r = dice(9);
   for (const pose of [...poses(3000, 9), ...poses(200, 3).map(p => ({ ...p, arms: { grip: p.hips, thumb: [0, 0, 0], elbow: [0, 0, 0] }, legs: { sole: p.hips } })),
