@@ -4,7 +4,7 @@
 // 形のデータの出典とライセンスは CREDITS.md
 import {
   BufferAttribute, BufferGeometry, CustomBlending, FrontSide, Group, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor,
-  Quaternion, ShaderMaterial, Vector3,
+  Quaternion, ShaderMaterial, Vector3, Vector4,
 } from 'three';
 import type { InterleavedBufferAttribute, Material, Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -116,7 +116,7 @@ uniform float uFlash[${N}];   // 自己ベストの光の強さ
 uniform float uWave[${N}];    // 自己ベストの光の帯が、部位のどこまで来たか（下から上へ。部位の広がりの倍数）
 uniform vec3 uCenter[${N}];   // 部位の中心（右半身。左は鏡）
 uniform vec3 uSigma[${N}];    // 部位の広がり
-uniform vec3 uAim[${N}];      // x・y=左・右の強さの倍率 z=中心から遠い所に残る明るさ（中心は 1.3）
+uniform vec4 uAim[${N}];      // x・y=左・右の強さの倍率 z=中心から遠い所に残る明るさ w=中心で足す明るさ
 uniform float uFocusOn;
 uniform float uRecovery;      // 0=負荷の色 1=回復の色
 uniform float uTime;
@@ -144,7 +144,7 @@ void heat() {
   float ha = la * _wgt.x, hb = lb * _wgt.y;
   vec3 q = vec3(-abs(position.x), position.yz);
   vec3 da = (q - uCenter[a]) / uSigma[a], db = (q - uCenter[b]) / uSigma[b];
-  float ta = ha * mix(uAim[a].z, 1.3, exp(-0.62 * dot(da, da))), tb = hb * mix(uAim[b].z, 1.3, exp(-0.62 * dot(db, db)));
+  float ta = ha * (uAim[a].z + uAim[a].w * exp(-0.62 * dot(da, da))), tb = hb * (uAim[b].z + uAim[b].w * exp(-0.62 * dot(db, db)));
   float t = max(ta, tb) + min(ta, tb) * 0.35;
   // 部位の中を走り抜ける光の帯
   float wa = da.y + 0.35 * da.x - uWave[a], wb = db.y + 0.35 * db.x - uWave[b];
@@ -374,7 +374,7 @@ export interface BodyUniforms {
   uWave: { value: Float32Array };
   uCenter: { value: Vector3[] };
   uSigma: { value: Vector3[] };
-  uAim: { value: Vector3[] };
+  uAim: { value: Vector4[] };
   uFocusOn: { value: number };
   uRecovery: { value: number };
   uTime: { value: number };
@@ -402,8 +402,8 @@ function measure(g: BufferGeometry, centers: Vector3[], sigmas: Vector3[]): void
   });
 }
 
-/** 部位の全体が光るときの、中心から遠い所の明るさ */
-const WHOLE = 0.58;
+/** 部位の全体が光るときの、中心から遠い所の明るさ。中心は、どの部位も PEAK */
+const WHOLE = 0.58, PEAK = 1.3;
 /** 体のデータの原点（W） */
 const ORIGIN = new Vector3(...MODEL_OFFSET);
 /** 光の帯が、どの部位の外にもある位置 */
@@ -415,7 +415,7 @@ const easeInOut = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3
 export function createBody(parts: BodyParts, bones?: Float32Array): Body {
   const uniforms: BodyUniforms = {
     uLevel: { value: new Float32Array(N) }, uPulse: { value: new Float32Array(N) }, uFocus: { value: new Float32Array(N) }, uFlash: { value: new Float32Array(N) }, uWave: { value: new Float32Array(N).fill(NO_WAVE) },
-    uCenter: { value: REGIONS.map(() => new Vector3()) }, uSigma: { value: REGIONS.map(() => new Vector3(0.1, 0.1, 0.1)) }, uAim: { value: REGIONS.map(() => new Vector3(1, 1, WHOLE)) },
+    uCenter: { value: REGIONS.map(() => new Vector3()) }, uSigma: { value: REGIONS.map(() => new Vector3(0.1, 0.1, 0.1)) }, uAim: { value: REGIONS.map(() => new Vector4(1, 1, WHOLE, PEAK - WHOLE)) },
     uFocusOn: { value: 0 }, uRecovery: { value: 0 }, uTime: { value: 0 }, ...(bones ? { uBone: { value: bones } } : {}),
   };
   const skinned: Record<string, number> = bones ? { SKINNED: 1 } : {};
@@ -478,7 +478,8 @@ export function createBody(parts: BodyParts, bones?: Float32Array): Body {
       REGIONS.forEach((r, i) => {
         const { sides = [1, 1], spot } = aims[r] ?? {}, place = spot && SPOTS[spot], at = uniforms.uCenter.value[i]!, size = uniforms.uSigma.value[i]!;
         if (place) { at.set(...place.at).sub(ORIGIN); size.set(...place.size); } else { at.copy(whole[i]!.at); size.copy(whole[i]!.size); }
-        uniforms.uAim.value[i]!.set(...sides, place ? place.rest : WHOLE);
+        const rest = place ? place.rest : WHOLE;
+        uniforms.uAim.value[i]!.set(...sides, rest, PEAK - rest);
       });
     },
     select(muscle) { selected = muscle ? REGIONS.indexOf(muscle) : -1; },

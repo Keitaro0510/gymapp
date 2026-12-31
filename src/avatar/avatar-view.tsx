@@ -26,6 +26,8 @@ export interface AvatarViewProps {
   flash?: Flash | null;
   /** 引き出し線と数字。3つまで。この向きから見えない部位の分は出さない。大事な順に並べる */
   labels?: readonly AvatarLabel[];
+  /** すっかり隠れている間は true（描くのを止める） */
+  covered?: boolean;
   className?: string;
 }
 
@@ -74,7 +76,7 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
     const box = stage.current;
     if (!box) return;
     let gone = false, drawn = false, shown = false, made: Avatar | null = null, timer = 0;
-    const visible = watch(box, on => { if (on) made?.resume(); else made?.pause(); });
+    const visible = watch(box, on => { if (on && !now.current.covered) made?.resume(); else made?.pause(); });
     const end = () => {
       gone = true; clearTimeout(timer); visible.stop();
       made?.dispose(); avatar.current = null;
@@ -105,7 +107,7 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
       made = avatar.current = body;
       const { side, levels, palette, selected } = now.current;
       body.turnTo(side, true); body.setLevels(levels, palette, true); body.select(selected ?? null);
-      if (document.visibilityState === 'hidden') body.pause();
+      if (document.visibilityState === 'hidden' || now.current.covered) body.pause();
     };
     start().catch((e: unknown) => { console.warn('3Dの体を読めませんでした。静止画で続けます', e); });
     return end;
@@ -114,6 +116,7 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
   const levelsKey = JSON.stringify(p.levels), flashKey = p.flash?.key;
   useEffect(() => { avatar.current?.setLevels(now.current.levels, p.palette); }, [levelsKey, p.palette]);
   useEffect(() => { avatar.current?.turnTo(p.side); }, [p.side]);
+  useEffect(() => { if (p.covered) avatar.current?.pause(); else avatar.current?.resume(); }, [p.covered]);
   useEffect(() => { avatar.current?.select(p.selected ?? null); }, [p.selected]);
   useEffect(() => {
     if (flashKey === undefined || !now.current.flash) return;

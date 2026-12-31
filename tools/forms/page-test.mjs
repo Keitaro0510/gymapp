@@ -36,8 +36,10 @@ function watch() {
     look([...to.getImageData(0, 0, small.width, small.height).data]);
   });
 }
-async function check(name, run, { reduced = false } = {}) {
-  if (only && !name.includes(only)) return;
+const checks = [];
+/** 確かめを1つ足す。alone = 時間を測るので、ほかと同時に走らせない */
+const check = (name, run, { reduced = false, alone = false } = {}) => { if (!only || name.includes(only)) checks.push({ alone, start: () => start(name, run, reduced) }); };
+async function start(name, run, reduced) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: reduced ? 'reduce' : 'no-preference' });
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -58,6 +60,8 @@ async function check(name, run, { reduced = false } = {}) {
       /** 進み具合（0 = 始め、1 = 終わり） */
       at: () => page.evaluate(() => parseFloat(document.querySelector('.form-rail .way').style.transform.slice(11)) / 100),
       button: label => page.getByRole('button', { name: label, exact: true }),
+      /** 体が動き出すまで待つ（動かなければ落ちる） */
+      moving: () => page.waitForFunction(() => parseFloat(document.querySelector('.form-rail .way').style.transform.slice(11)) > 10, null, { timeout: 8000 }),
     });
     assert.deepEqual(errors, [], '例外が出ない');
     console.log(`✔ ${name}${note ? `（${note}）` : ''}`);
@@ -68,7 +72,7 @@ async function check(name, run, { reduced = false } = {}) {
 const heat = px => { let sum = 0; for (let i = 0; i < px.length; i += 4) sum += Math.max(0, px[i] - px[i + 2]); return Math.round(sum / 1000); };
 const differ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i] - b[i]) > 40) n++; return n; };
 
-await check('くり返し動き、力を出すときに、部位が強く光る', async ({ page, picture, at }) => {
+check('くり返し動き、力を出すときに、部位が強く光る', async ({ page, picture, at }) => {
   await page.waitForTimeout(1200); // 回り込みが終わるまで
   const seen = [];
   for (let i = 0; i < 40; i++) { const px = await picture(); seen.push({ u: await at(), heat: heat(px), px }); await page.waitForTimeout(110); }
@@ -78,7 +82,7 @@ await check('くり返し動き、力を出すときに、部位が強く光る'
   return `光の強さ ${Math.min(...hot)}〜${Math.max(...hot)}`;
 });
 
-await check('止めると描くのも止まり、止めたまま回せる・寄れる。動かすと、また動く', async ({ page, picture, draws, at, button }) => {
+check('止めると描くのも止まり、止めたまま回せる・寄れる。動かすと、また動く', async ({ page, picture, draws, at, button }) => {
   await page.waitForTimeout(1500);
   await button('止める').click(); await page.waitForTimeout(900);
   const u = await at();
@@ -102,7 +106,7 @@ await check('止めると描くのも止まり、止めたまま回せる・寄�
   assert.notEqual(await at(), u);
 });
 
-await check('1回の長さは、動きで決めたとおり。「ゆっくり」は半分の速さ', async ({ page, button }) => {
+check('1回の長さは、動きで決めたとおり。「ゆっくり」は半分の速さ', async ({ page, button }) => {
   /** 1回くり返す時間（秒） */
   const lap = () => page.evaluate(() => new Promise(done => {
     const way = document.querySelector('.form-rail .way'), times = []; let last = 1;
@@ -114,9 +118,9 @@ await check('1回の長さは、動きで決めたとおり。「ゆっくり」
   const slow = await lap(), note = `1回 ${full.toFixed(2)}秒 → ${slow.toFixed(2)}秒。動きで決めた長さは ${set.toFixed(2)}秒`;
   assert.ok(Math.abs(full - set) < 0.15 && Math.abs(slow - set * 2) < 0.3, note);
   return note;
-});
+}, { alone: true });
 
-await check('上に別の画面が重なる・アプリが裏に回ると、描かない。もどると動く', async ({ page, draws }) => {
+check('上に別の画面が重なる・アプリが裏に回ると、描かない。もどると動く', async ({ page, draws }) => {
   await page.getByRole('button', { name: '別の動きにする' }).click(); await page.waitForTimeout(600);
   assert.equal(await draws(300), 0, '選ぶシートの下');
   await page.keyboard.press('Escape'); await page.waitForTimeout(600);
@@ -130,7 +134,18 @@ await check('上に別の画面が重なる・アプリが裏に回ると、描�
   await hide(false); assert.ok(await draws(300) > 0);
 });
 
-await check('20回開け閉めしても、WebGL の文脈は残らない', async ({ page, open, live, alive }) => {
+check('フォームの下に隠れた今日の画面の体は、描かない。閉じると、また描く', async ({ page, open, live, draws, button }) => {
+  await page.goto(page.url().replace('tab=log', 'tab=today')); await page.waitForFunction(() => window.demo);
+  const today = () => page.evaluate(() => window.probe.contexts.length); // 今日の体の 3D ができるまで待つ
+  await page.waitForFunction(() => window.probe.draws > 0, null, { timeout: 20000 }); await page.waitForTimeout(800);
+  assert.equal(await today(), 1); assert.ok(await draws(300) > 0, '今日の体は動いている');
+  await open(); await live(); await button('止める').click(); await page.waitForTimeout(900);
+  assert.equal(await draws(500), 0, 'フォームを止めると、何も描かれない');
+  await page.evaluate(() => window.demo.closeOverlay()); await page.waitForTimeout(700);
+  assert.ok(await draws(400) > 0, '閉じると、今日の体がまた動く');
+});
+
+check('20回開け閉めしても、WebGL の文脈は残らない', async ({ page, open, live, alive }) => {
   const base = await alive() - 1;
   for (let i = 0; i < 20; i++) {
     await page.getByRole('button', { name: 'もどる' }).last().click();
@@ -145,7 +160,7 @@ await check('20回開け閉めしても、WebGL の文脈は残らない', async
   return `作った数 ${await page.evaluate(() => window.probe.contexts.length)}、残り ${await alive()}`;
 });
 
-await check('途中で失われたら、自分で1回もどる。すぐまた失われたら知らせ、「もう一度」でもどる', async ({ page, live, alive }) => {
+check('途中で失われたら、自分で1回もどる。すぐまた失われたら知らせ、「もう一度」でもどる', async ({ page, live, alive }) => {
   const lose = () => page.evaluate(() => window.probe.contexts.at(-1).getExtension('WEBGL_lose_context').loseContext());
   await lose(); await page.waitForSelector('.form-stage.wait'); await live();
   await lose(); await page.getByText('体の動きを出せません').waitFor();
@@ -154,28 +169,32 @@ await check('途中で失われたら、自分で1回もどる。すぐまた失
   assert.equal(await alive(), 1);
 });
 
-await check('動きを減らす設定: 自動では動かず、始めと終わりを切り替えられる。「動かす」で動く', async ({ page, draws, at, button }) => {
+check('動きを減らす設定: 自動では動かず、始めと終わりを切り替えられる。「動かす」で動く', async ({ page, draws, at, button, moving }) => {
   await page.waitForTimeout(300);
   assert.equal(await at(), 0); assert.equal(await draws(400), 0);
   const rail = await page.locator('.form-rail').boundingBox();
   await page.touchscreen.tap(rail.x + rail.width - 10, rail.y + 40); await page.waitForTimeout(200); assert.equal(await at(), 1); assert.equal(await draws(300), 0);
   await page.touchscreen.tap(rail.x + 10, rail.y + 40); await page.waitForTimeout(200); assert.equal(await at(), 0);
-  await button('動かす').click(); await page.waitForTimeout(1200); assert.ok(await at() > 0.1);
+  await button('動かす').click(); await moving();
 }, { reduced: true });
 
-await check('1コマの時間。全部の種目（390×844、画素2倍。GPU が描き終わるまで）', async ({ page, live }) => {
+check('1コマの時間。全部の種目（390×844、画素2倍。GPU が描き終わるまで）', async ({ page, live }) => {
   const ids = await page.evaluate(() => import('/src/forms/index.ts').then(m => m.FORM_LIST.map(f => f.id))), rows = [];
   for (const id of ids) {
     await page.evaluate(() => window.demo.closeOverlay()); await page.waitForSelector('.form-stage', { state: 'detached' });
     await page.evaluate(to => import('/src/forms/index.ts').then(m => { m.chooseForm('はかる種目', to); window.demo.openOverlay({ kind: 'form', ex: 'はかる種目' }); }), id);
-    await live(); await page.waitForTimeout(1200);
-    await page.evaluate(() => { window.probe.times = []; window.probe.timing = true; }); await page.waitForTimeout(2500);
+    await live(); await page.waitForTimeout(500);
+    await page.evaluate(() => { window.probe.times = []; window.probe.timing = true; }); await page.waitForTimeout(900);
     const t = (await page.evaluate(() => { window.probe.timing = false; return window.probe.times; })).sort((a, b) => a - b), at = q => t[Math.min(t.length - 1, Math.floor(t.length * q))];
     assert.ok(t.length > 30, `${id}: ${t.length}コマ`);
     rows.push({ id, half: at(0.5), slow: at(0.95), text: `${id} ${at(0.5).toFixed(1)}ms（遅い方から5% ${at(0.95).toFixed(1)}・いちばん遅い ${at(1).toFixed(1)}）` });
   }
   return `重い順に ${rows.sort((a, b) => b.half - a.half).slice(0, 6).map(r => r.text).join('、')}`;
-});
+}, { alone: true });
 
+// 時間を測らないものは4つずつ同時に、測るものは1つずつ
+const rest = checks.filter(c => !c.alone);
+await Promise.all(Array.from({ length: 4 }, async () => { for (let c; (c = rest.shift());) await c.start(); }));
+for (const c of checks) if (c.alone) await c.start();
 await tools.close();
 if (failed) process.exitCode = 1;

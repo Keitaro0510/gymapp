@@ -25,7 +25,7 @@ function Rings({ pulse }: { pulse: string }) {
 
 export function Hero({ look, flash, eyebrow, headline, children }: { look: BodyLook; flash: Flash | null; eyebrow: string; headline: string; children: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null), foot = useRef<HTMLDivElement>(null);
-  const picked = useStore(overlayStore).findLast(o => o.kind === 'muscle')?.muscle ?? null;
+  const above = useStore(overlayStore), picked = above.findLast(o => o.kind === 'muscle')?.muscle ?? null;
 
   useLayoutEffect(() => {
     const el = foot.current, box = stage.current, scroller = box?.parentElement;
@@ -48,6 +48,7 @@ export function Hero({ look, flash, eyebrow, headline, children }: { look: BodyL
       <ErrorBoundary frame={() => null}>
         <AvatarView
           className="today-body" levels={look.levels} palette={look.range === 'recovery' ? 'recovery' : 'load'} side={look.side} labels={look.labels} selected={picked} flash={flash}
+          covered={above.some(o => o.kind === 'form')}
           onSide={chooseSide} onPick={m => { if (m) openOverlay({ kind: 'muscle', muscle: m }); }}
         />
       </ErrorBoundary>
