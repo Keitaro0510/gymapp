@@ -57,26 +57,27 @@ function sideGrips(body: TorsoSpec, seat: number, tilt: number): { gear: Gear; a
 
 /**
  * 膝の軸で回る腕と、足首のすぐ上に当たる丸いパッド。膝を伸ばした形で作る（膝の曲げの分だけ turned で回す）。
- * front = すねの前に当てる（腕は右側）。省くと、ふくらはぎの側に当てる。腕は左側の、ふくらはぎのすぐ後ろを通す（真横から見ても、パッドが膝の軸につながって見え、ふくらはぎも隠れない）
+ * front = すねの前に当てる（腕は右側）。省くと、ふくらはぎの側に当てる。腕は左側の、ふくらはぎのすぐ後ろを通す（真横から見ても、パッドが膝の軸につながって見え、ふくらはぎも隠れない）。
+ * 左側の輪と腕は、体の手前に来るので、小さく細くする（膝と、もも裏の光を隠さない）
  */
 function shinArm(knee: Vec3, thigh: Vec3, front: boolean): Gear {
   const e = norm([0, thigh[1], thigh[2]]), r = 0.055, off = front ? SKIN.shinFront + r - PRESS : -(SKIN.shinBack + r - PRESS), l = SIZE.shin * 0.82, side = front ? -0.235 : 0.235;
   const p = (x: number, along: number, up: number): Vec3 => addScaled(addScaled([x, knee[1], knee[2]], e, along), above(e), up);
   return gear('パッドの腕', [
-    rod(p(side - 0.03, 0, 0), p(side + 0.03, 0, 0), 0.07, 'dark', { ghost: true }), rod(p(side - 0.036, 0, 0), p(side + 0.036, 0, 0), 0.026, 'steel', { ghost: true }),
-    ...(front ? [strut(p(side, 0, 0), p(side, l - 0.05, off * 0.6), 0.05, GHOST), strut(p(side, l - 0.08, off * 0.5), p(side, l, off), 0.045, GHOST)] : [strut(p(side, 0, 0), p(side, 0.08, off), 0.05, GHOST), strut(p(side, 0.07, off), p(side, l + 0.01, off), 0.045, GHOST)]),
+    rod(p(side - 0.03, 0, 0), p(side + 0.03, 0, 0), front ? 0.07 : 0.042, 'dark', { ghost: true }), rod(p(side - 0.036, 0, 0), p(side + 0.036, 0, 0), 0.026, 'steel', { ghost: true }),
+    ...(front ? [strut(p(side, 0, 0), p(side, l - 0.05, off * 0.6), 0.05, GHOST), strut(p(side, l - 0.08, off * 0.5), p(side, l, off), 0.045, GHOST)] : [strut(p(side, 0, 0), p(side, 0.17, off), 0.034, GHOST), strut(p(side, 0.16, off), p(side, l + 0.01, off), 0.034, GHOST)]),
     rod(p(side * 1.12, l, off), p(-side * 0.85, l, off), 0.013, 'steel', { ghost: true }), rod(p(-0.185, l, off), p(0.185, l, off), r, 'pad'),
   ]);
 }
-/** 膝の軸を支える柱。s = 1 が左側、-1 が右側（shinArm の腕と同じ側）、back = 柱の足もとを、膝より後ろへ引く長さ */
-const axlePost = (knee: Vec3, s: number, back: number): Gear => gear('軸の柱', [
-  strut([s * 0.3, 0.03, knee[2] - back], [s * 0.3, knee[1], knee[2]], 0.055, GHOST), strut([0, 0.03, knee[2] - back], [s * 0.33, 0.03, knee[2] - back], 0.055, GHOST), rod([s * 0.31, knee[1], knee[2]], [s * 0.255, knee[1], knee[2]], 0.03, 'steel', { ghost: true }),
+/** 膝の軸を支える柱。s = 1 が左側、-1 が右側（shinArm の腕と同じ側）。y・z = 柱の足もと（体の真ん中から横へ出した棒の先） */
+const axlePost = (knee: Vec3, s: number, y: number, z: number): Gear => gear('軸の柱', [
+  strut([s * 0.3, y, z], [s * 0.3, knee[1], knee[2]], 0.055, GHOST), strut([0, y, z], [s * 0.33, y, z], 0.055, GHOST), rod([s * 0.31, knee[1], knee[2]], [s * 0.255, knee[1], knee[2]], 0.03, 'steel', { ghost: true }),
 ]);
 
 /** レッグエクステンション。角度は膝の曲げ。座面の前を少し上げて、上げ切った所で、太ももとすねが水平に近くなるようにする */
 export function legExtension({ from = 95, to = -1 }: Range = {}): Machine {
   const chair = bench({ back: 78, tilt: 7, height: 0.52, depth: 0.385, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 6 });
-  const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, true), side = sideGrips(body, 0.52, 25), still = [chair, frame(chair), side.gear, axlePost(knee, -1, 0.16)];
+  const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, true), side = sideGrips(body, 0.52, 25), still = [chair, frame(chair), side.gear, axlePost(knee, -1, 0.03, knee[2] - 0.16)];
   return {
     chair,
     at: t => {
@@ -91,9 +92,9 @@ export function legCurl({ from = -1, to = 105 }: Range = {}): Machine {
   const chair = bench({ back: 74, tilt: 7, height: 0.58, depth: 0.355, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 8 });
   const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, false), side = sideGrips(body, 0.58, 28);
   const [, y, z] = addScaled(addScaled(body.hips, thigh, SIZE.thigh * 0.72), above(thigh), SKIN.thighFront + 0.05 - PRESS);
-  const press = gear('太もものパッド', [rod([-0.175, y, z], [0.175, y, z], 0.05, 'pad'), rod([0.3, y, z], [-0.19, y, z], 0.013, 'steel', { ghost: true }), strut([0.3, y, z], [0.3, knee[1], knee[2]], 0.045, GHOST)]);
-  // 巻いた所で、ローラーが座面の下へ入ってくるので、座面を支える柱は後ろに立てる
-  const { seat } = chair, still = [chair, frame({ ...chair, seat: { ...seat, point: addScaled(seat.point, seat.along, -0.09) } }), side.gear, axlePost(knee, 1, 0.32), press];
+  const press = gear('太もものパッド', [rod([-0.175, y, z], [0.175, y, z], 0.05, 'pad'), rod([0.3, y, z], [-0.19, y, z], 0.013, 'steel', { ghost: true }), strut([0.3, y, z], [0.3, knee[1], knee[2]], 0.034, GHOST)]);
+  // 巻いた所で、ローラーが座面の下へ入ってくるので、座面を支える柱は後ろに立てる。軸は、その柱から斜めに支える（床から立てると、巻いた所で、すねと足首と、もも裏の光を隠す）
+  const { seat } = chair, still = [chair, frame({ ...chair, seat: { ...seat, point: addScaled(seat.point, seat.along, -0.09) } }), side.gear, axlePost(knee, 1, 0.38, 0.05), press];
   return {
     chair,
     at: t => {
