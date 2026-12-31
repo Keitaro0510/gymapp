@@ -107,6 +107,7 @@ function pullUp(): Motion {
   const bar: Vec3 = [0, 2.3, 0], frame = pullUpBar(), arms = hold(bar, { width: 0.62, elbow: [0.7, -1, 0] }), low = atArms(bar, arms, -1, { lean: -2 }, -0.03), up = shouldersAt([0, 2.155, -0.18], { lean: -8, spine: -10 });
   return u => ({ ...up, lean: mix(-2, -8, u), spine: mix(0, -10, u), neck: mix(-6, -8, u), hips: mix(low.hips, up.hips, u), arms, legs: { thigh: aim(4), bend: 75 }, gear: [frame] });
 }
+/** 懸垂の棒にぶら下がる形。手引きの表（src/forms/README.md の8章）は、床に寝る形 */
 function legRaise(): Motion {
   const bar: Vec3 = [0, 2.3, 0], frame = pullUpBar(), arms = hold(bar, { width: 0.5, elbow: [0.7, -1, 0] }), body = atArms(bar, arms, -1, { lean: -2 }, -0.03);
   return u => ({ ...body, neck: mix(0, 8, u), arms, legs: { thigh: aim(mix(4, 96, u)), bend: mix(10, 38, u) }, gear: [frame] });
