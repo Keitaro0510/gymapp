@@ -27,7 +27,7 @@ function copyStaticFiles() {
   };
 }
 
-/** まとめ方の見張り: 3D の道具が最初に読む JavaScript に入ったとき・開発用のコードが入ったときは、ビルドを止める */
+/** まとめ方の見張り: 3D の道具が最初に読む JavaScript に入ったとき・3D の道具がアプリのコードを読むとき・開発用のコードが入ったときは、ビルドを止める */
 function checkChunks() {
   return {
     name: 'check-chunks',
@@ -47,6 +47,8 @@ function checkChunks() {
         const three = modules(c).some(m => /[\\/]node_modules[\\/]three[\\/]/.test(m));
         if (three && first.has(c.fileName)) this.error(`3D の道具（three）が、最初に読む ${c.fileName} に入っています。src/avatar/・src/forms/ の three を使うファイルは、import() で読む`);
         if (three && !/^assets\/avatar3d-/.test(c.fileName)) this.error(`3D の道具（three）が ${c.fileName} に入っています（avatar3d に1つにまとめる）`);
+        const own = three && c.imports.find(name => modules(byName.get(name)).some(m => /[\\/]src[\\/]/.test(m)));
+        if (own) this.error(`3D の道具（three）が、アプリのコード（${own}）を読んでいます。アプリを直すたびに名前が変わり、端末に入れた大きいファイルを取り直すことになる`);
         const dev = modules(c).find(m => /[\\/]src[\\/]dev[\\/]/.test(m));
         if (dev) this.error(`開発用のコード（${dev}）が、公開する ${c.fileName} に入っています`);
       }
@@ -79,8 +81,14 @@ export default defineConfig({
         entryFileNames: 'assets/[name]-[hash].js',
         chunkFileNames: 'assets/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
-        // three だけをまとめる。自分たちの 3D のコードは入れない（アプリの更新のたびに、大きいファイルを取り直さないように）
-        codeSplitting: { groups: [{ name: 'avatar3d', test: /[\\/]node_modules[\\/]three[\\/]/ }] },
+        codeSplitting: { groups: [
+          // three だけをまとめる。自分たちの 3D のコードは入れない（アプリの更新のたびに、大きいファイルを取り直さないように）
+          { name: 'avatar3d', test: /[\\/]node_modules[\\/]three[\\/]/ },
+          // React を分けておくと、どのファイルも使う小さな補助の関数が、アプリの入口ではなく別のファイルに出る。入口に入ると、three が入口を読む形になり、更新のたびに名前が変わる（checkChunks が見張る）
+          { name: 'react', test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ },
+          // 種目の動きは、どれも 1KB もないので、1つにまとめる（計算の部品は入れない。今日の画面の体も使うので）
+          { name: 'moves', test: /[\\/]src[\\/]forms[\\/]moves[\\/]/, includeDependenciesRecursively: false },
+        ] },
       },
     },
   },
