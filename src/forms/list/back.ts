@@ -16,4 +16,11 @@ export const BACK: readonly FormSource[] = [
     mistakes: ['体を後ろへ倒して、反動で引く', '背中が丸まる'],
     load: () => import('../moves/seated-row.ts'),
   },
+  {
+    id: 'standing-cable-row', label: 'スタンディングケーブルロウ', aliases: ['スタンディングロウ', 'ケーブルスタンディングロウ', '立位ケーブルロウ', '立ってケーブルロウ', 'スタンディングケーブルローイング'],
+    view: { yaw: 118, pitch: 8, zoom: 1 }, tempo: { out: 1.4, hold: 0.5, back: 1.8, rest: 0.3, work: 'out' },
+    cues: ['膝をゆるめ、お腹を固めて立つ', '肘を、脇腹に沿って後ろへ引く', '胸を張り、おへその上へ引く'],
+    mistakes: ['体を後ろへ倒して引く', '肩をすくめて引く'],
+    load: () => import('../moves/standing-cable-row.ts'),
+  },
 ];

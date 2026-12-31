@@ -20,6 +20,10 @@
 - https://www.acefitness.org/resources/everyone/exercise-library/48/seated-row/ … 狭い取っ手を持ち、膝を曲げて足を板に置き、胸を張る。肘をあばらの近くに通して後ろへ引き、取っ手がおなかの前に来たら止めて、ゆっくり戻す
 - https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-2 … 膝は軽く曲げたまま。胴を立てて、腕を伸ばしきった所から始める。胴を前後に振らずに、おなかへ引く
 
+### スタンディングケーブルロウ
+- https://www.acefitness.org/resources/everyone/exercise-library/335/standing-row/ … 足は腰幅で、膝を軽く曲げ、背中はまっすぐ。親指を上にして手のひらを向かい合わせ、肘を脇の近くに保って引き、手がおなかの前に来たら止めて、ゆっくり戻す
+- https://www.backfitpro.com/medical-scientific-articles/2009/%5B80%5DFenwick,C.M.J.%282009%29Comparison-of-different-rowing-exercises%5BJ.Strength-and-Cond.%5D.pdf … ロウを比べた研究。ケーブルが、引く手の高さで床とほぼ平行になるように置く。背骨は自然なまま、胴をひねらず、まっすぐ胴へ引く
+
 ## 脚
 
 ### バーベルスクワット
