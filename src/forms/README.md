@@ -66,7 +66,7 @@ export const at: Motion = u => ({
 | 手のひらを上・体の方・下に向ける | `turn: 0`・`90`・`180`（下の「腕」）。棒を握るなら `hold` の `style` |
 | 肩甲骨を寄せる・下げる | `blades: { back: 10〜18, up: -4〜-8 }` |
 | 肩を前へ出す・上へ伸ばす | `blades: { back: -6〜-12 }`・`{ up: 8〜10 }`（引く種目の、腕を伸ばした所） |
-| 手首をまっすぐ・少し反らす | `wrist: 0`。バーを押す・担ぐ種目は `10〜20`（バーが、前腕の骨の真上に乗る） |
+| 手首をまっすぐ・少し反らす | `wrist: 0`。バーを押す種目は `10〜20`、担ぐ種目は `28`（バーが、前腕の骨の真上に乗る） |
 | 肩幅の1.5倍の手幅 | 解説の「肩幅」は、ふつう肩の骨の端の間（0.40）。掛けて `width: 0.60`。m で書いてあれば、そのまま |
 | 上腕は胴から50度・肘は90度 | 手の位置に直すなら `armOf(body, { upper: …, bend: 90, toward: …, turn: … }, blades).state.grip`（`rig.ts`） |
 | 足は肩幅・つま先は少し外 | `feet({ width: 0.38, out: 18 })`。腰幅は 0.26〜0.30 |
@@ -124,7 +124,7 @@ arms: { upper: aim(10, 9), bend: 90, toward: [0, 0, 1], turn: 0 }
 ### 脚
 
 - **足を置く**: `feet({ width, out, z, y, heel })`。`width` は左右の足の間、`out` はつま先の開き、`z` は足の真ん中の前後、`y` は台の高さ、`heel` はかかとを上げる角度。寝る種目は `z: 0.40〜0.42`、椅子に座る種目は `z: body.hips[2] + 0.42`（すねが、縦に近くなる）。左右で違う・板に置くときは `{ sole: [x, y, z], out, up, toe, knee }` をそのまま書く
-- **足が浮く・ひざをつく**: `{ thigh: aim(80), bend: 90, ankle: -30 }`（太ももの向きと、膝の曲げ。`ankle` は＋でつま先を上げる）
+- **足が浮く・ひざをつく**: `{ thigh: aim(80), bend: 90, ankle: -30 }`（太ももの向きと、膝の曲げ。`ankle` は＋でつま先を上げる。`out` はつま先の開きで、省くと 18度）
 - 板ごと足が動く種目（レッグプレス）は、`moving: true` を付ける
 
 ---
@@ -135,7 +135,7 @@ arms: { upper: aim(10, 9), bend: 90, toward: [0, 0, 1], turn: 0 }
 |---|---|---|
 | `mix(a, b, u)` | a から b へ、まっすぐ。数でも位置でも | |
 | `keys(u, [[0, a], [0.4, b], [1, c]])` | 途中の点を通る、なめらかな道。行きすぎない | 点は 3〜5つ。同じ種目の `keys` は、同じ `u` に点を置く |
-| `stand({ width, out, bend, lean, spine, neck })` | 立つ・しゃがむ・前に倒れる。腰の位置は、つり合う所に自動で決まる | 立つ `bend: 8〜14`、軽く曲げる `20〜30`、しゃがむ `120` |
+| `stand({ width, out, bend, lean, spine, neck })` | 立つ・しゃがむ・前に倒れる。腰の位置は、つり合う所に自動で決まる | まっすぐ立ち切る `bend: 3〜4`、少しゆるめて立つ `8〜14`、軽く曲げる `20〜30`、しゃがむ `120` |
 | 〃 `over: { point, z }` | 体のその点が、前後で `z` に来るように立つ | 担いだバー: `{ point: SPOT.barOnBack, z: 0 }` |
 | `lieOn(面, { spine, neck })` | 面に、お尻と肩甲骨を付けて寝る | `lieOn(bench().back, { spine: -16 })` |
 | `sitOn(ベンチ, { spine })` | 背もたれのある椅子・斜めの台に、背中とお尻を付けて座る | `sitOn(bench({ back: 30 }), { spine: -10 })` |
@@ -165,9 +165,9 @@ arms: { upper: aim(10, 9), bend: 90, toward: [0, 0, 1], turn: 0 }
 | 上から引き下ろす・懸垂 | 0.62〜0.66 | `[0.1〜0.5, -1, 0]` | 0 |
 | 前に倒れて引く | 0.54 | `[0.4, 0.6, -1]` | 0 |
 | 縦の取っ手を、おなかへ引く（`style: 'neutral'`） | 0.13 | `[0.5, -0.6, -1]` | 0 |
-| 床から引く（腕は伸ばしたまま） | 0.50〜0.52 | `[0.5, 0, -1]` | 0 |
+| 床から引く（腕は伸ばしたまま） | 0.50〜0.52 | `[0.5, 0, -1]`（`thumb: [-1, -0.09, 0]` と組むと、手首がまっすぐ） | 0 |
 | 下から握って巻く（`style: 'under'`） | 0.44 | `[0.1, -1, -0.5]` | 0 |
-| 担ぐ | 0.76 | `[0.4, -1, -0.5]` | 20 |
+| 担ぐ | 0.66 | `torso(body).dir([1.6, -1, -0.4])`（`thumb: [-1, 0.24, 0]`・`blades: { back: 12, up: -4 }` と組。手幅を広げると、手首が親指の側へ折れる） | 28 |
 
 ---
 
@@ -180,7 +180,7 @@ arms: { upper: aim(10, 9), bend: 90, toward: [0, 0, 1], turn: 0 }
 | A 胴を止めて、バーを押す・引く | `bench-press`・`lat-pulldown`、A2・A3 の例 | 胴を置く → 近い所（体に触れる所）と遠い所（`reachTo`）を決める → `mix` でつなぐ |
 | B ダンベルを、腕の向きで動かす | `lateral-raise`・`dumbbell-curl` | `upper`・`bend`・`turn` を、始めと終わりで決める |
 | C 担いで・立って、体が上下する | `squat` | `stand` の `bend` と `lean` を動かす。バーは体に付いてくる |
-| D 床から引く | `deadlift` | バーの道を先に決め、腕を伸ばしたまま、胴を `fromHands` で置く |
+| D 床から引く | `deadlift` | `stand` の膝の曲げ・胴の傾き・お尻の前後を `keys` で決め、腕を伸ばしたまま、バーを `reachTo` で肩からぶら下げる（バーの前後は、脚とのすき間が 0.3〜1.5cm になるように `keys` で） |
 | E 手が動かず、体が動く | E の例 | 上と下の肩の位置を決めて、`shouldersAt` |
 | F 肘を止めて、前腕だけ回す | F・F2・F3 の例 | `barOf` で手の場所を出し、そこにバーを置く |
 | G 左右で違う | G・G2 の例 | `{ L, R }` で、片方ずつ書く |
@@ -269,7 +269,7 @@ export const at: Motion = u => {
 const box = crossBench({ z: -0.73 });   // 横向きに置いたベンチ
 const rear: LegPlant = { sole: add(box.edge, [-0.11, 0.069, -0.04]), up: [0, -0.87, 0.5], toe: [0, -0.5, -0.87], out: 0, knee: [0, -0.7, 1] };
 export const at: Motion = u => ({
-  hips: [0, mix(0.85, 0.49, u), mix(-0.07, -0.16, u)], lean: mix(6, 20, u), spine: -4, neck: mix(0, -12, u), arms: armsDown({ out: 9, turn: 88 }),
+  hips: [0, mix(0.862, 0.49, u), mix(-0.06, -0.16, u)], lean: mix(5, 20, u), spine: -4, neck: mix(0, -12, u), arms: armsDown({ out: 9, front: -4, turn: 88 }),
   legs: { L: { sole: [0.1, 0, 0.16], out: 6 }, R: rear }, gear: rig => [box, ...dumbbells(rig)], touch: [{ part: 'foot', gear: box.name, side: 'R' }],
 });
 ```
@@ -294,7 +294,7 @@ export const at: Motion = u => {
   const body = pinTorso({ lean: mix(-42, -88, u), spine: mix(4, 0, u), neck: mix(16, 34, u) }, SPOT.bladeTips, add(box.edge, [0, 0, mix(0.01, -0.025, u)]));
   const bar = torso(body).at([0, HY + mix(0.06, 0, u), HZ + thick + mix(0.02, 0, u)], 'pelvis');
   return {
-    ...body, legs: feet({ width: 0.36, z: 0.79, out: 18 }), arms: hold(bar, { width: 0.66, elbow: [1, -0.4, -0.6] }),
+    ...body, legs: feet({ width: 0.36, z: 0.79, out: 18 }), arms: hold(bar, { width: 0.66, elbow: torso(body).dir([0.6, 0, -1]) }),   // 肘は、胴の横の後ろへ（胴と一緒に回す）
     gear: [box, barbell(bar, { pad: true })], touch: [{ part: 'back', gear: box.name }, { part: 'hips', gear: 'バーベル' }],
   };
 };
@@ -429,7 +429,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | 手首 | 握った手: 甲の側 60・手のひらの側 45。開いた手: 95・80。親指の側 45・小指の側 55 | 甲 70・手のひら 90・親指 25・小指 55。床に手をつくと、甲の側へ 90 くらい。棒は手のひらに斜めに渡せるので、親指の側をゆるめた |
 | 肩甲骨（腕を上げて、自動で上がる分は入れない） | すくめる 25・下げる 15・寄せる 25・前へ出す 25 | 20・10・20・20 |
 | 股関節 | 前へ 105＋膝の曲げの半分（140 まで）・後ろへ 30・外へ開く 50・内へ閉じる 30・ひねり 外 55・内 45 | 前 125・後ろ 15〜30・外 45・内 20・ひねり 45。深いスクワットの実測が 124〜130。膝を伸ばすと、ももの裏が張って浅くなる |
-| 膝の曲げ | 6〜150 | 130〜135。深いしゃがみは 150 くらい |
+| 膝の曲げ | 2.5〜150 | 130〜135。深いしゃがみは 150 くらい。まっすぐ立った体はこの数え方で −3 なので、8 でも、横から見ると曲がって見える |
 | 足首 | すねが前へ 42・つま先を伸ばす 65・足の裏が内を向く 30・外を向く 25 | 20・45・30・20。体重をかけると、すねは 35〜45 倒れる |
 | 膝とつま先の向きのずれ（足を置いて、膝を30度より曲げたとき） | 30 | 膝がつま先より内へ入る形を見つけるため |
 | 背中 | 反り 35・丸め 70・横 40・ひねり 45・1か所だけで 35 | 30・45〜80・50・40 |
@@ -456,7 +456,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 |---|---|---|
 | 手が、行き先に … 届かない | 行き先が、肩から 0.60 より遠い・腕のマシンで、肩甲骨を寄せたままにした | 腕を伸ばした所は、数字で書かずに `reachTo`・`fromHands` で求める。マシンは9章の例 4 |
 | 足が、行き先に … 届かない | 腰が高すぎる・足が横に離れすぎ | 腰は 0.887 まで。足が腰の真下から離れているほど、低くする |
-| 肘（膝）が伸びきっている・逆に曲がっている | 角度で書いた `bend` が 6 より小さい | 伸ばした所でも 8〜15 にする。手足の行き先で書けば、伸びきる手前で止まる |
+| 肘（膝）が伸びきっている・逆に曲がっている | 角度で書いた `bend` が、肘は 6・膝は 2.5 より小さい | 伸ばした所でも、肘は 8〜15、膝は 3 からにする。手足の行き先で書けば、伸びきる手前で止まる |
 | 肘（膝）の曲げすぎ | 手が肩に、足が股関節に近すぎる | 行き先を離す・`bend` を小さく |
 | 上腕を後ろへ引きすぎ | 肘が、体より後ろへ出すぎ | 手を手前で止める・`elbow` を前か下へ向ける・胴を前へ倒す |
 | 上腕を、胸の前で内へ入れすぎ | 肘が、体の真ん中をこえている | 手幅を広く・`elbow` の x を大きく |
@@ -568,7 +568,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | 懸垂 | `pull-up` | E（上の例） | out・150/3 | `fromHands` → `shouldersAt` | `hold` 0.62・`pullUpBar` | あごが棒の上まで。棒は顔の前を通る。脚を振らない |
 | ベントオーバーロウ | `bent-over-row` | A2（上の例） | out・62/11 | `stand({ bend: 24, lean: 55 })` | `hold` 0.54・`barbell` | 胴の角度を変えない。へその上へ。肘は後ろへ |
 | ワンハンドダンベルロウ | `one-arm-dumbbell-row` | G2（上の例） | out・65/14 | `{ L, R }` | `bench`・`dumbbell` | 背中は床と平行で、ひねらない。手はまっすぐ上でなく、腰の横へ |
-| デッドリフト | `deadlift` | **見本** D | out・115/10 | `fromHands(腕, [0, 1, …])` | `hold` 0.52・`barbell`（床の高さ `PLATE_R`） | バーは、すねと太もものすぐ前をまっすぐ |
+| デッドリフト | `deadlift` | **見本** D | out・115/10 | `stand({ bend: 76 → 3, lean: 70 → 2, hips: -0.32 → -0.055 })` | `reachTo`・`hold` 0.52・`barbell`（床の高さ `PLATE_R`） | 始めのお尻は、膝と肩の真ん中の高さ（低いと、スクワットに見える）。バーは、すねと太もものすぐ前をまっすぐ。膝を過ぎるまで背中の角度を保ち、引き切ったら膝も股関節も伸ばす |
 
 ### 腕（`list/arms.ts`）
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
@@ -583,14 +583,14 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 ### 脚（`list/legs.ts`）
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|---|
-| バーベルスクワット | `squat` | **見本** C | back・50/8 | `stand({ over })` | `hold` 0.76・`barbell` | バーは足の真ん中の上。太ももが床と平行より下まで |
+| バーベルスクワット | `squat` | **見本** C | back・50/8 | `stand({ over, bend: 3 → 120, lean: 9 → 40 })` | `hold` 0.66・`barbell` | バーは足の真ん中の上。太ももが床と平行より下まで。立った所で、膝はまっすぐ |
 | レッグプレス | `leg-press` | I | back・110/14 | `legPress()` | マシンにふくまれる | 角度は膝の曲げ。始めが伸ばした所。お尻が座面から浮かない・膝を伸ばしきらない |
-| ブルガリアンスクワット | `bulgarian-split-squat` | G（上の例） | back・55/8 | `hips` を直に書く | `armsDown`・`dumbbells`・`crossBench` | 前足に乗る。後ろの膝は、床のすぐ上まで |
-| ルーマニアンデッドリフト | `romanian-deadlift` | `deadlift`・C | back・120/8 | `stand({ width: 0.28, out: 12, bend: 12 → 25, lean: 3 → 80, spine: -4, neck: 0 → -14 })` | `reachTo(body, [0, 0.95 → 0.72, z], [0, -1, 0], …, 8)`。`z` は `keys` で 0.112・0.068・0.038・0.027・0.031・0.022（`u` = 0・0.2・0.4・0.6・0.85・1。膝のお皿をよけて、ずっと 1〜3cm）・`hold` 0.50・`barbell` | 膝はほとんど動かず、お尻が後ろへ。バーは足に沿って、膝の下 5〜10cm（すねの上のほう）まで |
+| ブルガリアンスクワット | `bulgarian-split-squat` | G（上の例） | back・55/8 | `hips` を直に書く | `armsDown`・`dumbbells`・`crossBench` | 前足に乗る。立った所の前の膝は 16度くらい（曲げたまま始めない）。後ろの膝は、床のすぐ上まで |
+| ルーマニアンデッドリフト | `romanian-deadlift` | `deadlift`・C | back・120/8 | `stand({ width: 0.28, out: 12, bend: 8 → 23, lean: 3 → 80, spine: -4, neck: 0 → -14, hips: -0.045 → -0.266 })`（始めは、デッドリフトを引き切った所と同じ立ち方） | `reachTo(…, [0, -1, 0], …, 8)`。バーの前後は `keys` で、脚とのすき間がずっと 0〜2cm になる値（膝のお皿をよける）・`hold` 0.50・`thumb: [-1, -0.11, 0]`・`barbell` | 膝はほとんど動かず、お尻が後ろへ。バーは足に沿って、膝の下 5〜10cm（すねの上のほう）まで |
 | レッグエクステンション | `leg-extension` | I（上の例） | out・50/12 | `legExtension()` | マシンにふくまれる | 角度は膝の曲げ。上で止める。お尻を浮かせない |
 | レッグカール | `leg-curl` | I | out・100/4 | `legCurl()` | 〃 | 座って行う形。角度は膝の曲げ。太ももは上から押さえられている |
-| ヒップスラスト | `hip-thrust` | H（上の例） | out・115/4 | `pinTorso(…, SPOT.bladeTips, …)` | `hold` 0.66・`barbell(bar, { pad: true })`・`crossBench` | 上で、肩から膝までが一直線。すねは床に垂直。腰を反らさない |
-| カーフレイズ | `calf-raise` | C（9章の例 3） | out・140/6 | `stand({ …, y: 0.12, heel: -10 → 36, hips: 0.03 })` | `calfBlock()`。手は、前の棒に添える | 足の指の付け根だけを台に（`touch` に `foot`）。膝は伸ばしたまま。いちばん上で止める |
+| ヒップスラスト | `hip-thrust` | H（上の例） | out・115/4 | `pinTorso(…, SPOT.bladeTips, …)` | `hold` 0.66・`elbow: torso(body).dir([0.6, 0, -1])`・`barbell(bar, { pad: true })`・`crossBench` | 上で、肩から膝までが一直線。すねは床に垂直。腰を反らさない |
+| カーフレイズ | `calf-raise` | C（9章の例 3） | out・140/6 | `stand({ …, bend: 3, y: 0.12, heel: -10 → 36, hips: 0.03 })` | `calfBlock()`。手は、前の棒に添える | 足の指の付け根だけを台に（`touch` に `foot`）。膝は伸ばしたまま。いちばん上で止める |
 
 ### 腹（`list/abs.ts`）
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
@@ -690,7 +690,7 @@ export const at: Motion = u => { const bar = barAt(u); return { ...body, blades,
 // 例 3: カーフレイズ。台にはつま先だけを乗せ、手は前の棒に添える
 const block = calfBlock();
 export const at: Motion = u => ({
-  ...stand({ width: 0.24, out: 8, bend: 7, y: 0.12, z: -0.02, heel: mix(-10, 36, u), hips: 0.03 }),
+  ...stand({ width: 0.24, out: 8, bend: 3, y: 0.12, z: -0.02, heel: mix(-10, 36, u), hips: 0.03 }),
   arms: hold(block.rail, { width: 0.42, elbow: [0.4, -1, -0.4], wrist: 10 }), gear: [block], touch: [{ part: 'foot', gear: block.name }],
 });
 ```

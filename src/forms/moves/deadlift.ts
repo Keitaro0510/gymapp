@@ -1,14 +1,20 @@
-// デッドリフト: 床のバーを、すねと太もものすぐ前をまっすぐ上げる。バーが膝に来るまでは胴の角度を保ち、過ぎたら胴が起きる
-import { barbell, PLATE_R } from '../gear.ts';
-import { feet, fromHands, hold, keys, mix } from '../motion.ts';
+// デッドリフト: 床のバーを、すねと太もものすぐ前を通して、立ち切るまで引く。膝を過ぎるまでは、背中の角度を保つ
+import { barbell } from '../gear.ts';
+import { hold, keys, mix, reachTo, stand, torso, SPOT } from '../motion.ts';
 import type { Motion } from '../motion.ts';
+import type { Vec3 } from '../skeleton.ts';
+
+const grip = (bar: Vec3) => hold(bar, { width: 0.52, elbow: [0.5, 0, -1], thumb: [-1, -0.09, 0] });
 
 export const at: Motion = u => {
-  const y = keys(u, [[0, PLATE_R], [0.2, 0.325], [0.4, 0.435], [0.6, 0.58], [0.8, 0.71], [0.92, 0.77], [1, 0.8]]);
-  const arms = hold([0, y, 0.035], { width: 0.52, elbow: [0.5, 0, -1] }), blades = { up: -3, back: mix(2, 8, u) };
-  // 腕は伸ばしたまま。肩を、バーの真上より少し前に置き、上で後ろへ引く。膝の角度は、足とお尻の位置から決まる
-  const ahead = keys(u, [[0, 0.11], [0.2, 0.07], [0.4, 0.08], [0.6, 0.15], [0.8, 0.12], [0.92, 0], [1, -0.19]]);
-  const lean = keys(u, [[0, 63], [0.2, 62.5], [0.4, 61], [0.5, 56.5], [0.6, 49], [0.8, 31], [0.92, 16], [1, 2]]);
-  const body = fromHands(arms, [0, 1, ahead], { lean, spine: -3, neck: mix(-14, 0, u) }, 8, blades);
-  return { ...body, blades, legs: feet({ width: 0.3, out: 14 }), arms, gear: [barbell([0, y, arms.grip[2]])] };
+  const body = stand({
+    width: 0.3, out: 14, spine: -4, neck: mix(-14, -2, u),
+    bend: keys(u, [[0, 76], [0.2, 57.5], [0.4, 38], [0.6, 24.5], [0.8, 13.5], [0.92, 6], [1, 3]]),
+    lean: keys(u, [[0, 69.9], [0.2, 68.4], [0.4, 64.5], [0.6, 56.5], [0.8, 38], [0.92, 18], [1, 2]]),
+    hips: keys(u, [[0, -0.324], [0.2, -0.3], [0.4, -0.25], [0.6, -0.196], [0.8, -0.13], [0.92, -0.077], [1, -0.055]]),
+  });
+  const blades = { up: mix(-6, -3, u), back: mix(-10, 5, u) }, z = keys(u, [[0, 0.035], [0.2, 0.058], [0.4, 0.071], [0.5, 0.064], [0.6, 0.034], [0.8, 0.034], [1, 0.062]]);
+  // 腕は伸ばしたまま。バーは肩からぶら下がり、すねと太もものすぐ前を通る
+  const bar = reachTo(body, [0, torso(body).at(SPOT.shoulders)[1] - 0.45, z], [0, -1, 0], grip, 8, blades);
+  return { ...body, blades, arms: grip(bar), gear: [barbell(bar)] };
 };

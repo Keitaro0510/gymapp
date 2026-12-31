@@ -103,6 +103,8 @@ export interface LegSwing {
   toward?: Vec3;
   /** 足首（0 = すねと直角、＋でつま先を上げる、−で伸ばす） */
   ankle?: number;
+  /** つま先の開き（膝の向きから。省くと、休めの姿勢と同じ 18度） */
+  out?: number;
   /** 足の指（＋で反らす） */
   toes?: number;
 }
@@ -150,8 +152,10 @@ const LEG = limb(REST_LEFT.thigh, REST_LEFT.shin, REST_LEFT.foot, [1, 0, 0]);
 const FORE_AXIS = norm(ARM.b);
 const ALONG0 = norm(REST_AXES.handAlong), ACROSS0 = norm(REST_AXES.handAcross), PALM0 = norm(REST_AXES.handPalm);
 
-/** 手足をここまで伸ばせる（骨の長さの和に対する割合）。0.998 は、肘や膝が約7度だけ曲がった、見た目にはまっすぐな形 */
+/** 腕をここまで伸ばせる（骨の長さの和に対する割合）。0.998 は、肘が約7度だけ曲がった、見た目にはまっすぐな形 */
 export const MAX_STRETCH = 0.998;
+/** 脚は、膝が約3度の所まで。休めの姿勢の体は、この数え方だと膝が −3度なので、7度では、立ち切っても、横から見ると 10度曲がって見える */
+export const LEG_STRETCH = 0.9995;
 /** 肘・膝の、計算で許すいちばん深い曲げ */
 const MAX_BEND = 155;
 
@@ -381,7 +385,7 @@ function solveLeg(pelvis: Joint, goal: Leg): { side: Pick<Side, 'hipj' | 'thigh'
     const foot = placeFoot(goal), { up, out, heading } = foot, A = foot.ankle;
     footQ = foot.q; toesQ = foot.flat;
     const to = sub(A, H), d = len(to), dir = norm(to);
-    const lo = reachOf(LEG, MAX_BEND), hi = MAX_STRETCH * LEG.full;
+    const lo = reachOf(LEG, MAX_BEND), hi = LEG_STRETCH * LEG.full;
     bend = bendFor(LEG, clamp(d, lo, hi));
     miss = Math.max(0, d - hi, lo - d);
     // 膝はつま先の向きへ。まっすぐ立つときは、休めの姿勢と同じく、膝のお皿がつま先より少し内（前）を向く
@@ -396,7 +400,7 @@ function solveLeg(pelvis: Joint, goal: Leg): { side: Pick<Side, 'hipj' | 'thigh'
     const to = across(goal.toward ?? back, thigh) ?? anyAcross(thigh);
     thighQ = qFrame(LEG.a, LEG.flex, thigh, cross(thigh, to));
     shinQ = qMul(thighQ, qAxis(LEG.flex, bend - LEG.bend0));
-    footQ = qMul(shinQ, qAxis(X, -(goal.ankle ?? 0)));
+    footQ = qMul(qMul(shinQ, qAxis(X, -(goal.ankle ?? 0))), qAxis(Y, (goal.out ?? REST_OUT) - REST_OUT));
     toesQ = qMul(footQ, qAxis(X, -(goal.toes ?? 0)));
   }
   const K = add(H, qRot(thighQ, LEG.a)), A = add(K, qRot(shinQ, LEG.b)), T = add(A, qRot(footQ, sub(R.toes, R.foot)));
