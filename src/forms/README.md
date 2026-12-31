@@ -471,7 +471,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 
 ## 8. 39種目の表
 
-数字は、試しに動かして、6章の確かめを通った値（出発点）。資料の数字があれば、そちらに合わせる。
+数字は、試しに動かして、6章の確かめを通った値（出発点）。資料の数字があれば、そちらに合わせる（`view` だけは、この表を使う。描いて、光の見え方をくらべて決めたので）。
 
 - **見本・型** … 写して始めるもの（A〜I は、4章の型と例）
 - **力・向き** … `tempo.work`（`out` = 行き、`back` = 戻りで力を出す）と、主役の光が見えた `view` の `yaw/pitch`
@@ -527,7 +527,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | バーベルスクワット | `squat` | **見本** C | back・50/8 | `stand({ over })` | `hold` 0.76・`barbell` | バーは足の真ん中の上。太ももが床と平行より下まで |
 | レッグプレス | `leg-press` | I | back・110/14 | `legPress({ to: 90 })` | マシンにふくまれる | 角度は膝の曲げ。始めが伸ばした所。お尻が座面から浮かない・膝を伸ばしきらない |
 | ブルガリアンスクワット | `bulgarian-split-squat` | G（上の例） | back・55/8 | `hips` を直に書く | `armsDown`・`dumbbells`・`crossBench` | 前足に乗る。後ろの膝は、床のすぐ上まで |
-| ルーマニアンデッドリフト | `romanian-deadlift` | `deadlift`・C | back・120/8 | `stand({ width: 0.28, out: 12, bend: 12 → 25, lean: 3 → 80, spine: -4, neck: 0 → -14 })` | `reachTo(body, [0, 0.95 → 0.72, z], [0, -1, 0], …, 8)`。`z` は `keys` で 0.108・0.085・0.06・0.035（`u` = 0・0.3・0.6・1）・`hold` 0.50・`barbell` | 膝はほとんど動かず、お尻が後ろへ。バーは足に沿って、すねの真ん中まで |
+| ルーマニアンデッドリフト | `romanian-deadlift` | `deadlift`・C | back・120/8 | `stand({ width: 0.28, out: 12, bend: 12 → 25, lean: 3 → 80, spine: -4, neck: 0 → -14 })` | `reachTo(body, [0, 0.95 → 0.72, z], [0, -1, 0], …, 8)`。`z` は `keys` で 0.108・0.085・0.06・0.035（`u` = 0・0.3・0.6・1）・`hold` 0.50・`barbell` | 膝はほとんど動かず、お尻が後ろへ。バーは足に沿って、膝の下 5〜10cm（すねの上のほう）まで |
 | レッグエクステンション | `leg-extension` | I（上の例） | out・50/12 | `legExtension({ from: 95, to: 6 })` | マシンにふくまれる | 角度は膝の曲げ。上で止める。お尻を浮かせない |
 | レッグカール | `leg-curl` | I | out・100/4 | `legCurl({ from: 8 })` | 〃 | 座って行う形。角度は膝の曲げ。太ももは上から押さえられている |
 | ヒップスラスト | `hip-thrust` | H（上の例） | out・115/4 | `pinTorso(…, SPOT.bladeTips, …)` | `hold` 0.66・`barbell(bar, { pad: true })`・`crossBench` | 上で、肩から膝までが一直線。すねは床に垂直。腰を反らさない |
@@ -536,8 +536,8 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 ### 腹（`list/abs.ts`）
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|---|
-| クランチ | `crunch` | H2（上の例） | out・65/20 | `lieOnFloor` ＋ `spine` | 手は耳の横・`mat` | 腰は床に付けたまま。起き上がりすぎない（肩甲骨が浮くまで） |
-| レッグレイズ | `leg-raise` | H2 | out・60/14 | `lieOnFloor({ neck: 6 })` | `legs: { thigh: aim(96 → 176, 2), bend: 8, ankle: -20 }`・手は体の横（`{ upper: [0.22, -0.16, 1], bend: 6, toward: [0, 1, 0], turn: 180, close: 0.1 }`）・`mat` | 床に寝る形（ぶら下がる形は、ふつう「ハンギングレッグレイズ」と呼び分ける）。腰が床から浮かない。足は、床に付く手前まで |
+| クランチ | `crunch` | H2（上の例） | out・70/16 | `lieOnFloor` ＋ `spine` | 手は耳の横・`mat` | 腰は床に付けたまま。起き上がりすぎない（肩甲骨が浮くまで） |
+| レッグレイズ | `leg-raise` | H2 | out・65/14 | `lieOnFloor({ neck: 6 })` | `legs: { thigh: aim(96 → 176, 2), bend: 8, ankle: -20 }`・手は体の横（`{ upper: [0.22, -0.16, 1], bend: 6, toward: [0, 1, 0], turn: 180, close: 0.1 }`）・`mat` | 床に寝る形（ぶら下がる形は、ふつう「ハンギングレッグレイズ」と呼び分ける）。腰が床から浮かない。足は、床に付く手前まで |
 | アブローラー | `ab-wheel` | H3（上の例） | back・65/12 | `kneel` | `hold` 0.24・`abWheel` | 腕は伸ばしたまま。腰が落ちて反らない（`spine` を＋のまま） |
 
 ---
