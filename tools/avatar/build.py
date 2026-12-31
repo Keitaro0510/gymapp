@@ -538,7 +538,10 @@ V, N, F = np.vstack(V), np.vstack(N), np.vstack(F); R, ID, S_, T_, ME, ED = map(
 o, d = nearest2(V, None)
 same = (o[:, 0] == R); r2 = np.where(same, o[:, 1], o[:, 0]); d2 = np.where(same, d[:, 1], d[:, 0])
 glute = ID == next((q['id'] for q in M if q['k'] == 'FJ1418'), -1); aom = shade(V, N, glute); log('ao muscles')
-pack('muscles', V, N, F, np.where(R == NONE, 0, R), r2, ID, np.where(R == NONE, 0, (0.30 + 0.70 * ME) * (0.45 + 0.55 * ED)), np.exp(-(d2 / 9.0) ** 2) * 0.30, ME, aom, S_, T_, glute)
+low = np.zeros(len(V))
+if FORM:   # 下腹の下の端（正中のそば）は、前に倒れた姿勢を後ろから見ると、股の奥に光る切れ端のように見える。恥骨へ向かって、なだらかに暗くする
+    low = (ID == next((q['id'] for q in M if q['k'] == 'FJ1452'), -1)) * smoothstep(885, 825, V[:, 2]) * smoothstep(60, 35, -V[:, 0]) * (V[:, 1] < -120); aom = aom * (1 - .4 * low)
+pack('muscles', V, N, F, np.where(R == NONE, 0, R), r2, ID, np.where(R == NONE, 0, (0.30 + 0.70 * ME) * (0.45 + 0.55 * ED)), np.exp(-(d2 / 9.0) ** 2) * 0.30, ME + (1 - ME) * low, aom, S_, T_, glute)
 def finen(m, fine, sig):
     v = np.asarray(m.vertices); a = vnormals(m); b = fine(v, sig); b[(a * b).sum(1) < 0.2] = 0; n = a * 0.25 + b; n[np.abs(v[:, 0]) < 0.01, 0] = 0; return n / np.linalg.norm(n, axis=1, keepdims=True)
 V, N = np.asarray(core_d.vertices), finen(core_d, fine_core, 4.0)
