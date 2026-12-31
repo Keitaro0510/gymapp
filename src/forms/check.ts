@@ -18,8 +18,8 @@ import type { JointName, Vec3 } from './skeleton.ts';
 export const LIMIT = {
   /** 手足の先と、行き先のずれ。5mm までは画面で見えない */
   miss: 0.5,
-  /** 握りの中心と棒のずれ・手の向きと棒の向きのずれ・棒に沿ったすべり */
-  grip: 1, gripTurn: 20, gripSlide: 2,
+  /** 握りの中心と棒のずれ・手の向きと棒の向きのずれ・棒に沿ったすべり・棒の端からのはみ出し */
+  grip: 1, gripTurn: 20, gripSlide: 2, gripOver: 1.5,
   /** 床や台に置いた足の、浮き沈みと動き */
   foot: 0.5,
   /** touch に書いた所のすき間。皮ふで 2cm くらい（平らな所では、球のほうが 0.5cm ほど小さい） */
@@ -33,6 +33,8 @@ export const LIMIT = {
   self: 2, lap: 3.5, armpit: 3.5,
   /** 器具が床に入る深さ・手に持った器具が、ほかの器具に入る深さ */
   floor: 0.5, gear: 1,
+  /** ケーブルの端と、いちばん近い器具のすき間 */
+  cable: 2,
   /** 1/60秒で動く距離（4.2cm = 2.5m/秒。ふつうの種目は 1.2m/秒まで）・回る角度・なめらかな動きからのずれ（位置と、回り方） */
   step: 4.2, spin: 10, jerk: 0.42, twitch: 3,
   /** 重心が、足の裏の外へ出る長さ。体も器具も、だいたいの重さで計算する */
@@ -48,8 +50,9 @@ type Range = readonly [value: number, lo: number, hi: number, low: string, high:
 function armRanges(a: ArmAngles, gripping: boolean): Range[] {
   const out = clamp(-a.across, 0, 45);
   return [
-    // 伸びきる手前で止める。MAX_STRETCH（約7度）より伸びるのは、角度で決める書き方のときだけ
-    [a.elbow, 6, 150, a.elbow < 0 ? '肘が逆に曲がっている' : '肘が伸びきっている', '肘の曲げすぎ'],
+    // 伸びきる手前で止める。MAX_STRETCH（約7度）より伸びるのは、角度で決める書き方のときだけ。
+    // 標準 屈曲 145（AAOS 150）。深く曲げると、骨の線で測った角度は、この値より 5 小さい
+    [a.elbow, 6, 155, a.elbow < 0 ? '肘が逆に曲がっている' : '肘が伸びきっている', '肘の曲げすぎ'],
     // 後ろへ: 標準 50、ディップの実測 68〜78。真横へ開いたとき 標準 30（押す種目で 45 まで）、頭の上では 20
     [a.behind, -90, a.raise > 90 ? 45 - (25 * (a.raise - 90)) / 90 : 75 - (30 * out) / 45, '', '上腕を後ろへ引きすぎ'],
     [a.across, -90, 50, '', '上腕を、胸の前で内へ入れすぎ'],
@@ -67,6 +70,7 @@ function armRanges(a: ArmAngles, gripping: boolean): Range[] {
 }
 function legRanges(l: LegAngles, planted: boolean): Range[] {
   return [
+    // 標準 屈曲 130（AAOS 135）、正座に近い形や深いスクワットでは 150 くらい
     [l.knee, 6, 150, l.knee < 0 ? '膝が逆に曲がっている' : '膝が伸びきっている', '膝の曲げすぎ'],
     // 標準 屈曲 125・伸展 15〜30、深いスクワットの実測 124〜130。膝が伸びていると、ももの裏が張って浅くなる
     [l.hip, -30, Math.min(140, 105 + 0.5 * l.knee), '股関節を後ろへ伸ばしすぎ', '股関節の曲げすぎ'],
@@ -200,17 +204,23 @@ function checkAngles(book: Notebook, { rig, angles }: Sample, i: number): void {
 
 // ---------- 手 ----------
 
-interface Grip { name: string; index: number; gap: number; turn: number; ends: [number, number] }
+/** gap = 棒までのすき間、turn = 棒との向きのずれ、over = 手の幅が棒の端から出た長さ（cm・度）、ends = 握りの中心から棒の両端まで */
+interface Grip { name: string; index: number; gap: number; turn: number; over: number; ends: [number, number] }
+/** 棒の軸に沿った、点 p の位置 t と、軸までのすき間 */
+function onRod({ from, to }: Rod, p: Vec3): { n: Vec3; l: number; t: number; gap: number } {
+  const l = dist(from, to) || 1, n = scale(sub(to, from), 1 / l), t = dot(sub(p, from), n);
+  return { n, l, t, gap: dist(p, addScaled(from, n, clamp(t, 0, l))) * 100 };
+}
 /** いちばん近い、握る棒（1cm 以内に2本あれば、向きの合うほう） */
 function nearestGrip({ rig, pieces }: Sample, side: SideName): Grip | null {
-  const { grip, thumb } = rig.arm[side];
+  const { grip, thumb } = rig.arm[side], rods = pieces.flatMap(({ name, part, index }) => (part.hold && part.shape === 'rod' ? [{ name, part, index }] : []));
   let best: Grip | null = null;
-  for (const { name, part, index } of pieces) {
-    if (!part.hold || part.shape !== 'rod') continue;
-    const d = sub(part.to, part.from), l = Math.hypot(...d) || 1, n = scale(d, 1 / l), t = dot(sub(grip, part.from), n), gap = dist(grip, addScaled(part.from, n, clamp(t, 0, l))) * 100;
-    const turn = Math.acos(clamp(Math.abs(dot(n, thumb)), 0, 1)) / DEG, g: Grip = { name, index, gap, turn, ends: [t * 100, (l - t) * 100] };
-    if (!best || (gap <= LIMIT.grip && best.gap <= LIMIT.grip ? turn < best.turn : gap < best.gap)) best = g;
+  for (const { name, part, index } of rods) {
+    const { n, l, t, gap } = onRod(part, grip), turn = Math.acos(clamp(Math.abs(dot(n, thumb)), 0, 1)) / DEG;
+    if (!best || (gap <= LIMIT.grip && best.gap <= LIMIT.grip ? turn < best.turn : gap < best.gap)) best = { name, index, gap, turn, over: 0, ends: [t * 100, (l - t) * 100] };
   }
+  // 手の幅（真ん中から左右へ 4cm）が、曲がった棒の続きも入れて、棒の上にあるか
+  if (best) best.over = Math.max(...[-0.04, 0.04].map(x => Math.min(...rods.filter(r => r.name === best!.name).map(r => onRod(r.part, addScaled(grip, thumb, x)).gap))));
   return best;
 }
 type Held = Record<SideName, readonly (Grip | null)[]>;
@@ -226,6 +236,7 @@ function checkHands(book: Notebook, samples: readonly Sample[]): Held {
       book.note(i, side, `手×${it.key}`, g.gap, g.gap - LIMIT.grip, 'cm', null, (w, v) => `${w.of}手が、${it.of(w)}の握る所から ${v} 離れる`);
       if (g.gap > LIMIT.grip) return;
       book.note(i, side, `手の向き×${it.key}`, g.turn, g.turn - LIMIT.gripTurn, '度', LIMIT.gripTurn, (w, v) => `${w.of}手の向きが、握っている${it.of(w)}の棒と ${v} ずれている`);
+      if (g.turn <= LIMIT.gripTurn) book.note(i, side, `はみ出す×${it.key}`, g.over, g.over - LIMIT.gripOver, 'cm', LIMIT.gripOver, (w, v) => `${w.of}手が、${it.of(w)}の棒の端から ${v} はみ出す`);
       // 棒の長さが変わる器具（ロープ）もあるので、両端から測って、動きの小さいほうを見る
       ends.push(g.ends);
       const moved = Math.min(...[0, 1].map(k => { const v = ends.map(e => e[k as 0 | 1]); return Math.max(...v) - Math.min(...v); }));
@@ -306,14 +317,21 @@ function checkFeet(book: Notebook, samples: readonly Sample[]): void {
   }
 }
 
+/** 上を向いた板（座面・平らなベンチ） */
+function facesUp({ part }: Piece): boolean {
+  if (part.shape !== 'box') return false;
+  const thin = part.size.indexOf(Math.min(...part.size));
+  return Math.abs(qRot(part.q ?? IDENTITY, [Number(thin === 0), Number(thin === 1), Number(thin === 2)])[1]) > 0.7;
+}
 /** 触れているはずの所。自分の足だけで立つ種目なら true を返す（重心を見る） */
 function checkSupport(book: Notebook, samples: readonly Sample[], hanging: boolean): boolean {
   const { scene: { touch = [] }, rig, pieces, angles } = samples[0]!;
   for (const g of new Set(touch.map(t => t.gear))) if (g !== '床' && !pieces.some(p => p.name === g)) book.say(`touch に書いた「${g}」という器具が、この動きにない（器具: ${[...new Set(pieces.map(p => p.name))].join('・') || 'なし'}）`);
   samples.forEach(({ scene, pieces: ps, balls }, i) => {
     for (const t of scene.touch ?? []) {
-      const parts = t.gear === '床' ? [FLOOR_PIECE] : ps.filter(p => p.name === t.gear);
-      if (!parts.length) continue;
+      const named = t.gear === '床' ? [FLOOR_PIECE] : ps.filter(p => p.name === t.gear), seats = t.part === 'hips' ? named.filter(facesUp) : [];
+      if (!named.length) continue;
+      const parts = seats.length ? seats : named; // お尻は、背もたれではなく、座面に乗っているか
       const limb = balls.some(b => b.ball.part === t.part && b.ball.side === 'L') && !TRUNK.has(t.part);
       for (const side of limb ? (t.side ? [t.side] : SIDES) : ['C'] as const) {
         const gap = Math.min(...balls.filter(b => b.ball.part === t.part && (side === 'C' || b.ball.side === side)).flatMap(b => parts.map(p => distanceTo(p.part, b.p) - b.r))) * 100;
@@ -323,7 +341,7 @@ function checkSupport(book: Notebook, samples: readonly Sample[], hanging: boole
   });
   const named = new Set([...touch.map(t => t.gear), ...SIDES.flatMap(s => underFoot(samples[0]!, s))]), grips = new Set(pieces.filter(p => p.part.hold).map(p => p.name)), cushions = new Set(pieces.filter(p => p.part.look === 'pad' && !p.part.ghost && !grips.has(p.name)).map(p => p.name));
   for (const name of cushions) if (!named.has(name)) book.say(`「${name}」に体が触れるはずなのに、touch に書かれていない`);
-  if (touch.length || [...cushions].some(name => !named.has(name)) || hanging) return false;
+  if (touch.some(t => !FREE.test(t.gear)) || [...cushions].some(name => !named.has(name)) || hanging) return false; // 担いだバーに触れているだけなら、足で立っている
   const lying = angles.trunk.lean < -30, feet = SIDES.some(s => rig.leg[s].plant), leaning = SIDES.some(s => rig.arm[s].close < 0.5 && under(pieces, rig.arm[s].grip).gap < 3);
   if (lying) book.say('体があおむけに倒れているのに、touch（体を支える床・ベンチなど）が書かれていない');
   else if (!feet) book.say('体を支えるものがない（足を置く・動かない棒を握る・touch を書く、のどれか）');
@@ -383,7 +401,11 @@ function checkContact(book: Notebook, sample: Sample, i: number, held: Held): vo
   const rests = new Set((scene.touch ?? []).map(t => t.gear)), touches = new Set((scene.touch ?? []).map(t => t.part + t.gear));
   for (const piece of [FLOOR_PIECE, ...pieces]) {
     const { name, part } = piece, { c, r: far } = bound(part), label = gearLabel(piece);
-    if (part.ghost || part.look === 'cable') continue;
+    if (part.ghost && part.look !== 'cable') continue;
+    if (part.look === 'cable' && part.shape === 'rod') for (const end of [part.from, part.to]) {
+      const gap = Math.min(...pieces.filter(p => p !== piece).map(p => distanceTo(p.part, end))) * 100;
+      book.note(i, 'C', `${name}の端`, gap, gap - LIMIT.cable, 'cm', null, (_, v) => `${name}の端が、どこにもつながっていない（いちばん近い器具まで ${v}）`);
+    }
     for (const { ball, p, r } of balls) {
       if (piece === FLOOR_PIECE ? p[1] > r : dist(p, c) > far + r) continue;
       if (ball.part === 'hand' && held[ball.side as SideName][i]?.name === name) continue;

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkMove } from '../src/forms/check.ts';
-import { barbell, bench, cable, dumbbell, footPlate, mirrored, pullUpBar, rope, step } from '../src/forms/gear.ts';
+import { barbell, bench, cable, cableBar, dumbbell, footPlate, mirrored, pullUpBar, rope, step } from '../src/forms/gear.ts';
 import { loadMove } from '../src/forms/index.ts';
 import { add, addScaled, norm, sub } from '../src/forms/math.ts';
 import { aim, armsDown, dumbbells, feet, fromHands, hold, lieOn, lieOnFloor, mix, reachTo, sitOn, stand, torso, touchAt, SPOT } from '../src/forms/motion.ts';
@@ -79,6 +79,7 @@ finds('手がバーから離れる', but((s, u) => ({ gear: barAt(s, 0, -0.05 * 
 finds('右手だけ離れる', but((s, u) => ({ arms: { L: s.arms, R: { ...s.arms, grip: [-s.arms.grip[0], s.arms.grip[1] + 0.05 * u, s.arms.grip[2]], thumb: [1, 0, 0], elbow: [-0.4, -1, -0.5] } } })), /^右の手が、バーベルの握る所から 5cm 離れる/);
 finds('手がバーに沿ってすべる', but((s, u) => ({ arms: { ...s.arms, grip: add(s.arms.grip, [0.06 * u, 0, 0]) } })), /^左右の手が、バーベルの棒に沿って 6cm すべる（2cmまで。/);
 finds('握る向きが、棒と直角', but(s => ({ arms: { ...s.arms, thumb: [0, 0, 1] } })), '左右の手の向きが、握っているバーベルの棒と 90度 ずれている（20度まで。ずっと）');
+finds('棒の端を握って、手がはみ出す', u => { const at = [0, mix(1.25, 1, u), 0.33]; return { ...STILL, arms: hold(at, { width: 0.48, elbow: [0.3, -1, -0.5] }), gear: [cableBar(at, 0.5)] }; }, /^左右の手が、ケーブルのバーの棒の端から 3cm はみ出す（1\.5cmまで。ずっと/);
 finds('だれもバーを握っていない', u => ({ ...standing()(u), gear: [barbell([0, 0.225, 0.6])] }), '「バーベル」の握る所を、だれも握っていない');
 finds('片手しかバーを握っていない', but(s => ({ arms: { L: s.arms, R: { upper: [-0.3, -1, 0], bend: 20, toward: [0, 0, 1], turn: 90 } } })), '右の手が、「バーベル」を握っていない');
 finds('手が届かない', press({ scene: () => ({ arms: hold([0, 1.2, -0.3], { width: 0.75, elbow: [0, -1, 0] }), gear: [flat, barbell([0, 1.2, -0.3])] }) }), /^左右の手が、行き先に 1\d(\.\d)?cm 届かない（ずっと）$/);
@@ -87,7 +88,7 @@ finds('手が届かない', press({ scene: () => ({ arms: hold([0, 1.2, -0.3], {
 
 finds('肘が伸びきる', u => ({ ...STILL, arms: armsDown({ bend: mix(40, 2, u) }) }), /^左右の肘が伸びきっている: 2度（6度まで。u=0\.\d+〜1。最大は u=1）$/);
 finds('膝が逆に曲がる', u => ({ ...STILL, legs: { thigh: [0, -1, 0], bend: mix(20, -10, u) }, arms: armsDown(), touch: [{ part: 'foot', gear: '床' }] }), /^左右の膝が逆に曲がっている: -10度/, /^左右の膝が伸びきっている/, /^左右の足が、床に/);
-finds('片方の肘だけ曲げすぎ', u => ({ ...STILL, arms: { L: armsDown(), R: { upper: [-0.17, -1, 0], bend: mix(10, 160, u), toward: [0, 0, 1], turn: 60 } } }), /^右の肘の曲げすぎ: 160度（150度まで。/);
+finds('片方の肘だけ曲げすぎ', u => ({ ...STILL, arms: { L: armsDown(), R: { upper: [-0.17, -1, 0], bend: mix(10, 160, u), toward: [0, 0, 1], turn: 60 } } }), /^右の肘の曲げすぎ: 160度（155度まで。/);
 finds('あごを引きすぎ', u => ({ ...STILL, neck: mix(0, 80, u), arms: armsDown() }), /^あごの引きすぎ: 80度（60度まで。/);
 finds('腰を反りすぎ', u => ({ ...stand({ width: 0.3, bend: 20, spine: mix(0, -45, u), lean: mix(0, 22, u) }), arms: armsDown() }), /^背中の反りすぎ: 45度（35度まで。/);
 finds('手首が折れる', u => ({ ...STILL, arms: { ...armsDown({ bend: 60 }), wrist: mix(0, 80, u) } }), /^左右の手首を手の甲の側へ折りすぎ: 80度（60度まで。/);
@@ -107,6 +108,7 @@ finds('台が体を通る（握っていない器具）', but((s, u) => ({ gear:
 finds('寝ているのに、touch がない', press({ touch: [] }), '「ベンチ」に体が触れるはずなのに、touch に書かれていない');
 finds('touch の名前を間違えた', press({ touch: [...PRESS_TOUCH.slice(1), { part: 'hips', gear: 'ベンチ台' }] }), 'touch に書いた「ベンチ台」という器具が、この動きにない（器具: ベンチ・バーベル）');
 finds('お尻がベンチから浮く', press({ scene: u => ({ legs: feet({ width: 0.56, z: 0.4, out: 22 }), hips: add(lying.hips, [0, 0.05 * u, 0]), lean: lying.lean - 7 * u }) }), /^お尻が、触れているはずのベンチから [345]\.?\d?cm 離れている（2\.5cmまで。/);
+finds('背もたれには触れているが、お尻が座面から浮いている', u => { const seat = bench({ back: 82, tilt: 0 }), body = sitOn(seat); return { ...body, hips: addScaled(body.hips, norm(seat.back.along), mix(0, 0.08, u)), arms: armsDown({ out: 25, bend: 40 }), legs: { thigh: aim(88), bend: 80 }, touch: [{ part: 'hips', gear: seat.name }, { part: 'back', gear: seat.name }], gear: [seat] }; }, /^お尻が、触れているはずのベンチから [345](\.\d)?cm 離れている（2\.5cmまで。/);
 finds('床にあおむけなのに、支えが書かれていない', () => ({ ...lieOnFloor(), arms: { upper: [0.6, 0, 1], bend: 20, toward: [0, 1, 0], turn: 0 }, legs: { thigh: aim(90), bend: 10 } }), '体があおむけに倒れているのに、touch');
 finds('宙に浮いている', () => ({ hips: [0, 1.2, 0], legs: { thigh: [0, -1, 0], bend: 20 }, arms: armsDown() }), '体を支えるものがない');
 finds('重いバーを、体から遠くに持つ', () => { const bar = [0, 1.3, 0.5]; return { ...STILL, arms: hold(bar, { width: 0.5, elbow: [1, -1, 0] }), gear: [barbell(bar)] }; }, /^重心が、足の裏から前へ \d+(\.\d)?cm 外れていて、立っていられない（器具は 65kg として）（ずっと）$/);
@@ -119,6 +121,7 @@ finds('8mm だけ飛ぶ', but((s, u) => { const d = u > 0.5 ? -0.008 : 0; return
 finds('途中で折れ曲がる', u => squat(u < 0.5 ? u * 1.6 : 0.8 + (u - 0.5) * 0.4), /^頭の動きが急に変わる（カクッとする）/, /^バーベルの動きが急に変わる/);
 finds('肘の向きが、途中で裏返る', u => ({ ...STILL, arms: { grip: [0.2, 1.15, mix(0.35, 0.36, u)], thumb: [-1, 0, 0], elbow: [0.05, 0, mix(1, -1, u)] } }), /^左右の肘が急に回る（向きが裏返る）: 1\/60秒で \d+度（u=0\.4\d〜0\.5\d。最大は u=0\.5）$/, /^左右の上腕を内へひねりすぎ/);
 finds('体が、一瞬で動く', u => ({ ...STILL, hips: [0, 0.8, mix(0, 0.02, u)], arms: armsDown({ front: u > 0.5 ? 90 : 0 }) }), /^左右の手が急に回る|^左右の肩が急に回る|^左右の肘が急に回る/);
+finds('ケーブルが、取っ手の動きに付いていかない・頭を通る', u => { const at = [0, mix(1.3, 1, u), 0.33]; return { ...STILL, arms: hold(at, { width: 0.4, elbow: [0.3, -1, -0.5] }), gear: [cableBar(at, 0.5), cable([0, 1.35, 0.33], [0, 1.62, 0]), pullUpBar(2.2)] }; }, /^ケーブルの端が、どこにもつながっていない（いちばん近い器具まで \d+(\.\d)?cm）/, /^頭が、ケーブルに [\d.]+cm めり込む/);
 finds('器具だけが飛ぶ', but((s, u) => ({ gear: [...barAt(s), cable([0.8, 0, 1], [0.8, 1, 1]), step([0.9 + (u > 0.5 ? 0.05 : 0), 0.2, 0.9])] })), '台の動きが急に変わる（カクッとする・飛ぶ）', '「台」に体が触れるはずなのに');
 test('見つける: 数にならない値。ほかの文は出さない', () => assert.deepEqual(say(but((s, u) => ({ hips: [0, u > 0.5 ? NaN : 0.9, 0] }))).map(l => l.replace(/u=.*?）/, 'u）')), ['姿勢か器具の位置が、数にならない（NaN。u）']));
 
