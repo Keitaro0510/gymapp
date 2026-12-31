@@ -150,20 +150,6 @@ const LEG = limb(REST_LEFT.thigh, REST_LEFT.shin, REST_LEFT.foot, [1, 0, 0]);
 const FORE_AXIS = norm(ARM.b);
 const ALONG0 = norm(REST_AXES.handAlong), ACROSS0 = norm(REST_AXES.handAcross), PALM0 = norm(REST_AXES.handPalm);
 
-/** 骨の長さ（種目を書くときの目安） */
-export const SIZE = {
-  upperArm: len(ARM.a), foreArm: len(ARM.b), thigh: len(LEG.a), shin: len(LEG.b),
-  /** 肩（上腕骨の頭）の、体の真ん中からの距離 */
-  shoulder: REST_LEFT.arm[0],
-  hip: REST_LEFT.thigh[0],
-  /** 足の裏 → 足首の高さ */
-  ankle: REST_LEFT.foot[1],
-  /** 足の裏の真ん中は、足首よりこれだけつま先寄り */
-  midFoot: 0.042,
-  /** 腕をまっすぐ下ろしたときの、肩 → 握りの中心 */
-  armToGrip: 0,
-} as { [k in 'upperArm' | 'foreArm' | 'thigh' | 'shin' | 'shoulder' | 'hip' | 'ankle' | 'midFoot' | 'armToGrip']: number };
-
 /** 手足をここまで伸ばせる（骨の長さの和に対する割合）。0.998 は、肘や膝が約7度だけ曲がった、見た目にはまっすぐな形 */
 export const MAX_STRETCH = 0.998;
 /** 肘・膝の、計算で許すいちばん深い曲げ */
@@ -174,12 +160,29 @@ export const GRIP_ALONG = 0.08;
 export const PALM_SKIN = 0.016;
 export const BAR_R = 0.014;
 const gripOffset = (r: number): Vec3 => add(scale(ALONG0, GRIP_ALONG), scale(PALM0, PALM_SKIN + r));
-SIZE.armToGrip = reachOf(ARM, 8) + GRIP_ALONG;
+
+/** 骨の長さなど（種目を書くときの目安。m） */
+export const SIZE = {
+  upperArm: len(ARM.a), foreArm: len(ARM.b), thigh: len(LEG.a), shin: len(LEG.b),
+  /** 肩・股関節の、体の真ん中からの距離 */
+  shoulder: REST_LEFT.arm[0], hip: REST_LEFT.thigh[0],
+  /** 足の裏 → 足首の高さ。足の裏の真ん中は、足首より midFoot だけつま先寄り */
+  ankle: REST_LEFT.foot[1], midFoot: 0.042,
+  /** 腕を伸ばしたときの、肩 → 握りの中心 */
+  armToGrip: reachOf(ARM, 8) + GRIP_ALONG,
+} as const;
 
 /** 足: 休めの姿勢での、足の裏の真ん中と、つま先の開き（体のデータの足の裏から測った。足の長さは 25cm） */
 const SOLE0: Vec3 = [0.104, 0, 0.041];
 export const REST_OUT = 18;
-const HEEL_BACK = 0.125; // 足の裏の真ん中から、かかとの後ろ・つま先の先まで
+/** 足の裏の真ん中から、かかとの後ろ・つま先の先まで */
+export const HALF_FOOT = 0.125;
+
+/** 膝の曲げ → 股関節から足首までの距離、とその逆 */
+export const legLength = (bend: number): number => reachOf(LEG, bend);
+export const kneeFor = (distance: number): number => bendFor(LEG, distance);
+/** 肘の曲げ → 肩から手首までの距離 */
+export const armLength = (bend: number): number => reachOf(ARM, bend);
 
 // ---------- 胴 ----------
 
@@ -233,7 +236,7 @@ export function pinTorso(spec: Omit<TorsoSpec, 'hips'>, rest: Vec3, to: Vec3, jo
  */
 export function shoulderLift(elevation: number): number {
   const x = clamp((elevation - 30) / 150, 0, 1);
-  return 40 * x * (0.35 + 0.65 * x) / 1;
+  return 40 * x * (0.35 + 0.65 * x);
 }
 
 type Side = Record<SideJoint, Joint>;
@@ -355,18 +358,25 @@ const THUMB_CLOSED = ((): Quat => {
 
 // ---------- 脚 ----------
 
+/** 足を置いたときの、足の向きと足首の位置（股関節の位置によらない） */
+function placeFoot(goal: LegPlant): { up: Vec3; out: number; heading(deg: number): Vec3; flat: Quat; q: Quat; ankle: Vec3 } {
+  const R = REST_LEFT, up = norm(goal.up ?? Y), toe = across(goal.toe ?? Z, up) ?? anyAcross(up), out = goal.out ?? REST_OUT;
+  const heading = (deg: number): Vec3 => qRot(qAxis(up, deg), toe);
+  const flat = qFrame(Y, [Math.sin(REST_OUT * DEG), 0, Math.cos(REST_OUT * DEG)], up, heading(out));
+  const ball = add(goal.sole, qRot(flat, sub(R.toes, SOLE0)));
+  const q = goal.heel ? qMul(qAxis(cross(up, heading(out)), goal.heel), flat) : flat;
+  return { up, out, heading, flat, q, ankle: add(ball, qRot(q, sub(R.foot, R.toes))) };
+}
+/** 足を置いたときの、足首の位置（左） */
+export const ankleOf = (goal: LegPlant): Vec3 => placeFoot(goal).ankle;
+
 function solveLeg(pelvis: Joint, goal: Leg): { side: Pick<Side, 'hipj' | 'thigh' | 'kne' | 'shin' | 'foot' | 'toes'>; state: LegState } {
   const R = REST_LEFT;
   const H = add(pelvis.p, qRot(pelvis.q, sub(R.thigh, REST_CENTER.pelvis)));
   let thighQ: Quat, shinQ: Quat, footQ: Quat, toesQ: Quat, bend: number, miss = 0;
   if (isPlant(goal)) {
-    const up = norm(goal.up ?? Y), toe = across(goal.toe ?? Z, up) ?? anyAcross(up), out = goal.out ?? REST_OUT;
-    const heading = (deg: number): Vec3 => qRot(qAxis(up, deg), toe);
-    const flat = qFrame(Y, [Math.sin(REST_OUT * DEG), 0, Math.cos(REST_OUT * DEG)], up, heading(out));
-    const ball = add(goal.sole, qRot(flat, sub(R.toes, SOLE0)));
-    footQ = goal.heel ? qMul(qAxis(cross(up, heading(out)), goal.heel), flat) : flat;
-    toesQ = flat;
-    const A = add(ball, qRot(footQ, sub(R.foot, R.toes)));
+    const foot = placeFoot(goal), { up, out, heading } = foot, A = foot.ankle;
+    footQ = foot.q; toesQ = foot.flat;
     const to = sub(A, H), d = len(to), dir = norm(to);
     const lo = reachOf(LEG, MAX_BEND), hi = MAX_STRETCH * LEG.full;
     bend = bendFor(LEG, clamp(d, lo, hi));
@@ -395,7 +405,7 @@ function solveLeg(pelvis: Joint, goal: Leg): { side: Pick<Side, 'hipj' | 'thigh'
     },
     state: {
       miss, stretch: dist(H, A) / LEG.full, bend, plant: isPlant(goal) ? goal : null,
-      heel: add(A, qRot(footQ, sub(addScaled(SOLE0, axis, -HEEL_BACK), R.foot))), tip: add(T, qRot(toesQ, sub(addScaled(SOLE0, axis, HEEL_BACK), R.toes))),
+      heel: add(A, qRot(footQ, sub(addScaled(SOLE0, axis, -HALF_FOOT), R.foot))), tip: add(T, qRot(toesQ, sub(addScaled(SOLE0, axis, HALF_FOOT), R.toes))),
     },
   };
 }
@@ -473,10 +483,15 @@ export function solve(pose: Pose, frame: RigFrame = makeFrame()): Rig {
   };
 }
 
-/** 腕を「その2」で決めたときの、握りの中心（左）。バーを両手で持つカールなどで、先にバーの位置を知るのに使う */
-export function gripOf(t: TorsoSpec, arm: ArmSwing, blades: Blades = {}): { grip: Vec3; thumb: Vec3; palm: Vec3 } {
-  const { state } = solveArm(solveTorso(t).chest, arm, blades);
-  return { grip: state.grip, thumb: state.thumb, palm: state.palm };
+/** 脚だけを解く（左）。膝・足首の位置から、マシンの腕やパッドを置くのに使う */
+export function legOf(t: TorsoSpec, leg: Leg): { hip: Vec3; knee: Vec3; ankle: Vec3; bend: number } {
+  const { side, state } = solveLeg(solveTorso(t).pelvis, leg);
+  return { hip: side.thigh.p, knee: side.shin.p, ankle: side.foot.p, bend: state.bend };
+}
+/** 腕だけを解く（左） */
+export function armOf(t: TorsoSpec, arm: Arm, blades: Blades = {}): { shoulder: Vec3; elbow: Vec3; wrist: Vec3; state: ArmState } {
+  const { side, state } = solveArm(solveTorso(t).chest, arm, blades);
+  return { shoulder: side.arm.p, elbow: side.fore.p, wrist: side.hand.p, state };
 }
 /** 肩（上腕骨の頭）の位置（左）。腕の向き upper に合わせて、肩甲骨が上がった分も入れる */
 export function shoulderOf(t: TorsoSpec, upper: Vec3 = [0, -1, 0], blades: Blades = {}): Vec3 {
