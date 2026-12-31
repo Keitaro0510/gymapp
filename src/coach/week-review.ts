@@ -49,13 +49,13 @@ export function weekFacts(p: { workouts: readonly Workout[]; partsByName: PartsB
   };
   const trained = (list: readonly Dated[]): Muscle[] => list.flatMap(x => x.w.sets).flatMap(s => partsByName.get(s.ex)?.primary ?? []);
   const week = datedWorkouts(workouts, end, start);
-  const usual = new Set(trained(datedWorkouts(workouts, end, addDays(end, -RECENT_DAYS))));
+  const recent = datedWorkouts(workouts, end, addDays(end, -RECENT_DAYS)), usual = new Set(trained(recent));
   const muscles = weeklySets(workouts, partsByName, sunday);
   const counts = new Map<MenuPart, number>();
   for (const m of trained(week)) counts.set(partOf(m), (counts.get(partOf(m)) ?? 0) + 1);
 
   // 7日以上あいていれば、目安の時間はどの部位も過ぎている。回復は見ない
-  const waiting = pickPart(partStatuses(workouts, partsByName, [], sunday), mainParts(usual));
+  const waiting = pickPart(partStatuses(workouts, partsByName, [], sunday), mainParts(recent.flatMap(x => x.w.sets.map(s => s.ex)), partsByName));
   const done = new Set(week.flatMap(x => x.w.sets.map(s => s.ex)));
   const flat = p.plateaus.filter(x => x.status === 'plateau').map(x => x.exercise);
   return {

@@ -3,7 +3,8 @@ import type { Side } from '../../avatar/avatar.ts';
 import { dayKey } from '../../clock.ts';
 import { dayEfforts, effortLevels } from '../../coach/effort.ts';
 import { exerciseDays } from '../../coach/history.ts';
-import type { ExerciseDay, Levels, MuscleRecovery, PartsByName } from '../../coach/types.ts';
+import { partOf } from '../../coach/parts.ts';
+import type { ExerciseDay, Levels, MenuPart, MuscleRecovery, PartsByName } from '../../coach/types.ts';
 import type { ReviewReading } from '../../coach/week-review.ts';
 import { countSets } from '../../coach/weekly-sets.ts';
 import { intensity, muscleLoadRange } from '../../load.ts';
@@ -102,6 +103,12 @@ export function muscleExercises(workouts: readonly Workout[], exercises: readonl
     const parts = partsByName.get(name), main = parts?.primary === muscle;
     return main || (parts?.primary && parts.secondary.includes(muscle)) ? [{ id, name, main, last: exerciseDays(workouts, name).at(-1) ?? null }] : [];
   }).sort((a, b) => Number(b.main) - Number(a.main) || (b.last?.date.getTime() ?? 0) - (a.last?.date.getTime() ?? 0));
+}
+
+/** シートの「〇〇でメニューを組む」の部位。脊柱起立筋は、標準の種目では補助でしか使わず、背中で組んでも1つも入らない。主の種目がなければ、使う種目の部位にする（デッドリフトなら脚） */
+export function sheetPart(muscle: Muscle, list: readonly MuscleExercise[], partsByName: PartsByName): MenuPart {
+  const [top] = list, helper = muscle === 'erector' && top && !top.main ? partsByName.get(top.name)?.primary : null;
+  return partOf(helper ?? muscle);
 }
 
 // ---------- 今週 ----------

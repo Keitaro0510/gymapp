@@ -12,6 +12,7 @@ import type { SetEntry, Workout } from '../types.ts';
 import { e1rm, exerciseDays, kgText, median } from './history.ts';
 import { beats } from './records.ts';
 import type { ExerciseDay, PartsByName, PlateauReason, PlateauResult, PlateauStatus } from './types.ts';
+import { hasTarget } from './weekly-sets.ts';
 
 /** 新しい4回と、その前の4回を比べる */
 const HALF = 4;
@@ -215,7 +216,7 @@ function explain(all: readonly ExerciseDay[], look: Look, byReps: boolean, volum
   }
 
   const weekly = volume();
-  if (weekly && weekly.perWeek < WEEKLY_SETS) {
+  if (weekly && hasTarget(weekly.muscle) && weekly.perWeek < WEEKLY_SETS) {
     return {
       reason: 'volume',
       detail: `${MUSCLE_LABEL[weekly.muscle]}は、直近${VOLUME_DAYS / 7}週で週に平均${oneDecimal(weekly.perWeek)}セットです`,
