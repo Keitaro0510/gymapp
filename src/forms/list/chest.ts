@@ -24,4 +24,12 @@ export const CHEST: readonly FormSource[] = [
     mistakes: ['押すときに、肩が前へ出る', '肘が、肩の高さまで上がる'],
     load: () => import('../moves/chest-press.ts'),
   },
+  {
+    id: 'pec-deck-fly', label: 'ペックデックフライ',
+    aliases: ['ペックデック', 'ペックデックマシン', 'ペックフライ', 'ペックデッキ', 'ペクトラルフライ', 'ペクトラルフライマシン', 'バタフライマシン', 'マシンフライ', 'チェストフライマシン', 'マシンチェストフライ'],
+    view: { yaw: 25, pitch: 20, zoom: 1 }, tempo: { out: 1.3, hold: 0.5, back: 2, rest: 0.3, work: 'out' },
+    cues: ['肘は軽く曲げたまま、角度を保つ', '大きな木を抱えるように閉じる', '胸を張り、肩を下げておく'],
+    mistakes: ['肘を曲げ伸ばしして押す', '開きすぎて、肩が前へ出る'],
+    load: () => import('../moves/pec-deck-fly.ts'),
+  },
 ];

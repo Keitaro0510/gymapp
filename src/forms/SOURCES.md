@@ -18,6 +18,10 @@
 - https://www.acefitness.org/resources/everyone/exercise-library/188/seated-chest-press/ … 握りは胸の真ん中の高さで、胸の前の面より奥へは引かない。手首はまっすぐ。肩甲骨を下げて寄せ、背もたれに付け続ける。腰の自然な反りは残す。押した所で肘を固めない
 - https://www.nasm.org/resource-center/exercise-library/chest-press-machine … 肘は体から約45度（横の棒の順手で前腕をまっすぐ保つと50度台になるので、それを選んだ）。戻すときは、曲げきる手前で止める。間違いは、肘の開きすぎ・閉じすぎ
 
+### ペックデックフライ
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-3 … 資格の試験勉強用の教材。頭・背中・お尻・両足の5点を付けて座る。縦に握り、胸の真ん中を握りに合わせる。肘を少し曲げたまま、握りが触れる手前まで寄せる
+- https://www.uwo.ca/campusrec/orientation/equipment_guides/chest.html … 大学のジムの使い方。背中を台に付けて、胸の前で左右の握りを合わせる
+
 ## 背中
 
 ### ラットプルダウン
