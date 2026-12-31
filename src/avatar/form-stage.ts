@@ -26,7 +26,7 @@ export interface FormCamera {
 }
 
 export interface FormStage {
-  /** 器具を入れる入れ物。座標は W */
+  /** 器具を入れる入れ物。座標は W。影を落とさないもの（床に敷くマット）は、three の layers の 1 に入れる */
   readonly props: Group;
   /** 体を、この形に曲げる */
   setFrame(frame: RigFrame): void;
@@ -124,7 +124,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
     },
     dispose() { body.dispose(); floor.dispose(); black.dispose(); hidden.dispose(); },
   };
-  stage.canvas.style.touchAction = 'none';
+  stage.canvas.style.touchAction = 'none'; stage.camera.layers.enable(1); // 影の絵を作るカメラは、0 だけを見る
   const sky = new HemisphereLight(0xbfdcff, 0x0b1f4d, 1.6), sun = new DirectionalLight(0xe6f1ff, 2.2);
   sun.position.set(-1.6, 2.8, 2.4);
   stage.scene.add(props, floor.sheets, sky, sun);
@@ -206,9 +206,6 @@ void main() {
 #endif
   vec4 w = modelMatrix * vec4(p, 1.0); vH = max(w.y, 0.0);
   gl_Position = projectionMatrix * viewMatrix * w;
-#ifndef SKINNED
-  if (w.y < -0.0002) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // 床より下のもの（マット）は、影を落とさない
-#endif
 }`,
     fragmentShader: 'varying float vH; void main() { gl_FragColor = vec4(0.62 * exp(-vH * 7.0) + 0.30 * exp(-vH * 1.5)); }',
   });

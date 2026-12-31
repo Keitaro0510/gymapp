@@ -187,6 +187,7 @@ export function createProps(): PropsView {
   const meshOf = (g: BufferGeometry, p: Part): Mesh => {
     const look = material(p), m = new Mesh(g, look);
     m.frustumCulled = false; m.renderOrder = p.look === 'plate' ? 5 : look.transparent ? 4 : 0; // 透けるものは、体の皮ふのあとに描く
+    if (p.fade === 0) m.layers.set(1); // 床に敷くものは、影を落とさない
     return m;
   };
   /** changed = 部品どうしの位置が変わった（種目を替えたときなど）。loose = 続けて変わる器具（ケーブル・ロープ）。まとめずに、部品ごとに動かす */

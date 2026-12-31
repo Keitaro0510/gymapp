@@ -136,8 +136,12 @@ test('ロープ: 滑車から手まで、横から見て1本のまっすぐな�
   }
 });
 
-test('マット: 上の面は、床とほぼ同じ高さ（体も影も、マットの上に乗って見える）。体の近くでも、透けない', () => {
-  for (const p of placed(mat())) { const top = p.at[1] + p.size[1] / 2; assert.ok(top < -0.0002 && top > -0.001, `上の面 ${top}`); assert.equal(p.fade, 0); }
+test('マット: 上の面は、床とほぼ同じ高さ（体も影も、マットの上に乗って見える）。体の近くでも透けず、影を落とさない', () => {
+  for (const p of placed(mat())) { const top = p.at[1] + p.size[1] / 2; assert.ok(top < 0 && top > -0.001, `上の面 ${top}`); }
+  const props = createProps(), meshes = g => { const out = []; props.update([g], poseAt(legExtension().at, 0).rig.frame); props.object.traverse(o => { if (o.isMesh) out.push(o); }); return out; };
+  for (const m of meshes(mat())) { assert.equal(m.material.transparent, false); assert.equal(m.layers.mask, 2); } // 影の絵を作るカメラは、層 0 だけを見る
+  for (const m of meshes(bench())) assert.equal(m.layers.mask, 1);
+  props.dispose();
 });
 
 // ---------- マシン ----------
