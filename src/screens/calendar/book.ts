@@ -92,7 +92,7 @@ export function defaultDay(book: Book, month: number, today: Date): string | nul
 
 /** 日の題に出す、短い部位の名前 */
 const SHORT: Record<Muscle, string> = {
-  chest: '胸', delt_front: '肩', delt_side: '肩', delt_rear: '肩', lats: '背中', upper_back: '背中', biceps: '二頭', triceps: '三頭', forearm: '前腕',
+  chest: '胸', delt_front: '肩', delt_side: '肩', delt_rear: '肩', lats: '背中', upper_back: '背中', erector: '背中', biceps: '二頭', triceps: '三頭', forearm: '前腕',
   abs: '腹', glutes: '脚', quads: '脚', hamstrings: '脚', calves: '脚',
 };
 

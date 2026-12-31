@@ -31,11 +31,14 @@ export function countSets(workouts: readonly Workout[], partsByName: PartsByName
   return sets;
 }
 
+/** 週のセット数の目安がない部位。脊柱起立筋だけの、週のセット数の資料は見つからなかった（出典は src/forms/SOURCES.md）。「少なめ」と言って、重いデッドリフトを増やすようすすめない */
+export const hasTarget = (m: Muscle): boolean => m !== 'erector';
+
 export function bandOf(setsPerWeek: number): VolumeBand {
   return setsPerWeek < MAINTAIN_FROM ? 'low' : setsPerWeek < RANGE_FROM ? 'maintain' : setsPerWeek <= RANGE_TO ? 'range' : 'high';
 }
 
-/** 今日を含む直近 days 日の、1週あたりのセット数（MUSCLES の順に14部位）。days=28 なら4週の平均 */
+/** 今日を含む直近 days 日の、1週あたりのセット数（MUSCLES の順に全部の部位）。days=28 なら4週の平均 */
 export function weeklySets(workouts: readonly Workout[], partsByName: PartsByName, now: Date, days = WEEK_DAYS): MuscleSets[] {
   const span = days >= 1 ? Math.floor(days) : WEEK_DAYS;
   const total = countSets(workouts, partsByName, addDays(now, 1 - span), addDays(now, 1));

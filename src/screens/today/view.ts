@@ -3,7 +3,8 @@ import type { Side } from '../../avatar/avatar.ts';
 import { dayKey } from '../../clock.ts';
 import { dayEfforts, effortLevels } from '../../coach/effort.ts';
 import { exerciseDays } from '../../coach/history.ts';
-import type { ExerciseDay, Levels, MuscleRecovery, PartsByName } from '../../coach/types.ts';
+import { partOf } from '../../coach/parts.ts';
+import type { ExerciseDay, Levels, MenuPart, MuscleRecovery, PartsByName } from '../../coach/types.ts';
 import type { ReviewReading } from '../../coach/week-review.ts';
 import { countSets } from '../../coach/weekly-sets.ts';
 import { intensity, muscleLoadRange } from '../../load.ts';
@@ -20,7 +21,7 @@ const SHORT: Partial<Record<Muscle, string>> = { delt_front: '肩の前', delt_s
 const shortName = (m: Muscle): string => SHORT[m] ?? MUSCLE_LABEL[m];
 
 /** 後ろから見たほうが、よく見える部位 */
-const BACK: readonly Muscle[] = ['delt_rear', 'lats', 'upper_back', 'triceps', 'glutes', 'hamstrings', 'calves'];
+const BACK: readonly Muscle[] = ['delt_rear', 'lats', 'upper_back', 'erector', 'triceps', 'glutes', 'hamstrings', 'calves'];
 
 /** 引き出し線の先に出すもの（大事な順）。AvatarView が、いまの向きから見えるものを3つまで選ぶ */
 export interface Label { muscle: Muscle; title: string; value: string; unit: string }
@@ -73,7 +74,7 @@ export interface RecoveryRow extends MuscleRecovery {
   days: number | null;
 }
 
-/** 14部位。回復中（残りの長い順）→ 目安の時間を過ぎた部位（あいた日数の長い順）→ 記録のない部位 */
+/** 全部の部位。回復中（残りの長い順）→ 目安の時間を過ぎた部位（あいた日数の長い順）→ 記録のない部位 */
 export function recoveryRows(recovery: readonly MuscleRecovery[], now: Date): RecoveryRow[] {
   return recovery.map(r => ({ ...r, days: r.lastAt ? daysBetween(r.lastAt, now) : null }))
     .sort((a, b) => b.hoursLeft - a.hoursLeft || (b.days ?? -1) - (a.days ?? -1));
@@ -102,6 +103,12 @@ export function muscleExercises(workouts: readonly Workout[], exercises: readonl
     const parts = partsByName.get(name), main = parts?.primary === muscle;
     return main || (parts?.primary && parts.secondary.includes(muscle)) ? [{ id, name, main, last: exerciseDays(workouts, name).at(-1) ?? null }] : [];
   }).sort((a, b) => Number(b.main) - Number(a.main) || (b.last?.date.getTime() ?? 0) - (a.last?.date.getTime() ?? 0));
+}
+
+/** シートの「〇〇でメニューを組む」の部位。脊柱起立筋は、標準の種目では補助でしか使わず、背中で組んでも1つも入らない。主の種目がなければ、使う種目の部位にする（デッドリフトなら脚） */
+export function sheetPart(muscle: Muscle, list: readonly MuscleExercise[], partsByName: PartsByName): MenuPart {
+  const [top] = list, helper = muscle === 'erector' && top && !top.main ? partsByName.get(top.name)?.primary : null;
+  return partOf(helper ?? muscle);
 }
 
 // ---------- 今週 ----------

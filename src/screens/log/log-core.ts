@@ -157,7 +157,7 @@ export function bodyLevels(workouts: readonly Workout[], partsByName: PartsByNam
   return effortLevels([...workouts, { date: now.toISOString(), sets: [...sets] }], partsByName, now, new Date(now.getTime() + 1));
 }
 
-const BACK: readonly Muscle[] = ['lats', 'upper_back', 'delt_rear', 'triceps', 'glutes', 'hamstrings', 'calves'];
+const BACK: readonly Muscle[] = ['lats', 'upper_back', 'erector', 'delt_rear', 'triceps', 'glutes', 'hamstrings', 'calves'];
 /** よく光る部位が見えるのは、前か後ろか */
 export function bodySide(levels: Levels): 'front' | 'back' {
   const entries = Object.entries(levels) as [Muscle, number][];

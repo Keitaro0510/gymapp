@@ -17,6 +17,9 @@ const DEFAULTS: Readonly<Record<string, Record<string, unknown>>> = {
   gym_workouts: { note: '', duration_sec: null },
   gym_sets: { rpe: null, note: '' },
 };
+/** 部位の一覧。本物の DB の check と同じ（src/muscles.ts からは読まない。アプリだけ増やして、DB に足し忘れたときに、テストが落ちるように） */
+const MUSCLES: readonly unknown[] = [
+  'chest', 'delt_front', 'delt_side', 'delt_rear', 'lats', 'upper_back', 'erector', 'biceps', 'triceps', 'forearm', 'abs', 'glutes', 'quads', 'hamstrings', 'calves'];
 /** 本物の Supabase が1回に返す件数の上限 */
 const MAX_ROWS = 1000;
 
@@ -138,6 +141,7 @@ export class FakeSupabase {
       } else {
         const old = list.find(r => r.id === c.id);
         const row: Row = { ...(old ?? { ...DEFAULTS[c.table], user_id: FAKE_USER.id, created_at: updated_at }), ...c.row, id: c.id, updated_at };
+        if (c.table === 'gym_exercises') checkMuscles(row);
         const same = c.table === 'gym_exercises' && !row.deleted_at ? list.find(r => r.id !== c.id && !r.deleted_at && r.name === row.name) : undefined;
         if (same && !conflicts.length) conflicts.push({ index: i + 1, table: c.table, id: c.id, reason: 'duplicate', constraint: 'gym_exercises_name_active_key', server: same } as Conflict);
         next[c.table] = old ? list.map(r => (r.id === c.id ? row : r)) : [...list, row];
@@ -157,6 +161,15 @@ export class FakeSupabase {
 
   /** 行の更新の時刻。変えるたびに進む */
   private stamp(): string { return new Date(++this.clock).toISOString().replace('Z', '+00:00'); }
+}
+
+/** 種目の部位の、3つの check */
+function checkMuscles({ primary_muscle: main, secondary_muscles }: Row): void {
+  const sub = (secondary_muscles ?? []) as unknown[];
+  const refuse = (name: string): never => { throw new Refused('23514', `new row for relation "gym_exercises" violates check constraint "gym_exercises_${name}_check"`); };
+  if (main != null && !MUSCLES.includes(main)) refuse('primary_muscle');
+  if (!sub.every(m => MUSCLES.includes(m))) refuse('secondary_muscles');
+  if (main != null && sub.includes(main)) refuse('muscles_distinct');
 }
 
 function compare(a: unknown, b: unknown): number {

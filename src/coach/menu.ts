@@ -198,7 +198,7 @@ interface Pick { c: Candidate; sets: number; /** 0 = 選んだ部位、1 = 足�
 /** 部位と時間からメニューを組む。選んだ部位（おまかせなら全部）に、部位の付いた種目が1つもなければ null */
 export function buildMenu(input: MenuInput): Menu | null {
   const s = survey(input);
-  const mains = mainParts(s.candidates.map(c => c.muscle));
+  const mains = mainParts(s.candidates.map(c => c.ex), input.partsByName);
   const part = input.target === 'auto' ? pickPart(s.parts, mains) : s.parts.find(p => p.id === input.target) ?? null;
   if (!part || !s.candidates.some(c => c.part === part.id)) return null;
 
@@ -211,7 +211,8 @@ export function buildMenu(input: MenuInput): Menu | null {
 
   // 脚の日のカーフレイズのように、選んだ部位の中の小さい部位は、ついでの種目として数える（それしかなければ主役）
   const partPool = s.candidates.filter(c => c.part === part.id);
-  const bigPool = partPool.filter(c => !isSideMuscle(c.muscle));
+  // 主が脊柱起立筋の大きい種目（デッドリフト）は、休めているときだけ主役にする（背中が休めたかは、脊柱起立筋を数えずに決めているので）
+  const bigPool = partPool.filter(c => !isSideMuscle(c.muscle) || (c.kind === 'compound' && c.rested));
   const mainPool = bigPool.length ? bigPool : partPool;
   const isSide = (c: Candidate): boolean => !mainPool.includes(c);
 

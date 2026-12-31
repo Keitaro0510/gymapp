@@ -187,12 +187,12 @@ test('頻度: 目標は ± で変えられて、届いた週の数が変わる�
   await expect(scene.locator('.an-year .an-side')).toHaveText('11/10（火）記録なし');
 });
 
-test('部位: 14部位が決まった順に並び、セット数と割合を替えられる', async ({ page }) => {
+test('部位: 15部位が決まった順に並び、セット数と割合を替えられる', async ({ page }) => {
   await open(page, { tab: 'analysis' });
   await show(page, 'muscles');
   const scene = page.locator('#an-muscles'), names = () => scene.locator('.an-muscle b').allTextContents();
   const before = await names();
-  expect(before).toHaveLength(14);
+  expect(before).toHaveLength(15);
   await expect(scene.locator('.an-lead')).toContainText('（8日前）');
   await scene.getByRole('radio', { name: '今月の割合' }).click();
   await expect(scene.locator('.an-groups li')).toHaveText([/^押す\d+%$/, /^引く\d+%$/, /^脚\d+%$/, /^体幹\d+%$/]);

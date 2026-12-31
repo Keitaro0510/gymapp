@@ -34,7 +34,7 @@ export function coachMessage(p: MessageInput): CoachMessage {
   if (daysBetween(last.at, now) === 0) return { eyebrow: doneToday(past, partsByName, now), headline: 'おつかれさまでした', part: null };
 
   const names = p.exercises?.map(e => e.name) ?? [...partsByName.keys()];
-  const pick = pickPart(partStatuses(p.workouts, partsByName, p.recovery, now), mainParts(names.flatMap(n => partsByName.get(n)?.primary ?? [])));
+  const pick = pickPart(partStatuses(p.workouts, partsByName, p.recovery, now), mainParts(names, partsByName));
   if (!pick) return { eyebrow: '部位が分かると、次にやる所を出せます。', headline: '種目に部位を付けましょう', part: null };
   if (!pick.rested) return { eyebrow: `どこも回復中です。${PART_LABEL[pick.id]}はあと${pick.hoursLeft}時間。`, headline: '今日は休むか、軽めに', part: null };
   return { eyebrow: whyToday(p, past, daysBetween(last.at, now), pick), headline: `今日は${PART_LABEL[pick.id]}がおすすめ`, part: pick.id };

@@ -9,17 +9,17 @@ import {
 import type { DataTexture, InterleavedBufferAttribute, Material, Object3D, Texture } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { MUSCLES } from '../muscles.ts';
 import type { Muscle } from '../muscles.ts';
 import type { Levels } from '../coach/types.ts';
 import { SPOTS } from '../forms/light.ts';
 import type { Aims } from '../forms/light.ts';
 import { MODEL_OFFSET } from '../forms/skeleton.ts';
+import { REGIONS } from './regions.ts';
 import { BONES, SKIN_GLSL, mirrorBone } from './skin.ts';
+import { SPINE_CENTER, SPINE_GLSL, SPINE_SIZE } from './spine.ts';
 
-/** 部位の並び。body.glb の中の部位の番号と同じ（tools/avatar/parts.py の REGIONS） */
-export const REGIONS: readonly Muscle[] = MUSCLES.map(m => m.id);
-const N = 14;
+export { REGIONS };
+const N = REGIONS.length, SPINE = REGIONS.indexOf('erector');
 
 export type Palette = 'load' | 'recovery';
 
@@ -154,7 +154,9 @@ varying float vTemp;   // この場所の温度（濃さ × 中心への近さ�
 varying float vCool;   // 回復の色の濃さ
 varying float vPulse;
 varying float vFocus;
+varying vec3 vRest;    // 休めの姿勢の場所（脊柱起立筋の光に使う）
 void heat() {
+  vRest = position;
   int a = int(_reg.x + 0.5), b = int(_reg.y + 0.5);
   int side = position.x > 0.0 ? 0 : 1;
   float la = uLevel[a] * uAim[a][side] * (1.0 - uRecovery) + uFlash[a], lb = uLevel[b] * uAim[b][side] * (1.0 - uRecovery) + uFlash[b];
@@ -171,6 +173,28 @@ void heat() {
   vFocus = uFocus[a] * smoothstep(0.05, 0.5, _wgt.x);
 }
 `;
+
+/** 脊柱起立筋の光を、ほかの部位の光に重ねる。体のデータに面がないので、画素ごとに、休めの姿勢の場所から計算する（spine.ts）。光っていないときは、何も変えない */
+const SPINE_LIGHT = /* glsl */`
+varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus; varying vec3 vRest;
+float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h11(i), h11(i + 1.0), f); }
+${SPINE_GLSL}
+void spineLight(inout float temp, inout float cool, inout float pulse, inout float focus, inout float strand) {
+  float warm = uLevel[${SPINE}] * uAim[${SPINE}][vRest.x > 0.0 ? 0 : 1] * (1.0 - uRecovery) + uFlash[${SPINE}], rest = uLevel[${SPINE}] * uRecovery, on = max(max(warm, rest), uFocus[${SPINE}]);
+  if (on <= 0.0 && uRecovery <= 0.0) return;
+  vec2 at = spine(vRest);
+  // 筋の流れは縦。光っている間だけ、広背筋の斜めの筋に重ねる。最長筋と腸肋筋の境は、少し暗い溝にする
+  float s = at.y * 5.5 + (n1(vRest.y * 24.0) - 0.5) * 0.7, fine = n1(s) * 0.6 + n1(s * 2.3 + 5.0) * 0.4;
+  float g = (at.y - 0.62 - 0.05 * (n1(vRest.y * 9.0) - 0.5)) / 0.075, groove = exp(-g * g);
+  strand = mix(strand, fine, at.x * min(1.0, 3.0 * on));
+  vec3 d = (vec3(-abs(vRest.x), vRest.yz) - uCenter[${SPINE}]) / uSigma[${SPINE}];
+  float t = warm * at.x * (uAim[${SPINE}].z + uAim[${SPINE}].w * exp(-0.62 * dot(d, d))) * (0.74 + 0.30 * fine - 0.16 * groove), w = d.y + 0.35 * d.x - uWave[${SPINE}];
+  if (t > temp) pulse = uPulse[${SPINE}];
+  temp = max(temp, t) + min(temp, t) * 0.35 + 1.5 * at.x * exp(-3.2 * w * w);
+  cool = mix(cool, rest * (0.88 + 0.24 * fine - 0.12 * groove), at.x);   // 回復の色は、重ねずに置きかえる（上の広背筋が休めていても、回復中なら暗く見える）
+  focus = max(focus, uFocus[${SPINE}] * smoothstep(0.05, 0.5, at.x));
+}`;
 
 /** 頂点シェーダーでの、右の関節（o を足すと左）の回転（k = 0）と移動（k = 1） */
 const bone = (name: string, k = 0): string => `boneAt(${BONES.indexOf(`${name}R`) * 2 + k} + o)`;
@@ -241,13 +265,11 @@ void main() {
 const BODY_FRAGMENT = /* glsl */`
 ${COMMON}
 ${EDGE}
-varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
+${SPINE_LIGHT}
 varying vec3 vN; varying vec3 vP; varying vec4 vA; varying float vId;
 #ifdef SKINNED
 varying float vMelt;
 #endif
-float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
-float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h11(i), h11(i + 1.0), f); }
 void main() {
   vec3 n = normalize(vN);
   vec3 v = normalize(-vP);
@@ -260,6 +282,8 @@ void main() {
   strand = mix(0.5, fa, (1.0 - smoothstep(0.45, 1.1, fw)) * 0.75);
   strand = mix(strand, fb, 0.45 * (1.0 - smoothstep(1.2, 3.0, fw)));
 #endif
+  float temp = vTemp, cool = vCool, pulse = vPulse, focus = vFocus;
+  spineLight(temp, cool, pulse, focus, strand);
   float ndv = clamp(dot(n, v), 0.0, 1.0);
 #ifdef SKINNED
   float facing = dot(n, v), s2 = facing * abs(facing);
@@ -298,11 +322,11 @@ void main() {
 
   // 回復: まだの部位は暗く、休めた部位ほど明るい水色
   col *= 1.0 - 0.45 * uRecovery;
-  col += hi * vCool * (0.10 + 0.42 * d1 * d1 + 0.45 * fr) * (0.35 + 0.65 * ao);
+  col += hi * cool * (0.10 + 0.42 * d1 * d1 + 0.45 * fr) * (0.35 + 0.65 * ao);
 
   // 負荷: 内側から灯る。中心ほど明るい
-  float puls = 1.0 + vPulse * 0.13 * sin(uTime * 2.4);
-  float e = vTemp * puls * (0.92 + 0.16 * strand);
+  float puls = 1.0 + pulse * 0.13 * sin(uTime * 2.4);
+  float e = temp * puls * (0.92 + 0.16 * strand);
   float amt = heatAmount(e);
   vec3 hc = pow(heatColor(e), vec3(2.2));
   vec3 hot = hc * (0.72 + 0.34 * ndv + 0.18 * d1) * (0.55 + 0.45 * ao) + hc * fr * 0.35 + vec3(1.0, 0.80, 0.55) * sp * 0.12;
@@ -311,7 +335,7 @@ void main() {
   col = mix(col, hot, amt);
 
   // 選んだ部位を明るく、ほかを少し沈める
-  float fo = clamp(vFocus, 0.0, 1.0);
+  float fo = clamp(focus, 0.0, 1.0);
   col = mix(col, col * 0.50, uFocusOn * (1.0 - fo));
   col += (hi * (0.10 + fr * 0.75) * (1.0 - amt) + vec3(1.0, 0.7, 0.45) * fr * 0.4 * amt) * uFocusOn * fo;
 
@@ -359,7 +383,7 @@ void main() {
 const SKIN_FRAGMENT = /* glsl */`
 ${COMMON}
 ${EDGE}
-varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
+${SPINE_LIGHT}
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
 varying float vOpen; varying float vFront; varying float vMatte; varying float vFace;
@@ -396,12 +420,14 @@ void main() {
 #endif
   vec3 c = mix(vec3(0.07, 0.30, 0.82), vec3(0.70, 0.92, 1.00), smoothstep(0.05, 0.85, rim + wide * 0.35));
   float a = 0.11 + wide * 0.36 + rim * 0.85;
-  float puls = 1.0 + vPulse * 0.13 * sin(uTime * 2.4);
-  float e = vTemp * puls;
+  float temp = vTemp, cool = vCool, pulse = vPulse, focus = vFocus, strand = 0.5;
+  spineLight(temp, cool, pulse, focus, strand);
+  float puls = 1.0 + pulse * 0.13 * sin(uTime * 2.4);
+  float e = temp * puls;
   float w = heatAmount(e);
   c = mix(c, mix(heatColor(e), vec3(1.0, 0.84, 0.66), rim * 0.7), w * 0.92);
   a = mix(a, a * 0.80 + 0.10 * w, w);
-  a *= 1.0 - 0.35 * uFocusOn * (1.0 - clamp(vFocus, 0.0, 1.0));
+  a *= 1.0 - 0.35 * uFocusOn * (1.0 - clamp(focus, 0.0, 1.0));
   a = clamp(a, 0.0, 1.0);
   // 乗算済みアルファ。光沢は足し算にする
   gl_FragColor = vec4(c * a + vec3(0.72, 0.90, 1.0) * gloss, clamp(a + gloss * 0.3, 0.0, 1.0));
@@ -507,6 +533,7 @@ export function createBody(parts: BodyParts, bones?: DataTexture): Body {
   const object = new Group();
   object.add(muscles, core, skinBack, skin);
   measure(parts.muscles, uniforms.uCenter.value, uniforms.uSigma.value);
+  uniforms.uCenter.value[SPINE]!.set(...SPINE_CENTER); uniforms.uSigma.value[SPINE]!.set(...SPINE_SIZE);
   const whole = REGIONS.map((_, i) => ({ at: uniforms.uCenter.value[i]!.clone(), size: uniforms.uSigma.value[i]!.clone() }));
 
   const box = parts.skin.boundingBox;

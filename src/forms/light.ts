@@ -1,10 +1,10 @@
 // 部位の光を、その部位のどこに当てるか（three を読まない）。
-// 部位（src/muscles.ts）は14に分けただけなので、種目によっては、そのうちの一部しか働かない。
+// 部位（src/muscles.ts）は大まかに分けただけなので、種目によっては、そのうちの一部しか働かない。
 // 例: 肩のプレスで働く胸は鎖骨のすぐ下だけ。ロウの僧帽筋は肩甲骨の間で、首の横が光ると、肩をすくめる種目に見える
 import type { Muscle } from '../muscles.ts';
 import type { Vec3 } from './skeleton.ts';
 
-export type Spot = 'collar' | 'chestUpper' | 'chestLower' | 'trapUpper' | 'trapMiddle' | 'absLower' | 'absUpper' | 'brachioradialis';
+export type Spot = 'collar' | 'chestUpper' | 'chestLower' | 'trapUpper' | 'trapMiddle' | 'absLower' | 'absUpper' | 'brachioradialis' | 'deltSide';
 export interface Aim {
   /** 左・右それぞれの、強さの倍率（省くと 1）。片手・片脚の種目で、休んでいる側を弱める */
   sides?: readonly [left: number, right: number];
@@ -34,4 +34,6 @@ export const SPOTS: Readonly<Record<Spot, Place>> = {
   absUpper: { at: [-0.035, 1.135, 0.11], size: [0.07, 0.075, 0.06], rest: 0.42 },
   /** 腕橈骨筋（肘の上から、親指の側へ走る。手のひらを向かい合わせるカール） */
   brachioradialis: { at: [-0.256, 1.08, 0.016], size: [0.02, 0.085, 0.022], rest: 0.16 },
+  /** 三角筋の横の全体（肩のプレス。前から見えるのは前のふちだけなので、ふちまで同じ強さで光らせる） */
+  deltSide: { at: [-0.205, 1.362, 0], size: [0.05, 0.1, 0.05], rest: 1 },
 };

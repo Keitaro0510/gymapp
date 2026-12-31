@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MUSCLES } from '../src/muscles.ts';
 
 const OLD = fileURLToPath(new URL('../old/', import.meta.url));
 const html = () => readFileSync(join(OLD, 'index.html'), 'utf8');
@@ -32,6 +33,10 @@ test('見出しから、新しい版（1つ上）にもどれる', () => {
 test('「戻る」で画面が復元されたとき（pageshow の persisted）は、読み込み直す', () => {
   // 古いメモリのまま動くと、新しい版で保存した送信待ちを、次の保存で上書きして消してしまう
   assert.match(scripts(), /addEventListener\([`'"]pageshow[`'"],\s*\w+\s*=>\s*\{?\s*\w+\.persisted\s*&&\s*(?:window\.)?location\.reload\(\)/);
+});
+
+test('前の版も、今の部位を全部知っている（知らない部位は、前の版で部位を保存すると、黙って消える）', () => {
+  for (const { label } of MUSCLES) assert.ok(scripts().includes(label), `「${label}」がない。src/muscles.ts を変えたら、bash scripts/build-old.sh で作り直す`);
 });
 
 test('ログインの流れは、新しい版と同じ（圏外で期限が切れていても、端末の記録で始められる）', () => {

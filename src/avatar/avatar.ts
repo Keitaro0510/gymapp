@@ -7,6 +7,7 @@ import type { Levels } from '../coach/types.ts';
 import { NO_WAVE, REGIONS, createBody, loadParts } from './body.ts';
 import type { Body, Palette } from './body.ts';
 import { FRAME } from './frame.ts';
+import { spineAt } from './spine.ts';
 import { createStage } from './stage.ts';
 import type { Stage } from './stage.ts';
 
@@ -177,10 +178,13 @@ function createTurning(container: HTMLElement, options: AvatarOptions, body: Bod
     ray.setFromCamera(point, stage.camera);
     const hit = ray.intersectObjects([...body.pickable], false)[0];
     if (!hit?.face) return;
+    // 脊柱起立筋は、体のデータに番号がないので、場所で決める（spine.ts）。左右の2本の間の溝は、指より細いので、そこも入れる
+    const at = body.object.worldToLocal(hit.point);
+    if (spineAt(Math.max(Math.abs(at.x), 0.02), at.y, at.z) > 0.5) { options.onPick('erector'); return; }
     const g = (hit.object as Mesh).geometry as BufferGeometry, reg = g.getAttribute('_reg'), wgt = g.getAttribute('_wgt'), i = hit.face.a;
     // すぐ隣が光る部位なら、そこに寄せる（指先は太い）
-    const at = wgt.getX(i) > 0.12 ? reg.getX(i) : wgt.getY(i) > 0.12 ? reg.getY(i) : -1;
-    options.onPick(REGIONS[Math.round(at)] ?? null);
+    const near = wgt.getX(i) > 0.12 ? reg.getX(i) : wgt.getY(i) > 0.12 ? reg.getY(i) : -1;
+    options.onPick(REGIONS[Math.round(near)] ?? null);
   }
 
   const p = new Vector3(), n = new Vector3(), up3 = new Vector3(0, 1, 0);
@@ -226,10 +230,10 @@ function anchorSpots(body: Body): Map<Muscle, Spot[]> {
   const p = g.getAttribute('position'), nor = g.getAttribute('normal'), reg = g.getAttribute('_reg'), wgt = g.getAttribute('_wgt');
   const half = p.count / 2, spots = new Map<Muscle, Spot[]>();
   REGIONS.forEach((muscle, r) => {
-    const list: Spot[] = [];
+    const list: Spot[] = [], inside = (i: number): boolean => (muscle === 'erector' ? spineAt(p.getX(i), p.getY(i), p.getZ(i)) > 0.6 : Math.round(reg.getX(i)) === r && wgt.getX(i) > 0.6);
     for (const facing of [1, -1]) {
       const own: number[] = [], mean = new Vector3(), v = new Vector3();
-      for (let i = 0; i < half; i++) if (Math.round(reg.getX(i)) === r && wgt.getX(i) > 0.6 && nor.getZ(i) * facing > 0.5) { own.push(i); mean.add(v.fromBufferAttribute(p, i)); }
+      for (let i = 0; i < half; i++) if (inside(i) && nor.getZ(i) * facing > 0.5) { own.push(i); mean.add(v.fromBufferAttribute(p, i)); }
       if (own.length < 12) continue;
       mean.divideScalar(own.length);
       let best = own[0] ?? 0, near = Infinity;

@@ -17,7 +17,7 @@ test('静止画: データにある絵がすべてあり、余りがなく、合
   assert.ok(total <= 500_000, `${total} バイト`);
 });
 
-test('静止画: 14の部位が、前か後ろのどちらかにある', () => {
+test('静止画: 15の部位が、前か後ろのどちらかにある', () => {
   const seen = new Set(sides.flatMap(([, art]) => Object.keys(art.muscles)));
   assert.deepEqual([...seen].sort(), MUSCLES.map(m => m.id).sort());
 });

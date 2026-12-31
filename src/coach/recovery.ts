@@ -3,7 +3,7 @@
 import { rpeValue } from '../gym-rows.ts';
 import { MUSCLES, type Muscle } from '../muscles.ts';
 import { dayKey } from '../stats.ts';
-import type { Workout } from '../types.ts';
+import type { SetEntry, Workout } from '../types.ts';
 import { median, pastWorkouts } from './common.ts';
 import type { Levels, MuscleRecovery, PartsByName } from './types.ts';
 
@@ -21,6 +21,8 @@ const MAX_HOURS = 72;
 /** 全身を使う重い種目。このセット数以上やった日は、主の部位を初めから MAX_HOURS にする */
 const HEAVY_LIFT = /デッドリフト|スクワット/;
 const HEAVY_LIFT_SETS = 3;
+/** 重い種目では、補助でも主の部位と同じに数える部位。デッドリフトの腰は主役と同じくらい働き、筋肉痛は24〜36時間がいちばん強い。24時間で「過ぎました」と言わない（出典は src/forms/SOURCES.md） */
+const HEAVY_AS_PRIMARY: readonly Muscle[] = ['erector'];
 /** 進みがこれより前は「直後」 */
 const JUST_UNTIL = 1 / 3;
 
@@ -49,19 +51,24 @@ function hoursFor(day: PrimaryDay): number {
 export function muscleRecovery(workouts: readonly Workout[], partsByName: PartsByName, now: Date): MuscleRecovery[] {
   const primary = new Map<string, PrimaryDay>();
   const secondary = new Map<Muscle, Date>();
+  const addPrimary = (muscle: Muscle, at: Date, s: SetEntry): void => {
+    const key = `${muscle}|${dayKey(at)}`;
+    let day = primary.get(key);
+    if (!day) { day = { muscle, at, sets: 0, rpes: [], heavy: new Map() }; primary.set(key, day); }
+    day.at = at;
+    day.sets++;
+    const rpe = rpeValue(s.rpe);
+    if (rpe !== null) day.rpes.push(rpe);
+    if (HEAVY_LIFT.test(s.ex)) day.heavy.set(s.ex, (day.heavy.get(s.ex) ?? 0) + 1);
+  };
   for (const { at, w } of pastWorkouts(workouts, now)) { // 古い順なので、あとから見た時刻のほうが新しい
     for (const s of w.sets) {
       const parts = partsByName.get(s.ex);
       if (!parts?.primary) continue;
-      const key = `${parts.primary}|${dayKey(at)}`;
-      let day = primary.get(key);
-      if (!day) { day = { muscle: parts.primary, at, sets: 0, rpes: [], heavy: new Map() }; primary.set(key, day); }
-      day.at = at;
-      day.sets++;
-      const rpe = rpeValue(s.rpe);
-      if (rpe !== null) day.rpes.push(rpe);
-      if (HEAVY_LIFT.test(s.ex)) day.heavy.set(s.ex, (day.heavy.get(s.ex) ?? 0) + 1);
-      for (const m of parts.secondary) secondary.set(m, at);
+      addPrimary(parts.primary, at, s);
+      for (const m of parts.secondary) {
+        if (HEAVY_AS_PRIMARY.includes(m) && HEAVY_LIFT.test(s.ex)) addPrimary(m, at, s); else secondary.set(m, at);
+      }
     }
   }
 
@@ -85,7 +92,12 @@ export function muscleRecovery(workouts: readonly Workout[], partsByName: PartsB
   });
 }
 
-/** アバターの「回復」の濃さ。0 = 直後、1 = 目安の時間を過ぎた（記録がない部位も 1） */
+/**
+ * アバターの「回復」の濃さ。0 = 直後、1 = 目安の時間を過ぎた（記録がない部位も 1）。
+ * 脊柱起立筋は、広背筋と僧帽筋の下にあるので、記録がなければ、上の筋肉と同じ濃さにする（背中の日のあと、背骨の両わきだけが明るく残らないように）
+ */
 export function recoveryLevels(r: readonly MuscleRecovery[]): Levels {
-  return Object.fromEntries(r.map(x => [x.muscle, x.progress])) as Levels;
+  const levels = Object.fromEntries(r.map(x => [x.muscle, x.progress])) as Record<Muscle, number>;
+  if (r.some(x => x.muscle === 'erector' && x.stage === 'none')) levels.erector = Math.min(levels.lats, levels.upper_back);
+  return levels;
 }

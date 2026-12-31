@@ -10,7 +10,7 @@ import { bodySide } from './log-core.ts';
 const SHOW_MS = 2000;
 /** 体の図の上から何%の所を、まん中に見せるか */
 const HEIGHT: Record<Muscle, number> = {
-  chest: 26, lats: 30, upper_back: 21, delt_front: 23, delt_side: 23, delt_rear: 23, biceps: 32, triceps: 32, forearm: 40, abs: 38, glutes: 52, quads: 62, hamstrings: 66, calves: 80,
+  chest: 26, lats: 30, upper_back: 21, erector: 34, delt_front: 23, delt_side: 23, delt_rear: 23, biceps: 32, triceps: 32, forearm: 40, abs: 38, glutes: 52, quads: 62, hamstrings: 66, calves: 80,
 };
 
 export function RecordFlash({ record, parts, onDone }: { record: NewRecord; parts: Parts | undefined; onDone(): void }) {

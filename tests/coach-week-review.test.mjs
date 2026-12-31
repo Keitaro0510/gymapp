@@ -22,7 +22,7 @@ test('月曜から日曜までの数と、その前の週。週の途中の日�
   assert.deepEqual(f.prev, { days: 1, sets: 5, volume: 2500 });
   assert.deepEqual(facts(log, new Date(2026, 11, 24, 15)), f);
   const n = Object.fromEntries(f.muscles.map(m => [m.muscle, m.sets]));
-  assert.deepEqual([n.chest, n.lats, n.quads, n.triceps, n.abs, f.muscles.length], [4, 3, 3, 2, 2, 14]);
+  assert.deepEqual([n.chest, n.lats, n.quads, n.triceps, n.abs, f.muscles.length], [4, 3, 3, 2, 2, 15]);
   assert.deepEqual(f.parts, [{ part: 'chest', sets: 4 }, { part: 'back', sets: 3 }, { part: 'legs', sets: 3 }, { part: 'abs', sets: 2 }]);
 });
 

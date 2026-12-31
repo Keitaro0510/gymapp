@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { muscleRecovery, recoveryLevels } from '../src/coach/recovery.ts';
-import { MUSCLES } from '../src/muscles.ts';
+import { DEFAULT_PARTS, MUSCLES } from '../src/muscles.ts';
 import { NOW, ODD_PARTS, PARTS, badValue, daysAgo, oddLog, sampleLog, shuffled, times } from './sample-log.mjs';
 
 const HOUR = 3600 * 1000;
@@ -12,7 +12,7 @@ const of = (workouts, muscle, now = NOW, parts = PARTS) => muscleRecovery(workou
 const bench = (n, rpe = null) => times(n, 'ベンチプレス', 60, 10, rpe); // 胸。補助: 肩（前部）・上腕三頭筋
 const squat = n => times(n, 'バーベルスクワット', 100, 5);
 
-test('記録がなければ、14部位すべて none（進み 1・残り 0）。部位の一覧の順', () => {
+test('記録がなければ、15部位すべて none（進み 1・残り 0）。部位の一覧の順', () => {
   const r = muscleRecovery([], PARTS, NOW);
   assert.deepEqual(r.map(x => x.muscle), MUSCLES.map(m => m.id));
   for (const x of r) assert.deepEqual([x.stage, x.progress, x.hoursLeft, x.lastAt], ['none', 1, 0, null]);
@@ -59,6 +59,14 @@ test('デッドリフト・スクワットを3セット以上やった回は、�
   assert.equal(of([ago(24, times(3, 'ルーマニアンデッドリフト'))], 'hamstrings', NOW, rdl).hoursLeft, 48);
 });
 
+test('脊柱起立筋だけは、重い種目の補助でも主の部位と同じに数える（24時間で「過ぎました」と言わない）', () => {
+  const left = (n, m) => of([ago(25, times(n, 'デッドリフト', 100, 5))], m, NOW, new Map(Object.entries(DEFAULT_PARTS))).hoursLeft;
+  assert.deepEqual(['glutes', 'erector', 'hamstrings'].map(m => left(3, m)), [47, 47, 0], '臀部（主）と同じ72時間。ほかの補助は24時間のまま');
+  assert.equal(left(2, 'erector'), 23, '2セットなら、ふつうの48時間');
+  const row = new Map([['ベントオーバーロウ', { primary: 'lats', secondary: ['erector'] }]]);
+  assert.equal(of([ago(20, times(3, 'ベントオーバーロウ'))], 'erector', NOW, row).hoursLeft, 4, '重い種目でなければ、ほかの補助と同じ24時間');
+});
+
 test('いちばん遅く明ける回で決める。lastAt は、補助も入れた最後の日時', () => {
   // 40時間前に胸を10セット（72時間 → 残り32）、10時間前に胸を3セット（48時間 → 残り38）
   assert.equal(of([ago(40, bench(10)), ago(10, bench(3))], 'chest').hoursLeft, 38);
@@ -99,5 +107,9 @@ test('アバターの濃さ: 進みをそのまま使う（1 = 目安の時間�
   assert.equal(levels.chest, 0.5);
   assert.equal(levels.triceps, 1);
   assert.equal(levels.lats, 1, '記録がない部位も 1');
-  assert.equal(Object.keys(levels).length, 14);
+  assert.equal(Object.keys(levels).length, MUSCLES.length);
+  // 脊柱起立筋は、広背筋と僧帽筋の下。記録がなければ、上の筋肉と同じ。記録があれば、自分の進み
+  const back = ago(24, times(3, 'ラットプルダウン')), dead = new Map([...PARTS, ['デッドリフト', DEFAULT_PARTS['デッドリフト']]]);
+  assert.equal(recoveryLevels(muscleRecovery([back], PARTS, NOW)).erector, 0.5, '背中の日の翌日: 広背筋と同じ');
+  assert.equal(recoveryLevels(muscleRecovery([ago(200, times(3, 'デッドリフト', 100, 5)), back], dead, NOW)).erector, 1);
 });
