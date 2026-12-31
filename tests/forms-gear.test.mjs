@@ -150,3 +150,11 @@ test('描く側: 動かしても形を作り直さず、1種目のメッシュ�
     props.dispose(); assert.equal(props.object.children.length, 0, `${name}: 片付け`);
   }
 });
+
+test('描く側: 種目を何度替えても、柱はまとまったまま（部品ごとに分けるのは、続けて形の変わる器具だけ）', () => {
+  const props = createProps(), { frame } = poseAt(legExtension().at, 0).rig;
+  const meshes = y => { const gear = [cableTower([0, y, 1])]; props.update(gear, frame); props.update(gear, frame); return props.object.children[0].children.length; };
+  const first = meshes(1.2);
+  assert.deepEqual([1.65, 2.05, 0.75].map(meshes), [first, first, first]);
+  props.dispose();
+});
