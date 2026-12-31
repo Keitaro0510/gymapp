@@ -5,7 +5,7 @@ export const SHOULDERS: readonly FormSource[] = [
   {
     id: 'smith-shoulder-press', label: 'スミスショルダープレス',
     aliases: ['スミスマシンショルダープレス', 'スミスマシンのショルダープレス', 'シーテッドスミスショルダープレス', 'スミスマシンオーバーヘッドプレス', 'スミスミリタリープレス', 'スミスマシンミリタリープレス', 'スミスフロントプレス'],
-    view: { yaw: 40, pitch: 8, zoom: 1 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
+    view: { yaw: 40, pitch: 8, zoom: 0.95 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
     cues: ['背中とお尻を、背もたれに付ける', 'バーは、あごの高さまで下ろす', '前腕を立てたまま、真上へ押す'],
     mistakes: ['腰を反らせて、胸で押す', '肘が、バーより後ろへ引ける'],
     load: () => import('../moves/smith-shoulder-press.ts'),
@@ -21,7 +21,7 @@ export const SHOULDERS: readonly FormSource[] = [
   {
     id: 'overhead-press', label: 'オーバーヘッドプレス',
     aliases: ['OHP', 'バーベルオーバーヘッドプレス', 'ミリタリープレス', 'バーベルショルダープレス', 'スタンディングショルダープレス', 'スタンディングバーベルプレス', 'ストリクトプレス', 'スタンディングプレス', 'バーベルミリタリープレス'],
-    view: { yaw: 30, pitch: 6, zoom: 1 }, tempo: { out: 1.6, hold: 0.4, back: 1.8, rest: 0.5, work: 'out' },
+    view: { yaw: 30, pitch: 6, zoom: 0.97 }, tempo: { out: 1.6, hold: 0.4, back: 1.8, rest: 0.5, work: 'out' },
     cues: ['お腹とお尻を固めて立つ', '顔を引いて、バーをまっすぐ上へ', '額を過ぎたら、頭を腕の間へ'],
     mistakes: ['腰を反らせて押す', 'バーが顔をよけて、前へ回る'],
     load: () => import('../moves/overhead-press.ts'),
@@ -59,7 +59,7 @@ export const SHOULDERS: readonly FormSource[] = [
     id: 'dumbbell-rear-raise', label: 'ダンベルリアレイズ',
     aliases: ['リアレイズ', 'リアラテラルレイズ', 'リアサイドレイズ', 'ダンベルリアラテラルレイズ', 'リアデルトレイズ', 'ベントオーバーリアレイズ', 'ベントオーバーラテラルレイズ', 'ベントオーバーリアラテラルレイズ', 'ベントオーバーサイドレイズ', 'ダンベルリバースフライ', 'リアデルトフライ（ダンベル）', 'リアデルトダンベルフライ'],
     view: { yaw: 130, pitch: 18, zoom: 1 }, tempo: { out: 1.4, hold: 0.4, back: 2.2, rest: 0.4, work: 'out' },
-    cues: ['背中を平らに、床と平行近くまで倒す', '肘から、真横へ開く', '肩の高さで止め、ゆっくり下ろす'],
+    cues: ['背中を平らに、床とほぼ平行に倒す', '肘から、真横へ開く', '肩の高さで止め、ゆっくり下ろす'],
     mistakes: ['体を起こして、反動で上げる', '肘を後ろへ引いて、ロウになる'],
     load: () => import('../moves/dumbbell-rear-raise.ts'),
   },
