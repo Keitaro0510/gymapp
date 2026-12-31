@@ -265,12 +265,13 @@ export const at: Motion = u => {
 ```
 
 ```ts
-// 例 G: ブルガリアンスクワット。後ろ足は、甲を台に乗せる: up を下へ、つま先（toe）を後ろの 30度下へ向ける。knee で膝を前の下へ向ける（書かないと、膝が上を向く）
-const box = crossBench({ z: -0.73 });   // 横向きに置いたベンチ
+// 例 G: ブルガリアンスクワット。前の脚だけで立つ形を stand で決める（腰の高さは、前の膝の曲げで決まる。途中は、腰が同じ速さで下りる値）。
+// 後ろ足は、甲を台に乗せる: up を下へ、つま先（toe）を後ろの 30度下へ向ける。knee で膝を前の下へ向ける（書かないと、膝が上を向く）
+const box = crossBench({ z: -0.73 }), front = { width: 0.2, out: 6, z: 0.16 };   // 横向きに置いたベンチと、前足
 const rear: LegPlant = { sole: add(box.edge, [-0.11, 0.069, -0.04]), up: [0, -0.87, 0.5], toe: [0, -0.5, -0.87], out: 0, knee: [0, -0.7, 1] };
 export const at: Motion = u => ({
-  hips: [0, mix(0.862, 0.49, u), mix(-0.06, -0.16, u)], lean: mix(5, 20, u), spine: -4, neck: mix(0, -12, u), arms: armsDown({ out: 9, front: -4, turn: 88 }),
-  legs: { L: { sole: [0.1, 0, 0.16], out: 6 }, R: rear }, gear: rig => [box, ...dumbbells(rig)], touch: [{ part: 'foot', gear: box.name, side: 'R' }],
+  ...stand({ ...front, bend: keys(u, [[0, 4], [0.25, 45], [0.5, 71], [0.75, 89.5], [1, 104]]), hips: mix(-0.05, -0.16, u), lean: mix(5, 20, u), spine: -4, neck: mix(0, -12, u) }),
+  arms: armsDown({ out: 9, front: -4, turn: 88 }), legs: { L: feet(front), R: rear }, gear: rig => [box, ...dumbbells(rig)], touch: [{ part: 'foot', gear: box.name, side: 'R' }],
 });
 ```
 
@@ -586,7 +587,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 |---|---|---|---|---|---|---|
 | バーベルスクワット | `squat` | **見本** C | back・50/8 | `stand({ over, bend: 3 → 120, lean: 9 → 40 })` | `hold` 0.66・`barbell` | バーは足の真ん中の上。太ももが床と平行より下まで。立った所で、膝はまっすぐ |
 | レッグプレス | `leg-press` | I | back・110/14 | `legPress()` | マシンにふくまれる | 角度は膝の曲げ。始めが伸ばした所。お尻が座面から浮かない・膝を伸ばしきらない |
-| ブルガリアンスクワット | `bulgarian-split-squat` | G（上の例） | back・55/8 | `hips` を直に書く | `armsDown`・`dumbbells`・`crossBench` | 前足に乗る。立った所の前の膝は 16度くらい（曲げたまま始めない）。後ろの膝は、床のすぐ上まで |
+| ブルガリアンスクワット | `bulgarian-split-squat` | G（上の例） | back・55/8 | `stand({ …前足, bend: 4 → 104, hips: -0.05 → -0.16, lean: 5 → 20 })` | `armsDown`・`dumbbells`・`crossBench` | 前足に乗る。立った所では、前の脚でほぼ立ちきる（`bend` 4。見た目では 12度くらい）。後ろの膝は、床のすぐ上まで |
 | ルーマニアンデッドリフト | `romanian-deadlift` | `deadlift`・C | back・120/8 | `stand({ width: 0.28, out: 12, bend: 13 → 15, lean: 3 → 80, spine: -4, neck: 0 → -14, hips: -0.07 → -0.225 })`（始めは、膝を軽くゆるめて立つ） | `reachTo(…, [0, -1, 0], …, 8)`。バーの前後は `keys` で、脚とのすき間がずっと 0〜2cm になる値（膝のお皿をよける）・`hold` 0.50・`thumb: [-1, -0.11, 0]`・`barbell` | 膝の曲げは、始めから終わりまでほぼ同じ（下ろすにつれて増えると、しゃがんで見える）。お尻だけが後ろへ。バーは足に沿って、膝のすぐ下まで |
 | レッグエクステンション | `leg-extension` | I（上の例） | out・58/10 | `legExtension()` | マシンにふくまれる | 角度は膝の曲げ。上で、膝がほぼまっすぐになって止まる（座面の前を 7度上げて、太ももとすねを水平に近づけてある）。お尻を浮かせない |
 | レッグカール | `leg-curl` | I | out・100/4 | `legCurl()` | 〃 | 座って行う形。角度は膝の曲げ。始めは、膝がほぼまっすぐ。太ももは上から押さえられている。巻いた所で、ふくらはぎが座面の角に、ローラーが柱に当たらない |
