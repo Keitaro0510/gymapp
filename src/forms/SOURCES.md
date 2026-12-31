@@ -48,6 +48,10 @@
 - https://www.uwo.ca/campusrec/orientation/equipment_guides/shoulders.html … 曲げた腕とパッドが合う高さに座る。肘は 90°、肘から先に上へ押す。背骨は自然なまま、足は床にしっかり付ける
 - https://www.mdpi.com/1660-4601/17/17/6015 … サイドレイズの形をくらべた大学の研究。座って、肘を 90° に曲げて前腕を前へ向けた形では、上腕を 90° まで横へ上げる。上げる2秒・下ろす2秒で、上下で短く止める
 
+### アップライトロウ
+- https://us.humankinetics.com/blogs/excerpt/barbell-upright-row … 足は肩幅で、膝を少し曲げる。手は肩幅か少し広く、手のひらは太もものほう。バーは体の近くを通し、肘は外へ向ける。軽く肩をすくめながら上げ、体は振らない。いちばん上で短く止める
+- https://www.lookgreatnaked.com/articles/upright_row_implications_for_preventing_subacromial_impingement.pdf … 上腕を 90° より上へ上げると、肩の中がはさまりやすい。その手前（肘が肩の高さか、少し下）で止める。真横より少し前の面で、手首ではなく肘で引く
+
 ## 腕
 
 ### ダンベルカール

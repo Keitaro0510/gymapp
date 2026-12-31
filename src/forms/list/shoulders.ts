@@ -41,4 +41,11 @@ export const SHOULDERS: readonly FormSource[] = [
     mistakes: ['肩をすくめて上げる', '手で引き上げて、肘が下がる'],
     load: () => import('../moves/machine-lateral-raise.ts'),
   },
+  {
+    id: 'upright-row', label: 'アップライトロウ', aliases: ['アップライトローイング', 'バーベルアップライトロウ', 'アップライトロウ（バーベル）', 'アップライト'],
+    view: { yaw: 25, pitch: 8, zoom: 1 }, tempo: { out: 1.4, hold: 0.4, back: 1.8, rest: 0.4, work: 'out' },
+    cues: ['肘から、斜め上へ引き上げる', 'バーは、体のすぐ前を通す', '肘が、肩の高さに来たら止める'],
+    mistakes: ['肘を肩より高く上げる', '手首で巻き上げる'],
+    load: () => import('../moves/upright-row.ts'),
+  },
 ];
