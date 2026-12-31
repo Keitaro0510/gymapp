@@ -17,6 +17,13 @@ export const LEGS: readonly FormSource[] = [
     load: () => import('../moves/leg-press.ts'),
   },
   {
+    id: 'bulgarian-split-squat', label: 'ブルガリアンスクワット', aliases: ['ブルガリアンスプリットスクワット', 'ダンベルブルガリアンスクワット', 'ブルガリアンスクワット（ダンベル）', 'ブルガリアンスクワット（自重）', 'ブルガリアン', 'ブルガリアスクワット'],
+    view: { yaw: 55, pitch: 8, zoom: 1 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
+    cues: ['前の足に体重を乗せて、真下へ', '後ろの膝を、床のすぐ上まで下ろす', '前足のかかとで、床を押して立つ'],
+    mistakes: ['前の膝が内側に入る', '足の幅が狭く、ふらつく'],
+    load: () => import('../moves/bulgarian-split-squat.ts'),
+  },
+  {
     id: 'deadlift', label: 'デッドリフト', aliases: ['バーベルデッドリフト', 'コンベンショナルデッドリフト', '床引きデッドリフト'],
     view: { yaw: 115, pitch: 10, zoom: 0.92 }, tempo: { out: 1.6, hold: 0.5, back: 1.8, rest: 0.8, work: 'out' },
     cues: ['バーを、すねに近づけて構える', '足で床を押して、引き始める', '背中は平らなまま、体に沿わせる'],
