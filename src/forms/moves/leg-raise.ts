@@ -3,7 +3,7 @@ import { mat } from '../gear.ts';
 import { aim, lieOnFloor, mix } from '../motion.ts';
 import type { Motion } from '../motion.ts';
 
-const floor = mat(0.06);
+const floor = mat(0.04);
 
 export const at: Motion = u => {
   const lift = mix(5, 89, u); // 脚が、床から上がった角度
