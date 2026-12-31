@@ -4,7 +4,7 @@ import { aim, lieOnFloor, mix } from '../motion.ts';
 import type { Motion } from '../motion.ts';
 
 /** 腰のすき間がなくなるように、骨盤を後ろへ傾けて寝る（背骨のいちばん下を丸めておく） */
-const flat = lieOnFloor({ neck: 2, spine: [12, 4, -4] }), floor = mat(-0.1);
+const flat = lieOnFloor({ neck: -4, spine: [12, 4, -4] }), floor = mat(-0.2);
 
 export const at: Motion = u => {
   const lift = mix(5, 89, u); // 脚が、床から上がった角度
