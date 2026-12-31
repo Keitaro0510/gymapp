@@ -1,5 +1,5 @@
 // 記録の画面。いちばん大事な画面なので、記録を失わないこと・保存の中身が前の版と同じことを、まず確かめる
-import { test, expect, open, expectTidy, goTab, stored, FAKE_USER, NOW } from './app.mjs';
+import { test, expect, open, drag, expectTidy, goTab, stored, FAKE_USER, NOW } from './app.mjs';
 
 test.describe.configure({ timeout: 60_000 }); // 押す回数の多いテストがある（ほかの作業と同時に動かすと、30秒では足りないことがある）
 
@@ -429,6 +429,33 @@ test.describe('レスト', () => {
     await expect.poll(() => locks(page)).toBe(0);
   });
 
+  test('休憩中に音が止められていたら（ほかのアプリへ移った・電話が来た）、動かしてから鳴らす。動かなければ、あとで遅れて鳴らさない', async ({ page }) => {
+    await watch(page);
+    await page.addInitScript(() => {
+      const Real = window.AudioContext;
+      window.AudioContext = class extends Real { constructor() { super(); window.sound = this; } };
+    });
+    await open(page, { tab: 'log' });
+    await pick(page, 'ラットプルダウン');
+    await record(page);
+    await expect.poll(() => page.evaluate(() => window.sound.state)).toBe('running');
+    await page.evaluate(() => window.sound.suspend());
+    await page.clock.runFor(151_000);
+    await expect.poll(() => beeps(page)).toBe(3);
+    expect(await page.evaluate(() => window.sound.state)).toBe('running');
+    // 押すまで動かせないとき
+    await record(page);
+    await page.evaluate(async () => {
+      await window.sound.suspend();
+      window.sound.resume = () => new Promise(ok => { window.wake = ok; });
+    });
+    await page.clock.runFor(155_000);
+    await expect(page.getByText(/レスト終わり/)).toBeVisible();
+    await page.evaluate(() => { delete window.sound.resume; return window.sound.resume().then(() => window.wake?.()); });
+    await page.waitForTimeout(300);
+    expect(await beeps(page)).toBe(3);
+  });
+
   test('アプリを閉じている間に終わっていたら、鳴らさない。画面には、終わってからの時間が出る', async ({ page }) => {
     await watch(page);
     await openWith(page, { startedAt: NOW - 200e3, ex: 'ラットプルダウン', sets: [set('a', 'ラットプルダウン', 40, 10, NOW - 200e3)], rest: { startedAt: NOW - 200e3, endsAt: NOW - 50e3 } });
@@ -449,6 +476,20 @@ test.describe('レスト', () => {
     await expect(page.locator('h1')).toHaveText('ラットプルダウン');
     await expect(page.getByText(/レスト終わり \+/)).toBeVisible();
   });
+});
+
+test('横向きでも、指で流せば「セットを記録」に届く', async ({ page }) => {
+  for (const [width, height] of [[852, 393], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, { tab: 'log' });
+    if (width === 852) await pick(page, 'ラットプルダウン'); // 2回目は、選んだ種目が残っている
+    await settle(page);
+    await drag(page, [[width / 2, height * .6], [width / 2, height * .1]]);
+    await expect.poll(() => page.evaluate(() => {
+      const el = [...document.querySelectorAll('.log button')].find(b => b.textContent.includes('セットを記録')), box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 4));
+    })).toBe(true);
+  }
 });
 
 for (const width of [360, 430]) {

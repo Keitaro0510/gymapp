@@ -28,9 +28,13 @@ function readySound(): void {
 }
 
 /** ピッ・ピッ・ピッ（今までの版と同じ音） */
-function beep(): void {
+async function beep(endsAt: number): Promise<void> {
   if (!audio) return;
   try {
+    if (audio.state !== 'running') { // ほかのアプリへ移ったり、電話が来たりすると、端末が音を止める
+      await audio.resume();
+      if (Date.now() - endsAt > LATE_MS) return; // 画面を押すまで動かなかった。今ごろ鳴らさない
+    }
     for (let i = 0; i < 3; i++) {
       const osc = audio.createOscillator(), gain = audio.createGain(), start = audio.currentTime + i * .35;
       osc.frequency.value = 880;
@@ -62,7 +66,7 @@ function end(): void {
   if (late > LATE_MS) return;
   restEndStore.set(n => n + 1);
   try { navigator.vibrate?.([300, 120, 300, 120, 300]); } catch { /* iPhone は、振動に対応していない */ }
-  if (settingsStore.get().sound) beep();
+  if (settingsStore.get().sound) void beep(watched.endsAt);
   if (tabStore.get() !== 'log' || overlayStore.get().length) toast('レストが終わりました', { label: '記録へ', onClick: () => goTab('log') });
 }
 
@@ -112,7 +116,10 @@ export function watchRest(): void {
   settingsStore.subscribe(() => { void keepAwake(); });
   document.addEventListener('click', readySound);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') wait(); // 離れている間、iPhone は時計を止める。今の時刻に合わせ直す
+    if (document.visibilityState === 'visible') {
+      wait(); // 離れている間、iPhone は時計を止める。今の時刻に合わせ直す
+      if (audio) readySound();
+    }
     void keepAwake();
   });
   wait();

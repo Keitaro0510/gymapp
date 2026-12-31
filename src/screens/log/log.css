@@ -2,6 +2,8 @@
 @layer components {
   .log { padding-bottom: 12px; }
   .log > :not(.log-water, .log-flash, .screen-head) { position: relative; }
+  /* 横向きなど、縦に入りきらない高さのときは、画面ごと流せるようにする */
+  @media (max-height: 500px) { .screen.log { overflow: hidden auto; overscroll-behavior: contain; } }
 
   /* ---------- 上: 種目・前回 ---------- */
   .log .screen-head > :first-child { flex: 1; container-type: inline-size; }
