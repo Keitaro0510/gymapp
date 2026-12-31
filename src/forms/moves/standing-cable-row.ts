@@ -17,6 +17,7 @@ const far = reachTo(pose(0), [0, 1.13, 0.2], [0, 0, 1], at => grips(at, 0), 8, b
 const pull = (u: number) => aim(90 + tilt(u)), tie = (at: Vec3, u: number) => addScaled(at, pull(u), 0.165), station = cableStation(PULLEY, tie(far, 0));
 
 export const at: Motion = u => {
-  const grip = mix(far, near, u);
+  // ゆっくり引き始める（肩甲骨が先に寄り、肘はそのあとを追う）
+  const grip = mix(far, near, (u * (1.6 + u)) / 2.6);
   return { ...pose(u), blades: blades(u), arms: grips(grip, u), gear: [closeGrip(grip, pull(u)), ...station(tie(grip, u))] };
 };
