@@ -88,7 +88,7 @@ def tidy(b, ts, made, wide=90):   # wide: ならす幅（mm）
     return np.stack([(x + min(1, t[ix['clavR'], 7]) * (carry @ (flat.solve(p) - p))).astype(np.float32) for t, x in zip(ts, made) for p in [(read @ x).astype(float)]])   # 腕の上がりに比例して
 # 広背筋の上のかどは、休めの姿勢では皮ふの 15mm 下にあるのに、腕を上げると皮ふの外まで押し出されて、わきの後ろに、三角のひれのようにとがって出る（輪郭の白い線も、そこだけ切れる）。
 # 姿勢ごとに、皮ふからの深さが、休めの姿勢の KEEP 倍（DEEP mm まで）より浅くならないように、中へ戻す。深さの順は変わらないので、筋肉どうしは入れかわらない
-KEEP, DEEP = .5, 15
+KEEP, DEEP = .65, 16
 def keep(b, ts, made):
     z = np.load(D + '/form.npz'); V, F = z['V'].astype(float), z['T'].astype(int); near = lambda v, grow=1: np.max([on(v, c, np.array(r) * grow) for c, r in PIT.values()], 0)
     f = F[(near(V, 1.3) > 0)[F].all(1)]; use, f = np.unique(f, return_inverse=True); f = f.reshape(-1, 3); read = Sampler(weights.F, b.P, b.r, b.c, H)(V[use]); deep = at_field(weights.F, b.P); k = near(b.P); m = np.where((k > 0) & (deep > 0) & (deep < 45))[0]
