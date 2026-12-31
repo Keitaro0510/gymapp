@@ -2,7 +2,7 @@
 // three.js を読むので、画面からは import('…/avatar/form-stage.ts') で後から読む。
 // 座標はすべて W（床が y=0、x は本人の左が＋、z は前が＋、単位は m）
 import {
-  BackSide, CustomBlending, DataTexture, DirectionalLight, FloatType, Group, HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, NoBlending, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera,
+  BackSide, Box3, CustomBlending, DataTexture, DirectionalLight, FloatType, Group, HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, NoBlending, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera,
   PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
 import type { Material, PerspectiveCamera } from 'three';
@@ -35,7 +35,7 @@ export interface FormStage {
   setLevels(levels: Partial<Record<Muscle, number>>): void;
   /** 部位の光を、部位のどこに・左右どちらに当てるか（src/forms/light.ts）。種目を替えたときに呼ぶ */
   aim(aims: Aims): void;
-  /** immediate でなければ、なめらかに動く。指で回したり寄せたりした分は、ここで元に戻る */
+  /** immediate でなければ、なめらかに動く。指で回した・寄せた・ずらした分は、ここで元に戻る */
   setCamera(v: FormCamera, immediate?: boolean): void;
   /** 毎フレームの前に呼ぶ関数を1つ登録する（秒を渡す）。登録している間は描き続け、null で止まる */
   onFrame(fn: ((seconds: number) => void) | null): void;
@@ -71,10 +71,11 @@ export async function createFormStage(container: HTMLElement, options: FormStage
   }
 }
 
+interface Point { x: number; y: number }
 const RAD = Math.PI / 180;
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const TURN = 0.45, TILT = 0.28;             // 1px なぞったときの角度（度）
-const PITCH = [1, 62] as const, ZOOM = [0.55, 1.3] as const;
+const PITCH = [1, 62] as const, ZOOM = [0.45, 1.3] as const;
 
 function build(container: HTMLElement, options: FormStageOptions, parts: BodyParts, lost: () => void): FormStage {
   const table = boneTable(), bones = new DataTexture(table, table.length / 4, 1, RGBAFormat, FloatType), body = createBody(parts, bones), props = new Group();
@@ -86,22 +87,38 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   const now = { ...goal, target: goal.target.clone() };
   let zoom = 1, zoomNow = 1, spin = 0; // 指で寄せた分と、離したあとの勢い（度／秒）
   function place(camera: PerspectiveCamera): void {
-    const d = now.distance * zoomNow, y = now.yaw * RAD, p = now.pitch * RAD;
+    const d = now.distance, y = now.yaw * RAD, p = now.pitch * RAD;
     camera.position.set(now.target.x + Math.sin(y) * Math.cos(p) * d, now.target.y + Math.sin(p) * d, now.target.z + Math.cos(y) * Math.cos(p) * d);
     camera.lookAt(now.target);
     camera.near = Math.max(0.1, d - 2.6); camera.far = d + 4;
-    camera.updateProjectionMatrix();
+    // 指で寄せる・ずらすのは、カメラを動かさず、写った絵を広げてずらす（奥行きに関係なく、指の下の所が指の下に残る。器具の透け方も変わらない）
+    camera.zoom = 1 / zoomNow; camera.setViewOffset(camera.aspect, 1, -panNow.x, -panNow.y, camera.aspect, 1);
+  }
+  // 指でずらした分。画面の縦の長さを 1 として、絵を右と下へ動かす。reach は、体が動く所（関節）の箱
+  const pan = new Vector2(), panNow = new Vector2(), panTo = new Vector2(), reach = new Box3(), corner = new Vector3();
+  /** ずらしを、体が画面から消えない所まで（体の箱が、画面の真ん中にかかる所まで）にする。part は、そのうちのどれだけを許すか */
+  function keepIn(p: Vector2, part: number): Vector2 {
+    if (reach.isEmpty()) return p.set(0, 0); // まだ体の形を受け取っていない
+    const y = now.yaw * RAD, t = now.pitch * RAD, unit = part / (2 * now.distance * zoom * Math.tan((stage.camera.fov / 2) * RAD));
+    let left = 0, right = 0, top = 0, low = 0;
+    for (let i = 0; i < 8; i++) {
+      corner.set((i & 1 ? reach.max : reach.min).x, (i & 2 ? reach.max : reach.min).y, (i & 4 ? reach.max : reach.min).z).sub(now.target);
+      const x = corner.x * Math.cos(y) - corner.z * Math.sin(y), h = corner.y * Math.cos(t) - (corner.x * Math.sin(y) + corner.z * Math.cos(y)) * Math.sin(t);
+      left = Math.min(left, x); right = Math.max(right, x); low = Math.min(low, h); top = Math.max(top, h);
+    }
+    return p.set(clamp(p.x, -right * unit, -left * unit), clamp(p.y, low * unit, top * unit));
   }
   /** カメラを進める。まだ動いていれば true */
   function follow(seconds: number): boolean {
     if (spin && fingers.size === 0) { goal.yaw += spin * seconds; now.yaw += spin * seconds; spin *= Math.exp(-seconds * 4.5); if (Math.abs(spin) < 2) spin = 0; }
     const k = options.reducedMotion ? 1 : 1 - Math.exp(-seconds * 7);
-    const left = Math.abs(goal.yaw - now.yaw) * 0.02 + Math.abs(goal.pitch - now.pitch) * 0.02 + Math.abs(goal.distance - now.distance) + Math.abs(zoom - zoomNow) + goal.target.distanceTo(now.target);
+    keepIn(panTo.copy(pan), fingers.size > 1 ? 1 : clamp((1 / zoom - 1) * 4, 0, 1)); // 指を離したら、元の大きさに近いほど、真ん中へもどす。元の大きさなら、ずれは 0
+    const left = Math.abs(goal.yaw - now.yaw) * 0.02 + Math.abs(goal.pitch - now.pitch) * 0.02 + Math.abs(goal.distance - now.distance) + Math.abs(zoom - zoomNow) + panTo.distanceTo(panNow) + goal.target.distanceTo(now.target);
     if (left < 0.0004) { copyView(); return spin !== 0; }
-    now.yaw += (goal.yaw - now.yaw) * k; now.pitch += (goal.pitch - now.pitch) * k; now.distance += (goal.distance - now.distance) * k; zoomNow += (zoom - zoomNow) * k; now.target.lerp(goal.target, k);
+    now.yaw += (goal.yaw - now.yaw) * k; now.pitch += (goal.pitch - now.pitch) * k; now.distance += (goal.distance - now.distance) * k; zoomNow += (zoom - zoomNow) * k; panNow.lerp(panTo, k); now.target.lerp(goal.target, k);
     return true;
   }
-  function copyView(): void { now.yaw = goal.yaw; now.pitch = goal.pitch; now.distance = goal.distance; zoomNow = zoom; now.target.copy(goal.target); }
+  function copyView(): void { now.yaw = goal.yaw; now.pitch = goal.pitch; now.distance = goal.distance; zoomNow = zoom; panNow.copy(panTo); now.target.copy(goal.target); }
 
   // ---- 描く ----
   const black = new MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: NoBlending }), hidden = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -135,22 +152,32 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   stage.scene.add(props, floor.sheets, sky, sun);
   stage.setBody(shown);
 
-  // ---- 指の操作: 横になぞると回り、縦で見下ろす角度、2本の指で寄る ----
-  const fingers = new Map<number, { x: number; y: number }>();
+  // ---- 指の操作: 横になぞると回り、縦で見下ろす角度、2本の指で寄る・ずらす ----
+  const fingers = new Map<number, Point>();
   let last = 0;
-  const gap = () => { const [a, b] = [...fingers.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
+  let parted = -Infinity;                   // 2本の指の、片方を離した時刻
+  /** 2本の指の間と、その真ん中（画面の真ん中から。縦の長さを 1 とする） */
+  const pair = () => {
+    const [a, b] = [...fingers.values()] as [Point, Point], r = stage.canvas.getBoundingClientRect();
+    return { gap: Math.hypot(a.x - b.x, a.y - b.y), x: ((a.x + b.x) / 2 - r.left - r.width / 2) / r.height, y: ((a.y + b.y) / 2 - r.top - r.height / 2) / r.height };
+  };
   const down = (e: PointerEvent) => {
     if (fingers.size > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); spin = 0; last = e.timeStamp;
+    if (fingers.size === 2) { zoom = zoomNow; pan.copy(panNow); }
     try { stage.canvas.setPointerCapture(e.pointerId); } catch { /* 指がもう離れている */ }
   };
   const move = (e: PointerEvent) => {
     const f = fingers.get(e.pointerId);
     if (!f) return;
-    const dx = e.clientX - f.x, dy = e.clientY - f.y, before = gap();
+    const dx = e.clientX - f.x, dy = e.clientY - f.y, before = fingers.size === 2 ? pair() : null;
     f.x = e.clientX; f.y = e.clientY;
-    if (fingers.size === 2) { const after = gap(); if (before > 0 && after > 0) zoom = zoomNow = clamp((zoom * before) / after, ...ZOOM); }
-    else {
+    if (before) {
+      const after = pair(), was = zoom;
+      if (before.gap > 0 && after.gap > 0) zoom = zoomNow = clamp((zoom * before.gap) / after.gap, ...ZOOM);
+      pan.set(after.x - ((before.x - pan.x) * was) / zoom, after.y - ((before.y - pan.y) * was) / zoom); // 指の真ん中にあった所が、いまの指の真ん中に来る
+      panNow.copy(keepIn(pan, 1));
+    } else if (e.timeStamp - parted > 120) { // 2本の指を離すときの、残った指のずれでは回さない
       goal.yaw -= dx * TURN; now.yaw -= dx * TURN; // 指についてくる
       const p = clamp(goal.pitch + dy * TILT, ...PITCH); now.pitch += p - goal.pitch; goal.pitch = p;
       const s = Math.max(0.001, (e.timeStamp - last) / 1000); spin = spin * 0.6 + ((-dx * TURN) / s) * 0.4; last = e.timeStamp;
@@ -159,6 +186,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   };
   const up = (e: PointerEvent) => {
     if (!fingers.delete(e.pointerId)) return;
+    if (fingers.size) { parted = e.timeStamp; if (Math.abs(1 / zoom - 1) < 0.08) zoom = 1; } // だいたい元の大きさなら、ぴったり元へ
     if (options.reducedMotion || fingers.size || e.timeStamp - last > 90) spin = 0; else spin = clamp(spin, -420, 420);
     stage.invalidate();
   };
@@ -168,12 +196,16 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
 
   return {
     props,
-    setFrame(frame) { fillBones(frame, table); bones.needsUpdate = true; floor.follow(frame); stage.invalidate(); },
+    setFrame(frame) {
+      fillBones(frame, table); bones.needsUpdate = true; floor.follow(frame); stage.invalidate();
+      for (let i = 0; i < frame.p.length; i += 3) reach.expandByPoint(corner.fromArray(frame.p, i));
+    },
     setLevels(levels) { body.setLevels(levels, 'load', true); stage.invalidate(); },
     aim(aims) { body.aim(aims); stage.invalidate(); },
     setCamera(v, immediate = false) {
       goal.pitch = clamp(v.pitch, ...PITCH); goal.distance = v.distance; goal.target.set(...v.target); zoom = 1; spin = 0;
       goal.yaw = v.yaw + 360 * Math.round((now.yaw - v.yaw) / 360); // 近い方へ回る
+      pan.set(0, 0); panTo.set(0, 0);
       if (immediate || options.reducedMotion) copyView();
       stage.invalidate();
     },
