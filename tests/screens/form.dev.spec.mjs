@@ -45,6 +45,10 @@ test('止める・動かす・ゆっくり・なぞる', async ({ page }) => {
   await page.mouse.move(rail.x + rail.width / 2, y); await page.mouse.down(); await page.mouse.move(rail.x + rail.width * 0.7, y, { steps: 3 }); await page.mouse.up();
   const drag = (await calls(page, 6)).map(c => Number(c.split(' ')[1]));
   expect(drag[0]).toBeCloseTo(0.5, 1); expect(drag.at(-1)).toBeGreaterThan(0.65);
+  // 「終わり」の字の左の端を押しても、押した指が少しずれても、ぴったり終わりの姿勢
+  const word = await page.locator('.form-rail span').last().boundingBox(), before = (await calls(page)).length;
+  await page.mouse.move(word.x + 3, word.y + 8); await page.mouse.down(); await page.mouse.move(word.x - 1, word.y + 9, { steps: 2 }); await page.mouse.up();
+  expect(await calls(page, before)).toEqual(['seek 1']);
   await expect(page.locator('.form-text')).toHaveJSProperty('scrollTop', 0);
 });
 
@@ -109,6 +113,35 @@ test('途中で失われたら、自分で1回作り直す。すぐまた失わ�
   await button(page, 'もう一度').click();
   await live(page);
   expect(await alive(page)).toBe(1);
+});
+
+test('止めている間に失われたら、止めた姿勢のまま作り直す', async ({ page }) => {
+  await open(page);
+  await openForm(page);
+  await live(page);
+  const rail = await page.locator('.form-rail').boundingBox();
+  await page.touchscreen.tap(rail.x + rail.width - 14, rail.y + 50);
+  await page.evaluate(() => window.made.at(-1).options.onLost());
+  await expect.poll(() => page.evaluate(() => window.made.length)).toBe(2);
+  await live(page);
+  expect(await calls(page)).toEqual(['seek 1']);
+  await expect(button(page, '動かす')).toBeVisible();
+});
+
+test('読んでいる間にシートを開いたら、作り終えてから止める（どけたときに、体が出ている）', async ({ page }) => {
+  await open(page);
+  await openForm(page);
+  await page.getByRole('button', { name: /別の動きにする/ }).click();
+  await expect.poll(() => page.evaluate(() => window.made?.at(-1).calls ?? [])).toEqual(['play 1', 'pause']);
+  await page.goBack();
+  await expect.poll(() => calls(page)).toEqual(['play 1', 'pause', 'resume']);
+});
+
+test('部位の名前は、聞き分けやすい言い方で読み上げる（「前部」は「全部」と聞こえる）', async ({ page }) => {
+  await open(page);
+  await nav(page, 'openOverlay', { kind: 'form', ex: 'オーバーヘッドプレス' });
+  await expect(page.locator('.form-head .part > [aria-hidden]')).toHaveText('肩（前部）');
+  await expect(page.locator('.form-head .part > .sr-only')).toHaveText('肩の前');
 });
 
 test('アプリが裏にいる間は作らず、もどったら作る', async ({ page }) => {

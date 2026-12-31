@@ -2,7 +2,7 @@
 // 3D（player.ts）はあとから読む。来るまで・使えないときは、静止画の体を見せる。ここでは three を読まない
 import { useEffect, useRef, useState } from 'react';
 import type { JSX, PointerEvent } from 'react';
-import { AvatarStill, StillBody, sideFor, useReducedMotion } from '../avatar/avatar-still.tsx';
+import { AvatarStill, SPOKEN, StillBody, sideFor, useReducedMotion } from '../avatar/avatar-still.tsx';
 import type { Levels } from '../coach/types.ts';
 import { MUSCLE_LABEL } from '../muscles.ts';
 import type { Muscle, Parts } from '../muscles.ts';
@@ -23,6 +23,12 @@ const inFront = () => new Promise<void>(done => {
 /** 部位の光。主に使う所は強く、補助は半分 */
 const lit = (primary: Muscle | null | undefined, secondary: readonly Muscle[] = []): Levels =>
   Object.fromEntries([...secondary.map(m => [m, 0.45]), ...(primary ? [[primary, 1]] : [])]) as Levels;
+
+/** 部位の名前。読み上げで言い換えるもの（SPOKEN）は、見える字と読む字を分ける */
+function Names({ of }: { of: readonly Muscle[] }): JSX.Element {
+  const seen = of.map(m => MUSCLE_LABEL[m]).join('・'), said = of.map(m => SPOKEN[m] ?? MUSCLE_LABEL[m]).join('・');
+  return seen === said ? <>{seen}</> : <><span aria-hidden="true">{seen}</span><span className="sr-only">{said}</span></>;
+}
 
 /** 種目の名前。読み上げは SubPage の題がするので、ここは見た目だけ */
 const Title = ({ ex }: { ex: string }) => <p className={`title ${ex.length > 12 ? 'long' : ''}`} aria-hidden="true">{ex}</p>;
@@ -58,12 +64,14 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
   const [playing, setPlaying] = useState(!reduced);
   const [slow, setSlow] = useState(false);
   const [words, setWords] = useState('');
+  const [misses, setMisses] = useState(0);          // 続けて読めなかった回数
   const [hint, setHint] = useState(!turned);
   const now = useRef({ playing, slow, active, onRep });
   now.current = { playing, slow, active, onRep };
   const box = useRef<HTMLDivElement>(null), room = useRef<HTMLDivElement>(null);
   const light = useRef<HTMLElement>(null), dot = useRef<HTMLElement>(null), way = useRef<HTMLElement>(null), range = useRef<HTMLInputElement>(null);
   const player = useRef<Player | null>(null);
+  const pose = useRef(0), finger = useRef({ x: 0, moved: false }); // いまの進み具合と、レールに触れた指
 
   useEffect(() => {
     let gone = false, shownAt = 0, last = -1;
@@ -83,10 +91,12 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
       const [move, { createPlayer }] = await load;
       await inFront();
       if (gone) return;
+      const from = pose.current; // 止めている間に失われて作り直すときは、その姿勢から
       const made = await createPlayer(canvas, move, {
         room: space, reducedMotion: reduced, onLost: lost,
         onBeat(u, effort, rep) {
           if (gone) return;
+          pose.current = u;
           // 毎コマ変わるものは、React を通さずに書く（transform と opacity だけ）
           if (light.current) light.current.style.opacity = String(0.45 + effort * 0.5);
           if (dot.current) dot.current.style.opacity = String(effort);
@@ -98,12 +108,15 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
       if (gone) { made.dispose(); return; }
       player.current = made;
       setWords(made.words);
-      if (!now.current.active) made.pause();
-      if (now.current.playing) made.play(now.current.slow ? 0.5 : 1); else made.seek(0);
-      // 最初の1枚が描けてから、静止画と入れ替える
-      requestAnimationFrame(() => requestAnimationFrame(() => { if (!gone) { shownAt = performance.now(); setPhase('live'); } }));
+      if (now.current.playing) made.play(now.current.slow ? 0.5 : 1); else made.seek(from);
+      // 最初の1枚が描けてから、静止画と入れ替える。上にシートが重なっていても、1枚は描いてから止める（どけたときに、空にならないように）
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (gone) return;
+        if (!now.current.active) made.pause();
+        shownAt = performance.now(); setMisses(0); setPhase('live');
+      }));
     };
-    start().catch((e: unknown) => { console.warn('種目の動きを読めませんでした。静止画で続けます', e); lost(); });
+    start().catch((e: unknown) => { console.warn('種目の動きを読めませんでした。静止画で続けます', e); if (!gone) setMisses(n => n + 1); lost(); });
     return end;
   }, [info.id, reduced, round]);
 
@@ -112,11 +125,15 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
   const toggle = () => { setPlaying(!playing); player.current?.play(playing ? 0 : slow ? 0.5 : 1); };
   const pace = () => { setSlow(!slow); if (playing) player.current?.play(slow ? 1 : 0.5); };
   const seek = (u: number) => { setPlaying(false); player.current?.seek(u); };
-  /** 「始め ―●― 終わり」をなぞる。端の近くは、ぴったりの姿勢にする（「始め」「終わり」の字を押したときも） */
+  /** 「始め ―●― 終わり」をなぞる。端の近くと、「始め」「終わり」の字を押したときは、ぴったりの姿勢にする */
   const scrub = (e: PointerEvent<HTMLElement>) => {
-    const down = e.type === 'pointerdown', near = down ? 0.14 : 0.03;
-    if (down) e.currentTarget.setPointerCapture(e.pointerId); else if (!e.buttons) return;
-    const line = e.currentTarget.firstElementChild!.getBoundingClientRect(), u = (e.clientX - line.left) / line.width;
+    const rail = e.currentTarget, down = e.type === 'pointerdown', near = down ? 0.14 : 0.03, f = finger.current;
+    if (down) { rail.setPointerCapture(e.pointerId); f.x = e.clientX; f.moved = false; }
+    else if (!e.buttons || (!f.moved && Math.abs(e.clientX - f.x) < 6)) return; // 押しただけの、指のわずかなずれ
+    else f.moved = true;
+    const word = down ? [...rail.querySelectorAll('span')].indexOf(e.target as HTMLSpanElement) : -1;
+    if (word >= 0) return seek(word);
+    const line = rail.firstElementChild!.getBoundingClientRect(), u = (e.clientX - line.left) / line.width;
     seek(u < near ? 0 : u > 1 - near ? 1 : u);
   };
 
@@ -127,7 +144,7 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
       <header className="form-head">
         <Title ex={ex} />
         {near && <p className="near">近い動き　{info.label}</p>}
-        <p className="part"><i><i ref={dot} /></i>{MUSCLE_LABEL[info.primary]}{info.secondary.length > 0 && <small>補助　{info.secondary.slice(0, 2).map(m => MUSCLE_LABEL[m]).join('・')}{info.secondary.length > 2 && ' ほか'}</small>}</p>
+        <p className="part"><i><i ref={dot} /></i><Names of={[info.primary]} />{info.secondary.length > 0 && <small>補助　<Names of={info.secondary.slice(0, 2)} />{info.secondary.length > 2 && ' ほか'}</small>}</p>
       </header>
       <div ref={room} className="form-room" role="img" aria-label={`${info.label}の動き。${words}`}>
         <div className="form-still"><div><StillBody side={sideFor([info.primary])} levels={lit(info.primary, info.secondary)} /></div></div>
@@ -137,9 +154,12 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
       {phase === 'lost'
         ? <div className="form-lost" role="status">
           <p>{navigator.onLine ? '体の動きを出せません' : '圏外で、動きを読めません'}</p>
-          <GhostButton small icon="refresh" onClick={() => { setPhase('wait'); setRound(round + 1); }}>もう一度</GhostButton>
+          {/* つながっているのに続けて読めないのは、開いたまま新しい版に替わって、前の版のファイルがもうないとき。読み込み直せば出る（入力中のセットは、端末に残っている） */}
+          {misses > 1 && navigator.onLine
+            ? <GhostButton small icon="refresh" onClick={() => location.reload()}>読み込み直す</GhostButton>
+            : <GhostButton small icon="refresh" onClick={() => { setPhase('wait'); setRound(round + 1); }}>もう一度</GhostButton>}
         </div>
-        : <div className="form-ctrl">
+        : <div className="form-ctrl" inert={phase === 'wait'}>
           <button type="button" className="form-play" aria-label={playing ? '止める' : '動かす'} onClick={toggle}>
             <Icon name={playing ? 'pause' : 'play'} size={28} />
           </button>

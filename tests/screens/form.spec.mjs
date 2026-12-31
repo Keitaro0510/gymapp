@@ -53,6 +53,7 @@ test('使う部位・コツ・間違いが、待たずに読める。体を回�
   await expect(form(page).getByRole('listitem')).toHaveText([/足の真ん中に体重を乗せる/, /つま先と同じ向きに膝を出す/, /胸を張ったまま、しゃがむ/, /膝が内側に入る/, /腰が丸まる/]);
   await expect(page.locator('.form-stage.wait .form-still')).toBeVisible(); // 真っ白にしない
   await expect(form(page).getByRole('status')).toHaveText('動きを読んでいます');
+  await expect(page.locator('.form-ctrl')).toHaveJSProperty('inert', true); // 体が来る前に押しても、始めの姿勢で止まったままにならない
   await expectTidy(page);
   const stage = await page.locator('.form-stage').boundingBox(), text = await page.locator('.form-text').boundingBox();
   expect(stage.height / 844).toBeGreaterThan(0.55);
@@ -133,9 +134,9 @@ test.describe('圏外と、3D が使えないとき', () => {
     await settled(page);
   });
 
-  for (const [name, setup] of [
-    ['3D の道具が読めない', page => page.route(/avatar3d-.*\.js/, r => r.abort())],
-    ['動きが読めない', page => page.route(/squat-.*\.js/, r => r.abort())],
+  for (const [name, setup, next = 'もう一度'] of [
+    ['3D の道具が読めない', page => page.route(/avatar3d-.*\.js/, r => r.abort()), '読み込み直す'],
+    ['動きが読めない', page => page.route(/moves-.*\.js/, r => r.abort()), '読み込み直す'],
     ['体のデータが壊れている', page => page.route(/form-body-.*\.glb/, r => r.fulfill({ body: 'こわれたデータ' }))],
     ['WebGL2 がない', page => page.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return kind === 'webgl2' ? null : get.call(this, kind, ...a); }; })],
   ]) test(`${name}: 静止画の体と、「もう一度」。画面は落ちない`, async ({ page }) => {
@@ -148,6 +149,20 @@ test.describe('圏外と、3D が使えないとき', () => {
     await button(page, 'もう一度').click();
     await expect(page.locator('.form-stage.wait')).toBeVisible(); // 押したら、すぐ読みに行く
     await expect(form(page).getByRole('status')).toContainText(NO_3D);
+    await expect(button(page, next)).toBeVisible(); // ファイルが続けて読めないときだけ、読み込み直してもらう
+  });
+
+  test('開いたまま新しい版に替わって、前の版のファイルがない: 「読み込み直す」を押すと、使える', async ({ page }) => {
+    const gone = /player-.*\.js/;
+    await open(page);
+    await page.route(gone, r => r.abort());
+    await openForm(page, SQUAT);
+    await button(page, 'もう一度').click();
+    await expect(button(page, '読み込み直す')).toBeVisible();
+    await page.unroute(gone);
+    await button(page, '読み込み直す').click();
+    await openForm(page, SQUAT);
+    await settled(page);
   });
 });
 

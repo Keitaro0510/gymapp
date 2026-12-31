@@ -26,7 +26,7 @@ function along(curve: readonly number[], v: number): number {
 }
 
 /** 読み上げの名前（「前部」は「全部」と聞き分けにくいので、言い換える） */
-const SPOKEN: Partial<Record<Muscle, string>> = { delt_front: '肩の前', delt_side: '肩の横', delt_rear: '肩の後ろ' };
+export const SPOKEN: Partial<Record<Muscle, string>> = { delt_front: '肩の前', delt_side: '肩の横', delt_rear: '肩の後ろ' };
 /** 体の要約。例: 「胸 100%、肩の前 70%」 */
 export function describeLevels(levels: Levels, palette: Palette): string {
   const list = MUSCLES.map(m => ({ name: SPOKEN[m.id] ?? m.label, v: Math.round(clean(levels[m.id]) * 100) }));

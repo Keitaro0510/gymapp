@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import { MENU_PARTS, partOf } from '../coach/parts.ts';
 import type { MenuPart } from '../coach/types.ts';
 import { isSafeLink, youtubeSearchUrl } from '../exercise-detail.ts';
-import { MUSCLE_LABEL } from '../muscles.ts';
 import { closeOverlay, openOverlay, overlayStore } from '../navigation.ts';
 import type { Overlay } from '../navigation.ts';
 import { Chip, GhostButton, Icon, PrimaryButton, Row, Sheet, SubPage, useAppState } from '../react/index.ts';
