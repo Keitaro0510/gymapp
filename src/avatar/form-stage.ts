@@ -24,7 +24,7 @@ export interface FormCamera {
   distance: number;
   /** 画面の真ん中に写す点 */
   target: Vec3;
-  /** 横に回したときに、見下ろす角度に足す分（度）。横の向きだけで決まり、yaw では 0（src/forms/camera.ts の liftFor） */
+  /** 横に回したときに、見下ろす角度に足す分（度）。横の向きだけで決まり、yaw では 0（src/forms/camera.ts の liftFor）。足した分だけ、少し離れる */
   lift?: (yaw: number) => number;
 }
 
@@ -89,7 +89,8 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   let zoom = 1, zoomNow = 1, spin = 0; // 指で寄せた分と、離したあとの勢い（度／秒）
   let lift: (yaw: number) => number = () => 0;
   function place(camera: PerspectiveCamera): void {
-    const d = now.distance * zoomNow, y = now.yaw * RAD, p = clamp(now.pitch + lift(now.yaw), ...PITCH) * RAD;
+    // 高くすると、上げた重りと足が画面の上下へ広がる。題と操作の列にかからないように、高くした1度ごとに 1% 離れる
+    const high = lift(now.yaw), d = now.distance * zoomNow * (1 + high * 0.01), y = now.yaw * RAD, p = clamp(now.pitch + high, ...PITCH) * RAD;
     camera.position.set(now.target.x + Math.sin(y) * Math.cos(p) * d, now.target.y + Math.sin(p) * d, now.target.z + Math.cos(y) * Math.cos(p) * d);
     camera.lookAt(now.target);
     camera.near = Math.max(0.1, d - 2.6); camera.far = d + 4;
