@@ -14,5 +14,7 @@ const top = torso(fromHands(arms(0), [0, 1, 0.08], shape(0), 9, blades(0))).at(S
 const shoulders = (u: number): Vec3 => [0, mix(top[1], H + 0.34, u), keys(u, [[0, top[2]], [0.5, 0.15], [1, 0.2]])];
 
 export const at: Motion = u => ({
-  ...shouldersAt(shoulders(u), shape(u)), blades: blades(u), arms: arms(u), legs: { thigh: aim(mix(0, -5, u)), bend: 80, ankle: -30 }, gear: [bars],
+  ...shouldersAt(shoulders(u), shape(u)), blades: blades(u), arms: arms(u), gear: [bars],
+  // 胴を前へ倒すにつれて、太ももは後ろへ流す（真下に下げたままだと、バーの所で体が急に折れて見える）
+  legs: { thigh: aim(mix(-4, -22, u)), bend: 70, ankle: -30 },
 });
