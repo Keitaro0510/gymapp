@@ -70,6 +70,10 @@
 - https://www.nasm.org/resource-center/exercise-library/barbell-bicep-curl … 足は腰幅、手のひらは前、手は肩幅より少し広く。肩甲骨を下げて寄せ、肘は体の横に置いたまま、バーを肩のほうへ巻く。下では、伸ばしきる少し手前で止める
 - https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-2 … 逆手で、膝を軽くゆるめる。始めは太ももの前。胴と上腕は動かさない。バーを太ももで弾ませない
 
+### トライセプスプレスダウン
+- https://www.acefitness.org/resources/everyone/exercise-library/185/triceps-pushdowns/ … 滑車は頭より上。肩甲骨を下げて寄せ、上腕は体の横に付けたまま、手首はまっすぐ。伸ばしきって一度止め、肘が前へ動き始める手前まで戻す
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-5 … 順手。ケーブルが真下に垂れる近さに立ち、膝を軽くゆるめる。始めの前腕は、床と平行か少し上。上腕は動かさず、肘を固めない
+
 ## 腹
 
 （まだない）

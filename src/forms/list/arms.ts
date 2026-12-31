@@ -30,4 +30,11 @@ export const ARMS: readonly FormSource[] = [
     mistakes: ['体を後ろへ反らして上げる', '肘が前へ流れる'],
     load: () => import('../moves/barbell-curl.ts'),
   },
+  {
+    id: 'triceps-pushdown', label: 'トライセプスプレスダウン', aliases: ['プレスダウン', 'トライセップスプレスダウン', 'トライセプスプッシュダウン', 'トライセップスプッシュダウン', 'プッシュダウン', 'ケーブルプレスダウン', 'ケーブルプッシュダウン', 'ケーブルトライセプスプレスダウン'],
+    view: { yaw: 120, pitch: 8, zoom: 1 }, tempo: { out: 1.2, hold: 0.4, back: 1.8, rest: 0.3, work: 'out' },
+    cues: ['肘を体の横に付けて、動かさない', '太ももの前まで、押し切る', '前腕が水平になるまで、ゆっくり戻す'],
+    mistakes: ['肘が前後に動く', '肩が上がり、体重で押す'],
+    load: () => import('../moves/triceps-pushdown.ts'),
+  },
 ];
