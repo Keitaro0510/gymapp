@@ -310,6 +310,7 @@ function underFoot(s: Sample, side: SideName): string[] {
   const { heel, tip } = s.rig.leg[side];
   return soleDown(s, side) ? ['床', ...[heel, tip].map(p => under(s.pieces, p).piece.name)] : [];
 }
+
 function checkFeet(book: Notebook, samples: readonly Sample[]): void {
   for (const side of SIDES) {
     const legs = samples.map(s => s.rig.leg[side]), first = legs.findIndex(l => l.plant);
