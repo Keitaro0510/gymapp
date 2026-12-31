@@ -127,7 +127,7 @@ float heatAmount(float e) { return smoothstep(0.23, 0.78, e); }
 `;
 
 const HEAT_VERTEX = /* glsl */`
-attribute vec4 _reg;   // x=部位 y=となりの部位 z=筋肉の番号
+attribute vec4 _reg;   // x=部位 y=となりの部位 z=筋肉の番号（フォーム用の体の芯では、筋肉におおわれている度合い 0〜255）
 attribute vec4 _wgt;   // x=部位の重み y=となりの重み z=肉づき w=くぼみの暗さ
 varying float vTemp;   // この場所の温度（濃さ × 中心への近さ）
 varying float vCool;   // 回復の色の濃さ
@@ -183,6 +183,11 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
   vN = normalMatrix * nor; vP = mv.xyz;
   gl_Position = projectionMatrix * mv;
+#if defined(SKINNED) && !defined(FIBER)
+  // 筋肉にすっかりおおわれている芯は、奥行きだけ奥にあることにする。大きく曲げた所で、筋肉の上にまだらに出ないように
+  vec4 back = projectionMatrix * vec4(mv.xyz * (1.0 + 0.06 * _reg.z / 255.0 / length(mv.xyz)), 1.0);
+  gl_Position.z = back.z / back.w * gl_Position.w;
+#endif
 }`;
 
 // 筋肉と芯
@@ -207,9 +212,6 @@ void main() {
   float ndv = clamp(dot(n, v), 0.0, 1.0);
   float fr = pow(1.0 - ndv, 2.2);
   float ao = vA.w;
-#ifdef SKINNED
-  ao = mix(1.0, ao, 0.62);   // くぼみの暗さは立ち姿で焼いたものなので、動くときは薄める
-#endif
 
   // 光: 左上のやわらかい主光と、両わきの縁の光
   vec3 L1 = normalize(vec3(-0.40, 0.70, 0.60));
@@ -262,10 +264,16 @@ ${COMMON}
 ${HEAT_VERTEX}
 ${BEND}
 varying vec3 vN; varying vec3 vP;
+#ifdef SKINNED
+varying float vOpen;   // しわの奥や、強く引き伸ばされた所ほど 0
+#endif
 void main() {
   heat();
   vec3 at = position, nor = normal;
   bend(at, nor);
+#ifdef SKINNED
+  vOpen = smoothstep(0.1, 0.65, open);
+#endif
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
   vN = normalMatrix * nor; vP = mv.xyz;
   gl_Position = projectionMatrix * mv;
@@ -275,17 +283,33 @@ const SKIN_FRAGMENT = /* glsl */`
 ${COMMON}
 varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
 varying vec3 vN; varying vec3 vP;
+#ifdef SKINNED
+varying float vOpen;
+#endif
 void main() {
   vec3 n = normalize(vN), v = normalize(-vP);
   float ndv = clamp(dot(n, v), 0.0, 1.0);
   float f = 1.0 - ndv;
   float rim = pow(f, 3.4), wide = pow(f, 1.6);
+#ifdef SKINNED
+  float facing = dot(n, v);
+  float crease = vOpen * smoothstep(-0.35, -0.05, facing);   // しわの奥や、裏返った所の光は、まぶしい線になるので弱める
+  rim *= 0.2 + 0.8 * crease; wide *= 0.35 + 0.65 * crease;
+  // 手前や奥へのびる腕や脚は、面の全体が縁のように光ってしまう。縁までの、画面の上での遠さ（m）を見積もり、遠ければ弱める
+  float pixel = max(abs(dFdx(vP.x / vP.z)), 1e-6) * -vP.z;   // 1画素の大きさ（m）
+  float slope = -dot(vec2(dFdx(facing), dFdy(facing)), normalize(n.xy + 1e-5)) / pixel;   // 縁へ向かって 1m 進むと、facing がどれだけ減るか
+  float close = 1.0 - smoothstep(0.015, 0.06, max(facing, 0.0) / max(slope, 1e-3));
+  rim *= 0.35 + 0.65 * close; wide *= 0.35 + 0.65 * close;
+#endif
   // スタジオの細長い照明が映り込んだような、やわらかい光沢
   vec3 r = reflect(-v, n);
   float boxL = smoothstep(0.42, 0.62, -r.x) * (1.0 - smoothstep(0.70, 0.92, -r.x)) * smoothstep(-0.55, 0.25, r.y);
   float boxR = smoothstep(0.66, 0.80, r.x) * (1.0 - smoothstep(0.86, 0.98, r.x)) * smoothstep(-0.60, 0.10, r.y);
   float top = smoothstep(0.70, 0.97, r.y);
   float gloss = boxL * 0.17 + boxR * 0.13 + top * 0.20;
+#ifdef SKINNED
+  gloss *= crease;
+#endif
   vec3 c = mix(vec3(0.07, 0.30, 0.82), vec3(0.70, 0.92, 1.00), smoothstep(0.05, 0.85, rim + wide * 0.35));
   float a = 0.11 + wide * 0.36 + rim * 0.85;
   float puls = 1.0 + vPulse * 0.13 * sin(uTime * 2.4);

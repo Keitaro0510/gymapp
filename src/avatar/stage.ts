@@ -5,6 +5,7 @@ import {
   RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, Vector2, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import type { Body } from './body.ts';
+import { QUALITY, createTuner } from './quality.ts';
 
 export interface StageOptions {
   /** 時間を進める（秒）。描く必要があれば true を返す。false が続くと、次に invalidate() が呼ばれるまで止まる */
@@ -14,6 +15,8 @@ export interface StageOptions {
   /** 1枚描いたあと */
   drawn?(): void;
   resized?(width: number, height: number): void;
+  /** 動き続ける画面（フォーム）で true にすると、遅い端末では、画素の細かさとぼかしを自動で落とす */
+  adapt?: boolean;
   /** WebGL が使えなくなった（途中で失われた・見た目のプログラムが動かない） */
   lost(): void;
 }
@@ -96,6 +99,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   // ---- 状態 ----
   let disposed = false, isLost = false, paused = false, onScreen = true, dirty = true;
   let raf = 0, last = 0, frames = 0;
+  const tuner = options.adapt ? createTuner() : null;
   const size = { width: 1, height: 1 };
   const active = () => !disposed && !isLost && !paused && onScreen && document.visibilityState !== 'hidden';
   function invalidate(): void {
@@ -103,13 +107,14 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     if (!raf && active()) { last = performance.now(); raf = requestAnimationFrame(loop); }
   }
   function loop(now: number): void {
-    raf = 0;
-    if (!active()) return;
+    if (!active()) { raf = 0; return; }
+    if (tuner && now - last < 200 && tuner.add(now - last)) resize();
     const seconds = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
     last = now;
     const forced = dirty; dirty = false;
     const busy = options.frame(seconds, now);
-    if (busy || forced) { draw(); raf ||= requestAnimationFrame(loop); }
+    raf = 0; // ここまで残しておくと、frame の中で invalidate() が呼ばれても時計（last）が進まず、次の1コマの時間が短く出ない
+    if (busy || forced || dirty) { raf = requestAnimationFrame(loop); draw(); }
   }
   function draw(): void {
     if (!body || disposed || isLost) return;
@@ -133,10 +138,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const w = container.clientWidth, h = container.clientHeight;
     if (disposed || w < 1 || h < 1) return; // 隠れている間は、大きさを変えない
     size.width = w; size.height = h;
-    const ratio = Math.min(globalThis.devicePixelRatio || 1, 2);
+    const { pixels, glow } = QUALITY[tuner?.level ?? 0]!, ratio = Math.min(globalThis.devicePixelRatio || 1, pixels);
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    const bw = Math.max(8, Math.round((w * ratio) / 4)), bh = Math.max(8, Math.round((h * ratio) / 4));
+    const bw = Math.max(8, Math.round((w * ratio) / glow)), bh = Math.max(8, Math.round((h * ratio) / glow));
     for (const t of [heat, a, b]) t.setSize(bw, bh);
     for (const t of [c, d]) t.setSize(Math.max(4, bw >> 2), Math.max(4, bh >> 2));
     options.resized?.(w, h);

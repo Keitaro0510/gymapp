@@ -351,12 +351,12 @@ function solveArm(chest: Joint, goal: Arm, blades: Blades): { side: Pick<Side, '
     },
   };
 }
-/** 握ったときの指の曲げ（付け根・真ん中）と、親指の回し方。太さ 28mm の棒を握る形 */
-const FINGER_A = 52, FINGER_B = 74;
+/** 握ったときの指の曲げ（中指の、付け根・真ん中）と、親指の回し方。太さ 28mm の棒を握る形（指ごとの違いは src/avatar/skin.ts） */
+const FINGER_A = 40, FINGER_B = 83;
 const THUMB_CLOSED = ((): Quat => {
   // 親指の付け根から先への向き（手の座標: 指の方・親指の側・手のひらの面の方）を、開いた形から、棒を巻く形へ
   const h = (a: number, c: number, p: number): Vec3 => add(add(scale(ALONG0, a), scale(ACROSS0, c)), scale(PALM0, p));
-  return qBetween(h(0.07, 0.05, 0.035), h(0.066, -0.012, 0.05));
+  return qBetween(h(0.0316, 0.0263, 0.0137), h(0.0314, 0.0208, 0.022));
 })();
 
 // ---------- 脚 ----------

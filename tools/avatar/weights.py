@@ -1,8 +1,10 @@
-# 頂点の重み（1つの頂点に、関節4つまで）。
+# フォーム用の体の、頂点の重み（1つの頂点に、関節4つまで）。
 # 1. 体の中を 4mm の升目にして、本物の骨を固定点に、「胴・鎖骨と肩甲骨・腕・脚」のどれに属するかを、熱の広がりで解く。
 #    皮ふ・筋肉・芯のどれも同じ場から読むので、曲げても互いに食い違わない。正中は胴だけにする（左右の継ぎ目が裂けない）
 # 2. 肩と股は、1の場を「胴 → 補助の関節 → 腕（脚）」の並びに置き換える。肘・膝・手首・足首・指・背骨は、骨の軸に沿って分ける
-# 使い方: python -I weights.py <このフォルダ> <OBJの場所> <ボクセル vox.npz> <出力 field.npz>（1の場を解いて、残しておく）
+# 3. 肩のまわりは、soft.py が計算したお手本に合わせた分（shoulder.npz）を足す
+# 使い方: python -I weights.py <このフォルダ> <OBJの場所> <作業フォルダ>             form.npz（carve.py）から 1 の場を解いて field.npz に残す
+#         python -I weights.py <このフォルダ> <OBJの場所> <作業フォルダ> <メッシュ>  build.py の出力の重みだけを、付け直す
 import json, os, sys
 if __name__ == '__main__': sys.path.insert(0, sys.argv[1])
 import numpy as np
@@ -17,43 +19,57 @@ ARM = 'FJ3368 FJ3349 FJ3391 FJ3361 FJ3367 FJ3374 FJ3382 FJ3383 FJ3388 FJ3389 FJ3
 LEG = 'FJ3365 FJ3381 FJ3387 FJ3366 FJ3385 FJ3360'.split()
 THUMB = 'FJ3350 FJ3327 FJ3198'.split()
 PALM = 'FJ3361 FJ3367 FJ3374 FJ3382 FJ3383 FJ3388 FJ3389 FJ3390 FJ3352 FJ3354 FJ3356 FJ3358'.split()
-FINGERS = [('FJ3322', 'FJ3303', 'FJ3193'), ('FJ3325', 'FJ3306', 'FJ3196'), ('FJ3326', 'FJ3292', 'FJ3197'), ('FJ3323', 'FJ3304', 'FJ3194')]   # 人差し指から小指
+FINGERS = dict(idx='FJ3193', mid='FJ3196', rng='FJ3197', lit='FJ3194')   # 指の先の骨
 TOES = 'FJ3310 FJ3319 FJ3320 FJ3321 FJ3324'.split()
 PATELLA = 'FJ3381'
-lo = np.array([-346., -262., -92.]); h = 2.0   # ボクセルの原点と大きさ（mm）
+GRAD = 160.0   # _GRT・_GRB が 1 のときの、重みの変わり方（1m あたり）。src/avatar/skin.ts と同じ
+lo = np.array([-346., -262., -92.]); h = 2.0   # 体の中の場（中が正）の、原点と升目（mm）
 def ss(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def unit(a): return a / np.linalg.norm(a)
+def at_field(F, p): return ndi.map_coordinates(F, ((p - lo) / h).T, order=1, mode='nearest')
+def inward(F, v, depth, reach=4):
+    """皮ふから depth より浅い点を、その深さまで中へ動かす。せまいすき間の、向こう側の値を読まないため"""
+    q = v.copy()
+    for _ in range(3):
+        g = np.stack([at_field(F, q + 3 * e) - at_field(F, q - 3 * e) for e in np.eye(3)], 1); g /= np.linalg.norm(g, axis=1, keepdims=True) + 1e-6
+        q += g * np.clip(depth - at_field(F, q), 0, reach)[:, None]
+    return q
+def matrices(t):   # skin.ts の表（回転 x,y,z,w と移動）→ 3×4 の行列
+    t = np.array(t).reshape(-1, 8); x, y, z, w = t[:, :4].T
+    R = np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], 1).reshape(-1, 3, 3)
+    return np.concatenate([R, t[:, 4:7, None]], 2)
+def surface(OBJ, i, step):   # 骨の表面を、およそ step（mm²）に1つの点で埋める
+    v, f = load_obj(os.path.join(OBJ, i + '.obj')); tri = v[f]; a = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) / 2
+    rng = np.random.default_rng(1); m = max(400, int(a.sum() / step)); c = rng.choice(len(f), m, p=a / a.sum()); u = rng.random((m, 2)); u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u)
+    return np.vstack([v, tri[c, 0] + u[:, :1] * (tri[c, 1] - tri[c, 0]) + u[:, 1:] * (tri[c, 2] - tri[c, 0])])
+def lattice(F, G):
+    """場 F を、G 升ぶんずつまとめた格子にする。返り値: 点の番号の表・点の場所・となりどうし（間が切れている組は除く）の番号と軸"""
+    H = G * h; n = [s // G for s in F.shape]; org = lo + (G - 1) * h / 2
+    inside = (F[:n[0] * G, :n[1] * G, :n[2] * G].reshape(n[0], G, n[1], G, n[2], G) > 0).mean((1, 3, 5)) >= 0.5; inside &= (org[0] + H * np.arange(n[0]) < H * 0.55)[:, None, None]
+    ix = np.argwhere(inside); P = org + H * ix; idx = -np.ones(n, np.int64); idx[tuple(ix.T)] = np.arange(len(ix)); r, c, ax = [], [], []
+    for k in range(3):
+        a = [slice(None)] * 3; b = [slice(None)] * 3; a[k] = slice(0, -1); b[k] = slice(1, None); p, q = idx[tuple(a)], idx[tuple(b)]; m = (p >= 0) & (q >= 0); p, q = p[m], q[m]
+        m = np.min([at_field(F, P[p] + H * t * np.eye(3)[k]) for t in np.linspace(0, 1, 5)], 0) > -0.2; r.append(p[m]); c.append(q[m]); ax.append(np.full(m.sum(), k))
+    return ix, P, *map(np.concatenate, (r, c, ax))
+def graph(r, c, n): return sp.csr_matrix((np.ones(2 * len(r)), (np.r_[r, c], np.r_[c, r])), shape=(n, n))
 
-def solve(OBJ, vox, out):
-    F = np.load(vox)['a']; G = 2; H = h * G
-    n = [s // G for s in F.shape]; F4 = F[:n[0] * G, :n[1] * G, :n[2] * G].reshape(n[0], G, n[1], G, n[2], G)
-    org = lo + (G - 1) * h / 2; inside = (F4 > 0).mean((1, 3, 5)) >= 0.5
-    xc = org[0] + H * np.arange(n[0]); inside &= (xc < 2.1)[:, None, None]
-    lab = np.zeros(n, np.int8)
-    def stamp(ids, k):
+def solve(OBJ, F, out):
+    G = 2; H = h * G; ix, P, r, c, _ = lattice(F, G); N = len(P); W = graph(r, c, N); deg = np.asarray(W.sum(1)).ravel(); lab = np.zeros(N, int)
+    n = tuple(s // G for s in F.shape); org = lo + (G - 1) * h / 2; idx = -np.ones(n, np.int64); idx[tuple(ix.T)] = np.arange(N)
+    for ids, k in ((TRUNK, 1), (BLADE, 2), (ARM, 3), (LEG, 4)):
         for i in ids:
-            v, f = load_obj(os.path.join(OBJ, i + '.obj')); tri = v[f]; a = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) / 2
-            rng = np.random.default_rng(1); m = max(400, int(a.sum() / 3)); c = rng.choice(len(f), m, p=a / a.sum()); u = rng.random((m, 2)); u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u)
-            p = np.vstack([v, tri[c, 0] + u[:, :1] * (tri[c, 1] - tri[c, 0]) + u[:, 1:] * (tri[c, 2] - tri[c, 0])])
-            q = np.round((p - org) / H).astype(int); q = q[np.all((q >= 0) & (q < n), 1)]; lab[tuple(q.T)] = k
-    stamp(TRUNK, 1); stamp(BLADE, 2); stamp(ARM, 3); stamp(LEG, 4)
-    lab[inside & (np.abs(xc) < 4.1)[:, None, None]] = 1   # 正中は胴
-    lab[~inside] = 0
-    ix = np.argwhere(inside); N = len(ix); idx = -np.ones(n, np.int64); idx[tuple(ix.T)] = np.arange(N)
-    r, c = [], []
-    for ax in range(3):
-        a = [slice(None)] * 3; b = [slice(None)] * 3; a[ax] = slice(0, -1); b[ax] = slice(1, None); p, q = idx[tuple(a)], idx[tuple(b)]; m = (p >= 0) & (q >= 0); r += [p[m], q[m]]; c += [q[m], p[m]]
-    r, c = np.concatenate(r), np.concatenate(c); W = sp.csr_matrix((np.ones(len(r)), (r, c)), shape=(N, N)); deg = np.asarray(W.sum(1)).ravel()
+            q = np.round((surface(OBJ, i, 3) - org) / H).astype(int); q = q[np.all((q >= 0) & (q < n), 1)]; j = idx[tuple(q.T)]; lab[j[j >= 0]] = k
+    lab[(np.abs(P[:, 0]) < 4.1) & (P[:, 2] > 735)] = 1   # 正中は胴（股より下は、左右の太ももが触れているだけ）
     nc, comp = sp.csgraph.connected_components(W, directed=False); keep = comp == np.bincount(comp).argmax()   # つながっていない小さな島は使わない
-    l = lab[tuple(ix.T)]; K = np.where(l > 0, 8.0, 1e-5)   # 骨は、ほぼ固定
+    K = np.where(lab > 0, 8.0, 1e-5)   # 骨は、ほぼ固定
     A = sp.diags(deg + K) - W; M = sp.diags(1 / (deg + K)); sol = []
-    for k in (2, 3, 4): x, info = spl.cg(A, K * (l == k), rtol=1e-5, maxiter=4000, M=M); assert info == 0; sol.append(np.clip(x, 0, 1))
+    for k in (2, 3, 4): x, info = spl.cg(A, K * (lab == k), rtol=1e-5, maxiter=4000, M=M); assert info == 0; sol.append(np.clip(x, 0, 1))
     # 少しならして、骨のきわで急に変わらないようにする（体の中だけで広げる。幅は約2cm）
     B = sp.identity(N, format='csr') + (18.0 / H) ** 2 / 2 * (sp.diags(deg) - W); MB = sp.diags(1 / B.diagonal())
     sol = [np.clip(spl.cg(B, x, x0=x, rtol=1e-5, maxiter=500, M=MB)[0], 0, 1) for x in sol]
-    vol = np.zeros(tuple(n) + (3,), np.float32); vol[tuple(ix[keep].T)] = np.stack(sol, 1)[keep]
-    ok = np.zeros(n, bool); ok[tuple(ix[keep].T)] = True
-    i2 = ndi.distance_transform_edt(~ok, return_distances=False, return_indices=True); vol = vol[tuple(i2)]
-    np.savez(out, vol=vol, org=org, H=H); print('升目', N, '使う', int(keep.sum()))
+    vol = np.zeros(n + (3,), np.float32); vol[tuple(ix[keep].T)] = np.stack(sol, 1)[keep]; ok = np.zeros(n, bool); ok[tuple(ix[keep].T)] = True
+    i2 = ndi.distance_transform_edt(~ok, return_distances=False, return_indices=True)
+    np.savez(out, vol=vol[tuple(i2)], org=org, H=H); print('升目', N, '使う', int(keep.sum()))
 
 def spline(s, n):
     """並んだ n 個の関節に、位置 s（0 が最初だけ、n-1 が最後だけ）の重みを、2次の B スプラインで配る"""
@@ -61,60 +77,72 @@ def spline(s, n):
     for d, b in ((-1, 0.5 * (0.5 - f) ** 2), (0, 0.75 - f ** 2), (1, 0.5 * (0.5 + f) ** 2)): np.add.at(w, (np.arange(len(t)), np.clip(i + d, 0, n - 1)), b)
     return w
 
-class Weights:
-    def __init__(self, OBJ, field, vox, poses):
-        d = json.load(open(poses)); self.ix = {b: i for i, b in enumerate(d['bones'])}; self.n = len(self.ix)
-        self.at = {b: np.array([x, -(z + .0788), y - .078]) * 1000 for b, (x, y, z) in zip(d['bones'], d['rest'])}   # W（m）→ 元の座標（mm）
-        z = np.load(field); self.vol, self.org, self.H = z['vol'], z['org'], float(z['H']); self.F = np.load(vox)['a']
-        V = lambda i: load_obj(os.path.join(OBJ, i + '.obj'))[0]
-        self.palm = cKDTree(np.vstack([V(i) for i in PALM])); self.thumb = cKDTree(np.vstack([V(i) for i in THUMB])); self.patella = cKDTree(V(PATELLA)); self.fing = []
-        for ids in FINGERS:   # 指ごとの、付け根・真ん中の関節・先
-            a, b, c = map(V, ids); ax = a.mean(0) - c.mean(0); top = lambda p, q: p[(p @ q) > (p @ q).max() - 3].mean(0)
-            self.fing.append((top(a, a.mean(0) - b.mean(0)), top(b, a.mean(0) - c.mean(0)), c[(c @ ax).argmin()]))
-        self.toe = np.array([(lambda p: p[p[:, 1] > p[:, 1].max() - 3].mean(0))(V(i)) for i in TOES])
-    def skin(self, p): return ndi.map_coordinates(self.F, ((p - lo) / h).T, order=1, mode='nearest')
-    def cluster(self, v):   # 皮ふから中へ少し入った所の値を読む（腕とわき腹のような、せまいすき間をまたがない）
-        q = v.copy()
-        for _ in range(3):
-            s = self.skin(q); g = np.stack([self.skin(q + 3 * e) - self.skin(q - 3 * e) for e in np.eye(3)], 1); g /= np.linalg.norm(g, axis=1, keepdims=True) + 1e-6; q += g * np.clip(6.0 - s, 0, 4)[:, None]
-        c = ((q - self.org) / self.H).T; return np.stack([ndi.map_coordinates(self.vol[..., k], c, order=1, mode='nearest') for k in range(3)], 1)
+def four(w):
+    """大きい4つだけを残す。5番目の大きさを引いてから落とすと、残す組が変わる所でも、重みが急に変わらない"""
+    w = np.maximum(w - np.sort(w, 1)[:, -5:-4], 0); return w / w.sum(1, keepdims=True)
+
+class Sampler:
+    """格子の点の値を、好きな場所で読む（まわりの点から、1次式まで正確に）。切れ目の向こうの点は使わない"""
+    def __init__(self, F, P, r, c, H): self.F, self.P, self.H, self.tree = F, P, H, cKDTree(P); self.near = graph(r, c, len(P)) + sp.identity(len(P), format='csr')
     def __call__(self, v):
-        v = np.asarray(v, float); n = len(v); W = np.zeros((n, self.n)); at = self.at; R = lambda k: self.ix[k + 'R']
-        C, A, L = self.cluster(v).T
-        # ---- 胴: 背骨の関節ごとに、少し傾けた面で分ける（肋骨とあごは前下がり） ----
-        def plane(z0, y0, tilt, wid): return ss(-wid, wid, (v[:, 2] - z0 + (y0 - v[:, 1]) * tilt) / np.sqrt(1 + tilt * tilt))
-        b = [plane(945, -83, .05, 50), plane(1063, -83, .25, 56), plane(1224, -46, .72, 64), plane(1376, -62, .62, 38), plane(1468, -66, .58, 26)]
-        trunk = np.ones((n, 6))
+        n = len(v); i = self.tree.query(inward(self.F, v, self.H * 0.9, 5))[1]; S = sp.csr_matrix((np.ones(n), (np.arange(n), i)), shape=(n, len(self.P)))
+        for _ in range(3): S = S @ self.near; S.data[:] = 1
+        S = S.tocoo(); a, b = S.row, S.col; d = (self.P[b] - v[a]) / self.H; w = np.exp(-0.55 * (d ** 2).sum(1)) + 1e-9; ph = np.c_[np.ones(len(a)), d]
+        M = np.stack([np.stack([np.bincount(a, w * ph[:, i] * ph[:, j], n) for j in range(4)], 1) for i in range(4)], 1); M += (np.eye(4) * [1e-4, 2e-2, 2e-2, 2e-2]) * M[:, :1, :1]
+        l = np.linalg.solve(M, np.eye(4)[None, :, :1].repeat(n, 0))[..., 0]; return sp.csr_matrix(((l[a] * ph).sum(1) * w, (a, b)), shape=S.shape)
+
+class Weights:
+    def __init__(self, OBJ, D):
+        """D: 作業フォルダ（poses.json・form.npz・field.npz。あれば shoulder.npz）"""
+        d = json.load(open(D + '/poses.json')); self.ix = {b: i for i, b in enumerate(d['bones'])}; self.n = len(self.ix)
+        self.at = {b: np.array([x, -(z + .0788), y - .078]) * 1000 for b, (x, y, z) in zip(d['bones'], d['rest'])}   # W（m）→ 元の座標（mm）
+        z = np.load(D + '/field.npz'); self.vol, self.org, self.H = z['vol'], z['org'], float(z['H']); self.F = np.load(D + '/form.npz')['F']
+        V = lambda i: load_obj(os.path.join(OBJ, i + '.obj'))[0]
+        self.palm = cKDTree(np.vstack([V(i) for i in PALM])); self.thumb = cKDTree(np.vstack([V(i) for i in THUMB])); self.patella = cKDTree(V(PATELLA))
+        def end(i, j): p = V(i); return p[((p - j) @ (p.mean(0) - j)).argmax()]   # 骨の、関節 j から遠い方の端
+        self.tips = {k: end(i, self.at[k + 'CR']) for k, i in FINGERS.items()}; self.thumbtip = end(THUMB[2], self.at['thuCR'])
+        self.toe = np.array([(lambda p: p[p[:, 1] > p[:, 1].max() - 3].mean(0))(V(i)) for i in TOES])
+        self.fix = None
+        if os.path.exists(D + '/shoulder.npz'):
+            z = np.load(D + '/shoulder.npz'); assert list(z['bones']) == list(self.ix), '関節が変わったので、soft.py をやり直す'
+            self.fix = Sampler(self.F, z['P'], z['r'], z['c'], float(z['H'])), z['dW']
+    def cluster(self, v):   # 皮ふから中へ少し入った所の値を読む
+        c = ((inward(self.F, v, 6.0) - self.org) / self.H).T; return np.stack([ndi.map_coordinates(self.vol[..., k], c, order=1, mode='nearest') for k in range(3)], 1)
+    def trunk(self, v):   # 胴: 背骨の関節ごとに、少し傾けた面で分ける（肋骨とあごは前下がり）。おなかの側は、丸めたときに1か所で折れないように、広く分ける
+        def plane(z0, y0, tilt, wid, front=0): w = wid + front * ss(0, 90, y0 - v[:, 1]); return ss(-w, w, (v[:, 2] - z0 + (y0 - v[:, 1]) * tilt) / np.sqrt(1 + tilt * tilt))
+        b = [plane(945, -83, .05, 50, 45), plane(1063, -83, .25, 56, 40), plane(1224, -46, .72, 64), plane(1376, -62, .62, 38), plane(1468, -66, .58, 26)]
+        trunk = np.ones((len(v), 6))
         for i in range(6):
             for j in range(5): trunk[:, i] *= b[j] if j < i else (1 - b[j]) if j == i else 1
+        return trunk
+    def base(self, v):
+        n = len(v); W = np.zeros((n, self.n)); at = self.at; R = lambda k: self.ix[k + 'R']
+        C, A, L = self.cluster(v).T; trunk = self.trunk(v)
         # ---- 肩: 胴 → 鎖骨 → 中間3つ → 上腕。股: 胴 → 中間3つ → 太もも ----
-        leg = L > A; sA = spline(C + 5 * A, 6)
-        # わきの下は、中間の関節をはさまずに、胴と腕を直接まぜる。腕を上げると関節の方へ引き込まれて、くぼみになる（はさむと、膜が張ったようになる）
-        pit = PIT * ss(PIT0, PIT1, at['armR'][2] - v[:, 2])[:, None]; t = ss(0, 1, (C * 0.2 + A) / np.maximum(1e-6, 1)); sA = sA * (1 - pit) + np.stack([1 - t, 0 * t, 0 * t, 0 * t, 0 * t, t], 1) * pit
-        sA = sA * ~leg[:, None]; sL = spline(4 * L, 5) * leg[:, None]
+        leg = (L > A)[:, None]; sA = spline(C + 5 * A, 6) * ~leg; sL = spline(4 * L, 5) * leg
         for i, k in enumerate(('pelvis', 'spine1', 'spine2', 'chest', 'neck', 'head')): W[:, self.ix[k]] += (sA[:, 0] + sL[:, 0]) * trunk[:, i]
         for i, k in enumerate(('clav', 'sh1', 'sh2', 'sh3')): W[:, R(k)] += sA[:, i + 1]
         for i, k in enumerate(('hip1', 'hip2', 'hip3')): W[:, R(k)] += sL[:, i + 1]
-        unit = lambda a: a / np.linalg.norm(a)
         def hinge(root, mid, end, zone):   # 真ん中の関節の前後 zone（mm）で、5つに分ける
             nb = unit(unit(mid - root) + unit(end - mid)); return spline(4 * np.clip(((v - mid) @ nb) / (2 * zone) + 0.5, 0, 1), 5)
         # ---- 腕に沿って: 肘 → 前腕のひねり → 手首。曲がる内側（前）ほど、広い範囲で曲げる ----
         S, E, H_ = at['armR'], at['foreR'], at['handR']; el = hinge(S, E, H_, 46 + 16 * np.clip((E[1] - v[:, 1]) / 40, -1, 1)) * sA[:, 5:]
         for i, k in enumerate(('arm', 'elb1', 'elb2', 'elb3')): W[:, R(k)] += el[:, i]
         q = ((v - E) @ unit(H_ - E)) / np.linalg.norm(H_ - E)
-        fs = spline(np.interp(q, [0.10, 0.30, 0.50, 0.70, 0.86, 1.0, 1.10], range(7)), 7) * el[:, 4:]
+        fs = spline(np.interp(q, [0.10, 0.30, 0.50, 0.70, 0.86, 1.0, 1.10], range(7)), 7) * el[:, 4:]; hand = fs[:, 6]
         for i, k in enumerate(('fore', 'tw1', 'tw2', 'tw3', 'wr1', 'wr2')): W[:, R(k)] += fs[:, i]
-        # ---- 手 ----
-        dp, dt = self.palm.query(v)[0], self.thumb.query(v)[0]
-        th = ss(-0.35, 0.55, (dp - dt) / (dp + dt + 1e-6)) * ss(8, -14, v[:, 2] - at['thumbR'][2])
-        best = np.full(n, 1e9); fa = np.zeros(n); fb = np.zeros(n)
-        for m, p, t in self.fing:
-            a1, a2 = unit(p - m), unit(t - p)
-            def seg(a, b): k = np.clip(((v - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); return np.linalg.norm(v - a - k[:, None] * (b - a), axis=1)
-            dd = np.minimum(seg(m - a1 * 50, p), seg(p, t)); k = dd < best; best[k] = dd[k]
-            fa[k] = ss(-9, 10, (v - m) @ a1)[k]; fb[k] = ss(-8, 8, (v - p) @ unit(a1 + a2))[k]
-        hw = fs[:, 6]; fa *= 1 - th; fb *= 1 - th
-        for k, w in (('thumb', th), ('hand', (1 - th) * (1 - fa)), ('fingA', (1 - th) * fa * (1 - fb)), ('fingB', (1 - th) * fa * fb)): W[:, R(k)] += hw * w
+        # ---- 手: 甲と手のひら → いちばん近い指の、付け根・真ん中・先 ----
+        def seg(a, b): k = np.clip(((v - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); return np.linalg.norm(v - a - k[:, None] * (b - a), axis=1)
+        def along(j, wide):   # 関節の並び j（付け根・真ん中・先・指の先）の、曲がる所の前後 wide（mm）で分ける
+            d = [unit(b - a) for a, b in zip(j, j[1:])]; f = [ss(-w, w, (v - p) @ unit(a + b)) for p, a, b, w in zip(j, d[:1] + d, d, wide)]
+            return [1 - f[0], f[0] * (1 - f[1]), f[0] * f[1] * (1 - f[2]), f[0] * f[1] * f[2]]
+        digits = {k: [at[k + x + 'R'] for x in 'ABC'] + [tip] for k, tip in self.tips.items()}
+        far = np.stack([np.min([seg(j[0] - 50 * unit(j[1] - j[0]), j[1]), seg(j[1], j[2]), seg(j[2], j[3])], 0) for j in digits.values()], 1)   # 甲の骨から先の、指ごとの近さ
+        dp, dt = np.minimum(self.palm.query(v)[0], far.min(1)), self.thumb.query(v)[0]; thumb = hand * ss(-0.35, 0.55, (dp - dt) / (dp + dt + 1e-6)) * ss(8, -14, v[:, 2] - at['thuAR'][2])
+        for i, (k, j) in enumerate(digits.items()):
+            for bone, w in zip(('hand', k + 'A', k + 'B', k + 'C'), along(j, (10, 8, 6))): W[:, R(bone)] += (hand - thumb) * (far.argmin(1) == i) * w
+        t = along([at['thuAR'], at['thuBR'], at['thuCR'], self.thumbtip], (1, 9, 7))
+        for bone, w in (('thuA', t[0] + t[1]), ('thuB', t[2]), ('thuC', t[3])): W[:, R(bone)] += thumb * w
         # ---- 脚に沿って: 膝 → 足首 → つま先。膝の皿は、形を保つ ----
         P, K_, N_ = at['thighR'], at['shinR'], at['footR']; kn = hinge(P, K_, N_, 58 + 16 * np.clip((v[:, 1] - K_[1]) / 50, -1, 1))
         pat = ss(26, 8, self.patella.query(v)[0])[:, None]; kn = (kn * (1 - pat) + np.array([0, 0, 1.0, 0, 0]) * pat) * sL[:, 4:]
@@ -123,22 +151,37 @@ class Weights:
         to = ss(-10, 13, np.interp(-v[:, 0], -self.toe[:, 0], self.toe[:, 1]) - v[:, 1]) * ss(20, 0, v[:, 2])
         for k, w in (('shin', 1 - f), ('foot', f * (1 - to)), ('toes', f * to)): W[:, R(k)] += kn[:, 4] * w
         W = np.clip(W, 0, None); return W / W.sum(1, keepdims=True)
+    def __call__(self, v):
+        v = np.asarray(v, float); W = self.base(v)
+        if self.fix:   # 肩のお手本に合わせた分
+            read, dW = self.fix; k = np.linalg.norm((v - self.at['armR']) * [1, 1, .85], axis=1) < 262; W[k] = np.clip(W[k] + read(v[k]) @ dW, 0, None)
+        return four(W / W.sum(1, keepdims=True))
     def top4(self, v):
-        W = self(v); o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w[w < 0.012] = 0; w /= w.sum(1, keepdims=True)
+        """番号4つと、重み（合計がちょうど255）"""
+        W = self(v); o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w[w < 0.006] = 0; w /= w.sum(1, keepdims=True)
         q = np.floor(w * 255).astype(int); rem = 255 - q.sum(1); fr = np.argsort(-(w * 255 - q), 1)
         for k in range(4): m = rem > k; q[np.where(m)[0], fr[m, k]] += 1
         return np.where(q > 0, o, 0).astype(np.uint8), q.astype(np.uint8)
+    def slopes(self, V, N, F, j, q):
+        """面に沿った2つの向きの、重みの変わり方（1m あたり）。となりの頂点との差から、最小2乗で。int8 には、平方根（÷ GRAD）で入れる。向きの決め方は src/avatar/skin.ts の bend と同じ"""
+        x, y, z = (N[:, 0], N[:, 2], -N[:, 1]); s = np.where(z >= 0, 1.0, -1.0); k = -1 / (s + z); m = x * y * k   # W の向き
+        T = [np.stack([t[:, 0], -t[:, 2], t[:, 1]], 1) for t in (np.stack([1 + s * x * x * k, s * m, -s * x], 1), np.stack([m, s + y * y * k, -y], 1))]
+        W = np.zeros((len(V), self.n)); np.add.at(W, (np.arange(len(V))[:, None], j.astype(int)), q / 255)
+        e = np.unique(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]], F[:, [1, 0]], F[:, [2, 1]], F[:, [0, 2]]]), axis=0); a, b = e.T
+        d = (V[b] - V[a]) / 1000; w = 1 / ((d ** 2).sum(1) + 1e-9); u = [(d * t[a]).sum(1) for t in T]; add = lambda v: np.bincount(a, w * v, len(V))
+        A, B, C = add(u[0] * u[0]) + 0.02, add(u[0] * u[1]), add(u[1] * u[1]) + 0.02; det = A * C - B * B
+        dW = W[b[:, None], j[a].astype(int)] - W[a[:, None], j[a].astype(int)]; r = [np.stack([add(k * dW[:, i]) for i in range(4)], 1) for k in u]
+        g = (C[:, None] * r[0] - B[:, None] * r[1]) / det[:, None], (A[:, None] * r[1] - B[:, None] * r[0]) / det[:, None]
+        return [np.round(np.sign(v) * np.sqrt(np.clip(np.abs(v) / GRAD, 0, 1)) * 127).astype(np.int8) for v in g]
+    def write(self, D, name, V, N, F):
+        """メッシュ1つの、法線・番号・重み・重みの変わり方を、pack.mjs が読む形で書き出す"""
+        N = np.array(N, float); f = np.abs(N[:, 1]) < 0.004; N[f, 1] = np.where(N[f, 1] > 0, 0.004, -0.004); N /= np.linalg.norm(N, axis=1, keepdims=True)   # 接線の決め方が変わる境（W の z=0）に、ちょうど乗らないように
+        j, q = self.top4(V); a, b = self.slopes(V, N, F, j, q)
+        for x, ext in ((N.astype(np.float32), 'nrm'), (j, 'jnt'), (q, 'wts'), (a, 'grt'), (b, 'grb')): x.tofile('%s/%s.%s' % (D, name, ext))
 
-    def slopes(self, v, n, j):
-        """面に沿った2つの向きの、重みの変わり方（1mm あたり ÷ GRAD×1000 を int8 に）。向きの決め方は src/avatar/skin.ts の bend と同じ"""
-        x, y, z = (n[:, 0], n[:, 2], -n[:, 1]); s = np.where(z >= 0, 1.0, -1.0); k = -1 / (s + z); m = x * y * k   # W の向き
-        out = []
-        for t in (np.stack([1 + s * x * x * k, s * m, -s * x], 1), np.stack([m, s + y * y * k, -y], 1)):
-            t = np.stack([t[:, 0], -t[:, 2], t[:, 1]], 1); e = 2.5
-            d = np.take_along_axis(self(v + e * t) - self(v - e * t), j.astype(int), 1) / (2 * e)
-            out.append(np.round(np.clip(d * 1000 / GRAD, -1, 1) * 127).astype(np.int8))
-        return out
-GRAD = 60.0
-PIT, PIT0, PIT1 = 0.85, 15.0, 75.0
-
-if __name__ == '__main__': solve(*sys.argv[2:5])
+if __name__ == '__main__':
+    OBJ, D = sys.argv[2:4]
+    if len(sys.argv) < 5: solve(OBJ, np.load(D + '/form.npz')['F'], D + '/field.npz')
+    else:
+        w = Weights(OBJ, D)
+        for m in ('muscles', 'core', 'skin'): z = np.load('%s/%s.npz' % (sys.argv[4], m)); w.write(sys.argv[4], m, z['V'].astype(float), z['N'].astype(float), z['F'].astype(int)); print(m, len(z['V']))

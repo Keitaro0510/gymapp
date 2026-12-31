@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { BONES, BONE_REST, GRAD, boneTable, fillBones, mirrorBone } from '../src/avatar/skin.ts';
 import { restFrame, solve } from '../src/forms/rig.ts';
 import { JOINTS, MODEL_OFFSET, restOf } from '../src/forms/skeleton.ts';
@@ -28,6 +29,9 @@ test('どの関節も、決められた位置を中心に回る（補助の関�
   for (const [bone, joint] of [['chest', 'chest'], ['sh1L', 'armL'], ['sh3R', 'armR'], ['armL', 'armL'], ['elb2R', 'foreR'], ['tw2L', 'foreL'], ['wr1R', 'handR'], ['handL', 'handL'], ['hip2L', 'thighL'], ['kne3R', 'shinR'], ['toesL', 'toesL']]) {
     near(moved(t, BONES.indexOf(bone), model(restOf(joint))), at(joint), 1e-4, bone);
   }
+  // 肩甲骨の内側のへりは、鎖骨と一緒に動き、そこを中心に回る
+  const edge = model(BONE_REST[BONES.indexOf('scpL')]);
+  near(moved(t, BONES.indexOf('scpL'), edge), moved(t, BONES.indexOf('clavL'), edge), 1e-4, 'scpL');
   // 前腕のひねりは、手首の側でも前腕の軸からずれない
   near(moved(t, BONES.indexOf('tw3L'), model(restOf('handL'))), at('handL'), 1e-4, 'tw3L の手首');
 });
@@ -51,6 +55,24 @@ test('前腕を内へいっぱいにひねっても、ひねりが途中で逆�
   }
 });
 
+test('握ると、4本の指が太さ 28mm の棒に巻きつき、親指が反対の側から押さえる', () => {
+  const rig = solve({ ...stand, arms: { upper: [1, 0.2, 0.3], bend: 70, toward: [0, 1, 0], turn: 120, close: 1 } });
+  const t = tableOf(rig.frame), { grip, thumb: axis, palm } = rig.arm.L, dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const ahead = [axis[1] * palm[2] - axis[2] * palm[1], axis[2] * palm[0] - axis[0] * palm[2], axis[0] * palm[1] - axis[1] * palm[0]]; // 指の付け根から、指の方
+  /** 関節の場所（mm）: 棒の軸からの遠さ・棒のどちら側か（手のひらから離れる向きと、指の方が＋） */
+  const place = name => {
+    const i = BONES.indexOf(name), d = moved(t, i, model(BONE_REST[i])).map((v, k) => (v - grip[k]) * 1000);
+    return { far: Math.hypot(dot(d, palm), dot(d, ahead)), out: dot(d, palm), ahead: dot(d, ahead) };
+  };
+  for (const f of ['idx', 'mid', 'rng', 'lit']) {
+    const middle = place(`${f}BL`), tip = place(`${f}CL`);
+    // 棒の面は軸から 14mm。指の骨は、そこから指の厚みの半分くらい外にある
+    assert.ok(middle.far > 22 && middle.far < 34 && middle.ahead > 20, `${f} の真ん中 ${JSON.stringify(middle)}`);
+    assert.ok(tip.far > 18 && tip.far < 27 && tip.out > 8, `${f} の先 ${JSON.stringify(tip)}`);
+  }
+  assert.ok(place('thuBL').ahead < -20 && place('thuCL').ahead < -10, '親指は、反対の側');
+});
+
 test('左右対称の姿勢では、左の関節が右の関節の鏡になる', () => {
   const t = tableOf(solve({ ...stand, arms: { upper: [1, 0.2, 0.3], bend: 70, toward: [0, 1, 0], turn: 120 } }).frame);
   for (let i = 0; i < mirrorBone(6); i++) {
@@ -60,17 +82,30 @@ test('左右対称の姿勢では、左の関節が右の関節の鏡になる',
 });
 
 const glb = readFileSync(new URL('../src/avatar/form-body.glb', import.meta.url));
-const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8'));
+const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')), bin = glb.subarray(28 + glb.readUInt32LE(12));
+/** 圧縮をほどいて、頂点ごとの4つの値を読む */
+function values(accessor) {
+  const { bufferView, byteOffset = 0, count } = json.accessors[accessor], z = json.bufferViews[bufferView].extensions.EXT_meshopt_compression, from = z.byteOffset ?? 0;
+  const out = new Uint8Array(z.count * z.byteStride);
+  MeshoptDecoder.decodeGltfBuffer(out, z.count, z.byteStride, bin.subarray(from, from + z.byteLength), z.mode, z.filter);
+  return Array.from({ length: count }, (_, i) => out.subarray(i * z.byteStride + byteOffset, i * z.byteStride + byteOffset + 4));
+}
 test('フォーム用の体のデータ: 1.2MB・15万三角形まで。骨の番号・重み・重みの変わり方がある', () => {
   assert.ok(glb.length <= 1.2 * 1024 * 1024, `${glb.length} バイト`);
   assert.deepEqual(json.nodes.map(n => n.name).sort(), ['core', 'muscles', 'skin']);
   assert.ok(json.meshes.reduce((s, m) => s + json.accessors[m.primitives[0].indices].count / 3, 0) * 2 <= 150000);
+  for (const mesh of json.meshes) for (const n of ['POSITION', 'NORMAL', '_REG', '_WGT', '_JNT', '_BON', '_GRT', '_GRB']) assert.ok(n in mesh.primitives[0].attributes, `${mesh.name}: ${n}`);
+});
+
+test('フォーム用の体のデータ: 頂点は右半身と真ん中の関節にだけ付き、重みの合計は 1。おおわれた芯に印がある', async () => {
+  await MeshoptDecoder.ready;
+  const used = new Set();
   for (const mesh of json.meshes) {
-    const at = mesh.primitives[0].attributes;
-    for (const n of ['POSITION', 'NORMAL', '_REG', '_WGT', '_JNT', '_BON', '_GRT', '_GRB']) assert.ok(n in at, `${mesh.name}: ${n}`);
-    const max = json.accessors[at._JNT].max;
-    if (max) assert.ok(Math.max(...max) < mirrorBone(6), '右半身の番号だけ');
+    const at = mesh.primitives[0].attributes, joints = values(at._JNT);
+    values(at._BON).forEach((w, i) => { assert.equal(w[0] + w[1] + w[2] + w[3], 255, `${mesh.name} ${i}`); w.forEach((v, k) => { if (v) used.add(joints[i][k]); }); });
+    if (mesh.name === 'core') { const cover = values(at._REG).map(r => r[2]); assert.ok(cover.includes(0) && cover.includes(255), '見えている芯と、おおわれた芯'); }
   }
+  assert.deepEqual([...used].sort((a, b) => a - b).map(i => BONES[i]), BONES.slice(0, mirrorBone(6)), '右半身の関節を、すべて使う');
 });
 
 test('重みの変わり方の目盛りが、データの作り方とシェーダーで同じ', () => {

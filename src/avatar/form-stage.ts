@@ -99,9 +99,9 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   function copyView(): void { now.yaw = goal.yaw; now.pitch = goal.pitch; now.distance = goal.distance; zoomNow = zoom; now.target.copy(goal.target); }
 
   // ---- 描く ----
-  const black = new MeshBasicMaterial({ color: 0x000000 });
+  const black = new MeshBasicMaterial({ color: 0x000000 }), hidden = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   const stage: Stage = createStage(container, {
-    lost,
+    lost, adapt: true,
     frame(seconds) {
       tick?.(seconds);
       body.step(seconds, false);
@@ -118,11 +118,11 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
     get hottest() { return body.hottest; },
     glowOnly(on) {
       body.glowOnly(on); floor.mesh.visible = !on;
-      // 光のにじみのもとには、器具を黒で描く（体の前にある器具の所は、光らせない）
-      if (on) props.traverseVisible(o => { if (o instanceof Mesh) { swapped.push([o, o.material as Material | Material[]]); o.material = black; } });
+      // 光のにじみのもとには、器具を黒で描く（体の前にある器具の所は、光らせない）。透ける器具は、うしろの光を消さない
+      if (on) props.traverseVisible(o => { if (o instanceof Mesh) { const m = o.material as Material | Material[]; swapped.push([o, m]); o.material = (Array.isArray(m) ? m[0]! : m).transparent ? hidden : black; } });
       else for (const [o, m] of swapped.splice(0)) o.material = m;
     },
-    dispose() { body.dispose(); floor.dispose(); black.dispose(); },
+    dispose() { body.dispose(); floor.dispose(); black.dispose(); hidden.dispose(); },
   };
   stage.canvas.style.touchAction = 'none';
   const sky = new HemisphereLight(0xbfdcff, 0x0b1f4d, 1.6), sun = new DirectionalLight(0xe6f1ff, 2.2);
@@ -233,8 +233,7 @@ void main() { float s = 0.0, w = 0.0; for (int i = -5; i <= 5; i++) { float k = 
 float line(float r, float at) { float w = max(fwidth(r), 0.0012); return 1.0 - smoothstep(0.0, w * 1.5, abs(r - at)); }
 void main() {
   vec2 p = vW.xz - uCenter; float r = length(p);
-  // 影の絵は、x が左右さかさま（下から見上げた絵）
-  vec2 uv = vec2(-p.x, p.y) / ${FLOOR.toFixed(1)} + 0.5;
+  vec2 uv = p / ${FLOOR.toFixed(1)} + 0.5;   // 影の絵は、横が x、縦が z
   float shade = texture2D(uShade, uv).a * (1.0 - smoothstep(1.2, 1.55, r));
   float ring = line(r, 0.62) * 0.34 + line(r, 0.98) * 0.20 + line(r, 1.36) * 0.10;
   float pool = 0.16 * exp(-r * r * 1.5);
