@@ -35,8 +35,8 @@ function Hero({ series, report, now }: { series: ExerciseSeries; report: Plateau
   const [picked, setPicked] = useState<number | null>(null);
   const [table, setTable] = useState(false);
   const [hint, setHint] = useState(() => !prefs.knowsScrub());
-  // 開いた直後は、最初の値から。線が引かれるのに合わせて、数字が今の最高まで上がる
-  const [risen, setRisen] = useState(false);
+  // 開いた直後は、最初の値から。線が引かれるのに合わせて、数字が今の最高まで上がる（動きを減らす設定では、はじめから今の最高）
+  const [risen, setRisen] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => { const t = setTimeout(() => setRisen(true), 120); return () => clearTimeout(t); }, []);
 
   const from3m = firstVisible(days, '3m', now);
