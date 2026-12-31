@@ -1,108 +1,199 @@
 // 器具を描く（three を使う）。形は gear.ts のデータ（棒と箱）から作るので、ここに種目ごとの形は書かない。
-// 青いガラスの体より目立たないように、暗い金属と、縁の薄い水色の光だけで描く
-import { BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, LatheGeometry, Mesh, Quaternion, ShaderMaterial, Vector2, Vector3 } from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+// 青いガラスの体より目立たないように、暗い金属と、角に走る薄い水色の光だけで描く。
+// 1つの器具の中で、見た目の同じ部品は1つのメッシュにまとめる（描く回数を減らす）
+import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3 } from 'three';
 import type { Gear, Look, Part, Rod } from './gear.ts';
+import type { Vec3 } from './skeleton.ts';
 
 export interface PropsView {
   readonly object: Group;
-  /** 器具を、この形・この場所にする（毎フレーム呼んでよい。形が同じなら、動かすだけ） */
-  update(gear: readonly Gear[]): void;
-  /** 光のにじみを描く回（熱だけを描く）では true にする。形は奥を隠すが、色は出さない */
-  glowOnly(on: boolean): void;
+  /** 器具を、この形・この場所にする（毎フレーム呼んでよい。形が同じなら、動かすだけ）。body は体の真ん中のあたりで、柱などがそこより手前に来たら透ける */
+  update(gear: readonly Gear[], body?: Vec3): void;
   dispose(): void;
 }
 
-// base = 地の色、light = 明るい面の色、rim = 縁の光の強さ、shine = 光沢、alpha = 透け具合
-const LOOKS: Record<Look, { base: string; light: string; rim: number; shine: number; alpha: number }> = {
-  steel: { base: '#24344f', light: '#8fa9cc', rim: 0.75, shine: 0.55, alpha: 1 },
-  dark: { base: '#0a1730', light: '#2a4168', rim: 0.6, shine: 0.16, alpha: 1 },
-  plate: { base: '#0b1c3d', light: '#345384', rim: 0.95, shine: 0.12, alpha: 0.4 },
-  pad: { base: '#0c1c3e', light: '#2c4678', rim: 0.42, shine: 0.04, alpha: 1 },
-  cable: { base: '#3d5a86', light: '#a9c6ec', rim: 0.4, shine: 0.1, alpha: 1 },
+// deep = 影の色、lit = 光の当たる面の色（光の量。体と同じく、あとで画面の値に直す）、edge = 角の光、rim = 輪郭の光、gloss = 映り込み、fill = 面の濃さ、
+// veil = 体の手前に来たときに透ける度合い（柱などの ghost は GHOST_VEIL）
+interface Finish { deep: Vec3; lit: Vec3; edge: number; rim: number; gloss: number; fill: number; veil: number }
+const FINISH: Record<Look, Finish> = {
+  steel: { deep: [0.012, 0.036, 0.110], lit: [0.110, 0.240, 0.520], edge: 0.35, rim: 0.30, gloss: 0.95, fill: 1, veil: 0 },
+  dark: { deep: [0.0015, 0.007, 0.034], lit: [0.008, 0.040, 0.150], edge: 0.42, rim: 0.30, gloss: 0.22, fill: 1, veil: 0 },
+  plate: { deep: [0.003, 0.014, 0.065], lit: [0.012, 0.060, 0.230], edge: 0.66, rim: 0.22, gloss: 0.10, fill: 0.34, veil: 0.72 },
+  pad: { deep: [0.003, 0.014, 0.070], lit: [0.012, 0.056, 0.235], edge: 0.10, rim: 0.26, gloss: 0.10, fill: 1, veil: 0 },
+  cable: { deep: [0.060, 0.170, 0.420], lit: [0.200, 0.430, 0.800], edge: 0, rim: 0.20, gloss: 0.10, fill: 1, veil: 0 },
 };
+const GHOST_VEIL = 0.85;
 const VERTEX = /* glsl */`
-varying vec3 vN; varying vec3 vP;
-void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vP = p.xyz; gl_Position = projectionMatrix * p; }`;
+attribute float edge;
+uniform vec3 uBody;
+varying vec3 vN; varying vec3 vP; varying float vE; varying vec3 vFrom;
+void main() {
+  vec4 p = modelViewMatrix * vec4(position, 1.0);
+  vN = normalMatrix * normal; vP = p.xyz; vE = edge;
+  vFrom = p.xyz - (viewMatrix * vec4(uBody, 1.0)).xyz;
+  gl_Position = projectionMatrix * p;
+}`;
 const FRAGMENT = /* glsl */`
 precision highp float;
-uniform vec3 uBase; uniform vec3 uLight; uniform float uRim; uniform float uShine; uniform float uAlpha; uniform float uGlowOnly;
-varying vec3 vN; varying vec3 vP;
+uniform vec3 uDeep; uniform vec3 uLit; uniform float uEdge; uniform float uRim; uniform float uGloss; uniform float uFill; uniform float uVeil;
+varying vec3 vN; varying vec3 vP; varying float vE; varying vec3 vFrom; // vFrom = 体から見た位置（画面の右・上・手前）
 void main() {
   vec3 v = normalize(-vP), n = normalize(vN);
   if (dot(n, v) < 0.0) n = -n;
-  vec3 key = normalize(vec3(-0.40, 0.70, 0.60));
-  float d = clamp(dot(n, key) * 0.5 + 0.5, 0.0, 1.0), edge = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.6);
-  float gloss = pow(clamp(dot(n, normalize(key + v)), 0.0, 1.0), 36.0) * uShine;
-  vec3 c = mix(uBase, uLight, d * d * 0.75) + vec3(0.42, 0.68, 1.0) * edge * uRim * 0.62 + vec3(0.75, 0.88, 1.0) * gloss;
-  float a = clamp(uAlpha + edge * uRim * 0.6 * (1.0 - uAlpha) + gloss, 0.0, 1.0);
-  gl_FragColor = uGlowOnly > 0.5 ? vec4(0.0, 0.0, 0.0, uAlpha < 1.0 ? 0.0 : 1.0) : vec4(c * a, a); // 乗算済みアルファ（体と同じ）
+  float f = 1.0 - clamp(dot(n, v), 0.0, 1.0), d = dot(n, normalize(vec3(-0.40, 0.70, 0.60))) * 0.5 + 0.5;
+  // 体と同じ、細長い照明の映り込み
+  vec3 r = reflect(-v, n);
+  float strip = smoothstep(0.42, 0.62, -r.x) * (1.0 - smoothstep(0.70, 0.92, -r.x)) * smoothstep(-0.55, 0.25, r.y)
+    + 0.7 * smoothstep(0.66, 0.80, r.x) * (1.0 - smoothstep(0.86, 0.98, r.x)) * smoothstep(-0.60, 0.10, r.y) + smoothstep(0.70, 0.97, r.y);
+  float near = exp(-dot(vFrom, vFrom) * 0.55); // 体の青い光が、近くの器具を照らす
+  float line = (uEdge * vE * (0.30 + 0.70 * d) + uRim * pow(f, 3.0)) * (0.45 + 0.55 * near);
+  vec3 c = mix(uDeep, uLit, d * d * (0.40 + 0.75 * near)) + mix(vec3(0.05, 0.28, 1.0), vec3(0.42, 0.74, 1.0), clamp(line * 1.6, 0.0, 1.0)) * line + vec3(0.40, 0.70, 1.0) * strip * uGloss * 0.30;
+  float a = clamp(uFill + line * 1.7 * (1.0 - uFill), 0.0, 1.0);
+  // 体の手前に重なる所だけ、面を透かす（角の線は薄く残す）
+  a *= 1.0 - uVeil * (1.0 - 0.72 * vE) * smoothstep(0.12, 0.42, vFrom.z) * (1.0 - smoothstep(0.42, 0.80, length(vFrom.xy * vec2(1.0, 0.55))));
+  gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)) * a, a); // 乗算済みアルファ（体と同じ）
 }`;
 
-/** 円板・太い円柱: 角を少し丸めた、回転体 */
-function puck(r: number, length: number): BufferGeometry {
-  const e = Math.min(0.006, length * 0.25, r * 0.25), h = length / 2;
-  return new LatheGeometry([new Vector2(0, -h), new Vector2(r - e, -h), new Vector2(r - e * 0.3, -h + e * 0.3), new Vector2(r, -h + e), new Vector2(r, h - e), new Vector2(r - e * 0.3, h - e * 0.3), new Vector2(r - e, h), new Vector2(0, h)], 48);
+// ---------- 形（点・法線・角の印） ----------
+
+/** 回転体の断面の1点: 半径・高さ・法線（外・上）・角の印 */
+type Ring = readonly [r: number, y: number, nr: number, ny: number, edge: number];
+function lathe(rings: readonly Ring[], n: number): BufferGeometry {
+  const at: number[] = [], normal: number[] = [], edge: number[] = [], index: number[] = [];
+  rings.forEach(([r, y, nr, ny, e], i) => {
+    for (let k = 0; k <= n; k++) {
+      const a = (k / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), l = Math.hypot(nr, ny);
+      at.push(r * c, y, r * s); normal.push((nr / l) * c, ny / l, (nr / l) * s); edge.push(e);
+      if (i && k) { const p = i * (n + 1) + k, q = p - n - 1; index.push(q - 1, p - 1, q, q, p - 1, p); }
+    }
+  });
+  return shape(at, normal, edge, index);
+}
+function shape(at: ArrayLike<number>, normal: ArrayLike<number>, edge: ArrayLike<number>, index: ArrayLike<number>): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(Float32Array.from(at), 3)); g.setAttribute('normal', new BufferAttribute(Float32Array.from(normal), 3));
+  g.setAttribute('edge', new BufferAttribute(Float32Array.from(edge), 1)); g.setIndex(new BufferAttribute(Uint32Array.from(index), 1));
+  return g;
+}
+/** 角を丸めた円柱。e = 角の丸み（r なら半球） */
+function tube(r: number, length: number, e: number): BufferGeometry {
+  const h = length / 2, ball = e > r * 0.9;
+  const top = [0, 1, 2, 3, 4].map((i): Ring => { const a = (i / 4) * (Math.PI / 2); return [r - e + e * Math.cos(a), h - e + e * Math.sin(a), Math.cos(a), Math.sin(a), ball ? 0 : [0, 0.5, 1, 0.5, 0][i]!]; });
+  const half: Ring[] = [[r, h - e, 1, 0, 0], ...top, [0, h, 0, 1, 0]];
+  return lathe([...half.map(([a, y, nr, ny, k]): Ring => [a, -y, nr, -ny, k]).reverse(), ...half], r > 0.1 ? 64 : r > 0.03 ? 32 : 16);
+}
+/** 重り: 縁が厚く、内側がくぼみ、真ん中に輪がある円板 */
+function plate(r: number, length: number): BufferGeometry {
+  const h = length / 2, e = 0.006, lip = r * 0.13, hub = Math.min(0.056, r * 0.46), low = h * 0.6;
+  const half: Ring[] = [
+    [r, h - e, 1, 0, 0.12], [r, h - e, 1, 0, 1], [r - e * 0.3, h - e * 0.3, 1, 1, 1], [r - e, h, 0, 1, 1], [r - e * 1.6, h, 0, 1, 0.16],
+    [r - lip, h, 0, 1, 0.16], [r - lip, h, -1, 1, 0.75], [r - lip - 0.007, low, -1, 1, 0.75], [r - lip - 0.009, low, 0, 1, 0],
+    [hub + 0.008, low, 0, 1, 0], [hub + 0.006, low, 1, 1, 0.6], [hub, h * 0.9, 1, 1, 0.6], [hub - 0.002, h * 0.9, 0, 1, 0.1], [0.02, h * 0.9, 0, 1, 0.1],
+  ];
+  return lathe([...half.map(([a, y, nr, ny, k]): Ring => [a, -y, nr, -ny, k]).reverse(), ...half], 72);
+}
+/** 角を丸めた箱: 細かく分けた立方体の点を、角の丸みの上へ動かす。fine = 丸みの細かさ */
+function rounded(size: Vec3, round: number, fine: number): BufferGeometry {
+  const n = fine * 2 + 1, cube = new BoxGeometry(1, 1, 1, n, n, n), from = cube.getAttribute('position'), v = new Vector3();
+  const at: number[] = [], normal: number[] = [], edge: number[] = [];
+  for (let i = 0; i < from.count; i++) {
+    const p = [from.getX(i), from.getY(i), from.getZ(i)], side = p.map(Math.sign);
+    v.set(...p.map((x, k) => x - (side[k]! * 0.5) / n) as [number, number, number]).normalize();
+    at.push(...size.map((s, k) => side[k]! * (s / 2 - round) + v.getComponent(k) * round)); normal.push(v.x, v.y, v.z);
+    edge.push(Math.min(1, (1 - Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z))) * 3.5));
+  }
+  return shape(at, normal, edge, cube.index!.array);
+}
+const lengthOf = (p: Rod): number => Math.hypot(p.to[0] - p.from[0], p.to[1] - p.from[1], p.to[2] - p.from[2]) + (p.round ? p.r * 2 : 0);
+function shapeOf(p: Part): BufferGeometry {
+  if (p.shape === 'box') return rounded(p.size, Math.min(...p.size) * (p.look === 'pad' ? 0.36 : 0.18), p.look === 'pad' ? 4 : 2);
+  const length = lengthOf(p);
+  return p.look === 'plate' ? plate(p.r, length) : tube(p.r, length, p.round ? p.r : p.look === 'pad' ? Math.min(p.r * 0.3, length / 2) : Math.min(p.r * 0.3, 0.007, length / 3));
 }
 
+const UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1);
+/** 部品の置き場所（stretch なら、長さと太さも伸び縮みで決める） */
+function matrixOf(p: Part, stretch = false): Matrix4 {
+  const m = new Matrix4(), q = new Quaternion();
+  if (p.shape === 'box') return m.compose(new Vector3(...p.at), p.q ? q.set(...p.q) : q, ONE);
+  const a = new Vector3(...p.from), b = new Vector3(...p.to), mid = a.clone().add(b).multiplyScalar(0.5), d = b.sub(a), length = d.length();
+  if (length > 1e-6) q.setFromUnitVectors(UP, d.divideScalar(length));
+  return m.compose(mid, q, stretch ? new Vector3(p.r, Math.max(length, 1e-5), p.r) : ONE);
+}
+/** 部品を、置いた形のまま1つにまとめる */
+function merge(parts: readonly Part[]): BufferGeometry {
+  const at: number[] = [], normal: number[] = [], edge: number[] = [], index: number[] = [], v = new Vector3();
+  for (const p of parts) {
+    const g = shapeOf(p), m = matrixOf(p), base = edge.length, a = g.getAttribute('position'), n = g.getAttribute('normal'), e = g.getAttribute('edge');
+    for (let i = 0; i < a.count; i++) {
+      v.fromBufferAttribute(a, i).applyMatrix4(m); at.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(n, i).transformDirection(m); normal.push(v.x, v.y, v.z); edge.push(e.getX(i));
+    }
+    for (const i of g.index!.array) index.push(base + i);
+  }
+  return shape(at, normal, edge, index);
+}
+
+// ---------- 描く ----------
+
+/** 形（大きさ・見た目）が同じかどうかの目印。棒の長さは変わってよい（ケーブル） */
+const seen = (p: Part): string => `${p.look}${p.ghost || p.veil ? '~' : ''}`; // ~ = 体の手前に来たら透ける
+const kind = (p: Part): string => (p.shape === 'box' ? `b${seen(p)}${p.size.join()}` : `r${seen(p)}${p.r}${!!p.round}`);
+const sameKinds = (a: readonly Part[], b: readonly Part[]): boolean => a.length === b.length && a.every((p, i) => kind(p) === kind(b[i]!));
+const near = (a: readonly number[] = [], b: readonly number[] = []): boolean => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]!) < 1e-5);
+/** 置き場所まで同じか */
+const samePlace = (a: Part, b: Part): boolean => (a.shape === 'rod' && b.shape === 'rod' ? near(a.from, b.from) && near(a.to, b.to) : a.shape === 'box' && b.shape === 'box' && near(a.at, b.at) && near(a.q, b.q));
+
 export function createProps(): PropsView {
-  const object = new Group(), glow = { value: 0 };
-  const looks = Object.fromEntries(Object.entries(LOOKS).map(([k, l]) => [k, new ShaderMaterial({
-    vertexShader: VERTEX, fragmentShader: FRAGMENT, side: l.alpha < 1 ? DoubleSide : 0, transparent: l.alpha < 1, depthWrite: l.alpha === 1, premultipliedAlpha: true,
-    // 色は、画面に出る値のまま計算する（体の見た目のプログラムと同じ）
-    uniforms: { uBase: { value: new Color().setStyle(l.base, '') }, uLight: { value: new Color().setStyle(l.light, '') }, uRim: { value: l.rim }, uShine: { value: l.shine }, uAlpha: { value: l.alpha }, uGlowOnly: glow },
-  })])) as Record<Look, ShaderMaterial>;
-  const unit = new CylinderGeometry(1, 1, 1, 20), made = new Map<string, BufferGeometry>();
-  const cached = (key: string, make: () => BufferGeometry): BufferGeometry => { let g = made.get(key); if (!g) made.set(key, g = make()); return g; };
-
-  const a = new Vector3(), b = new Vector3(), up = new Vector3(0, 1, 0), turn = new Quaternion();
-  const fat = (p: Rod, length: number): boolean => p.r > 0.02 && length < p.r * 6;
-  function place(mesh: Mesh, p: Part): void {
-    if (p.shape === 'box') {
-      mesh.position.set(p.at[0], p.at[1], p.at[2]);
-      if (p.q) mesh.quaternion.set(p.q[0], p.q[1], p.q[2], p.q[3]); else mesh.quaternion.identity();
-      return;
+  const object = new Group(), uBody = { value: new Vector3(0, 0.9, 0) }, materials = new Map<string, ShaderMaterial>();
+  const material = (p: Part): ShaderMaterial => {
+    const key = seen(p), f = FINISH[p.look], glass = f.fill < 1, ghost = !!(p.ghost || p.veil);
+    let m = materials.get(key);
+    if (!m) materials.set(key, m = new ShaderMaterial({
+      vertexShader: VERTEX, fragmentShader: FRAGMENT, side: glass ? DoubleSide : FrontSide, transparent: glass || ghost, depthWrite: !glass, premultipliedAlpha: true,
+      uniforms: { uBody, uDeep: { value: f.deep }, uLit: { value: f.lit }, uEdge: { value: f.edge }, uRim: { value: f.rim }, uGloss: { value: f.gloss }, uFill: { value: f.fill }, uVeil: { value: ghost ? GHOST_VEIL : f.veil } },
+    }));
+    return m;
+  };
+  const meshOf = (g: BufferGeometry, p: Part): Mesh => {
+    const m = new Mesh(g, material(p));
+    m.frustumCulled = false; m.renderOrder = p.look === 'plate' ? 5 : p.ghost || p.veil ? 4 : 0; // 透けるものは、体の皮ふのあとに描く
+    return m;
+  };
+  /** loose = 部品どうしの位置が変わる器具（ケーブル・ロープ）。まとめずに、部品ごとに動かす */
+  interface Item { group: Group; parts: readonly Part[]; loose: boolean }
+  let items: Item[] = [];
+  const clear = (item: Item): void => { for (const m of item.group.children) (m as Mesh).geometry.dispose(); item.group.removeFromParent(); };
+  function build(parts: readonly Part[], loose: boolean): Item {
+    const group = new Group();
+    if (loose) for (const p of parts) group.add(meshOf(p.shape === 'rod' ? tube(1, 1, 0.001) : shapeOf(p), p));
+    else {
+      const sets = new Map<string, Part[]>();
+      for (const p of parts) { const key = seen(p), set = sets.get(key); if (set) set.push(p); else sets.set(key, [p]); }
+      for (const set of sets.values()) group.add(meshOf(merge(set), set[0]!));
     }
-    a.set(p.from[0], p.from[1], p.from[2]); b.set(p.to[0], p.to[1], p.to[2]);
-    mesh.position.copy(a).add(b).multiplyScalar(0.5);
-    b.sub(a); const length = b.length();
-    if (length > 1e-6) mesh.quaternion.copy(turn.setFromUnitVectors(up, b.divideScalar(length)));
-    if (!mesh.userData.fat) mesh.scale.set(p.r, Math.max(length, 1e-5), p.r);
+    object.add(group);
+    if (loose) place(group, parts);
+    return { group, parts, loose };
   }
-  function build(p: Part): Mesh {
-    let mesh: Mesh;
-    if (p.shape === 'box') {
-      const [x, y, z] = p.size, round = Math.min(x, y, z) * (p.look === 'pad' ? 0.36 : 0.16);
-      mesh = new Mesh(cached(`b${x},${y},${z},${round}`, () => new RoundedBoxGeometry(x, y, z, 3, round)), looks[p.look]);
-    } else {
-      const length = Math.hypot(p.to[0] - p.from[0], p.to[1] - p.from[1], p.to[2] - p.from[2]), f = fat(p, length);
-      mesh = new Mesh(f ? cached(`p${p.r.toFixed(4)},${length.toFixed(4)}`, () => puck(p.r, length)) : unit, looks[p.look]);
-      mesh.userData.fat = f;
-    }
-    mesh.frustumCulled = false;
-    if (p.look === 'plate') mesh.renderOrder = 5; // 半透明の重りは、体の皮ふのあとに描く
-    place(mesh, p);
-    return mesh;
-  }
+  const place = (group: Group, parts: readonly Part[]): void => parts.forEach((p, i) => { const m = group.children[i]!; m.matrixAutoUpdate = false; m.matrix.copy(matrixOf(p, p.shape === 'rod')); });
 
-  /** 形（大きさ・見た目）が同じかどうかの目印。棒の長さは変わってよい（ケーブル） */
-  const shapeKey = (parts: readonly Part[]): string => parts.map(p => (p.shape === 'box' ? `b${p.look}${p.size.join()}` : `r${p.look}${p.r}`)).join('|');
-  let items: { group: Group; parts: readonly Part[]; key: string }[] = [];
   return {
     object,
-    update(gear) {
-      if (items.length !== gear.length || gear.some((g, i) => items[i]!.parts !== g.parts && items[i]!.key !== shapeKey(g.parts))) {
-        object.clear();
-        items = gear.map(g => { const group = new Group(); group.add(...g.parts.map(build)); object.add(group); return { group, parts: g.parts, key: shapeKey(g.parts) }; });
-      }
+    update(gear, body) {
+      if (body) uBody.value.set(...body);
+      items.splice(gear.length).forEach(clear);
       gear.forEach((g, i) => {
-        const item = items[i]!;
-        if (item.parts !== g.parts) { item.parts = g.parts; g.parts.forEach((p, k) => place(item.group.children[k] as Mesh, p)); }
-        if (g.at) item.group.position.set(g.at[0], g.at[1], g.at[2]); else item.group.position.set(0, 0, 0);
-        if (g.q) item.group.quaternion.set(g.q[0], g.q[1], g.q[2], g.q[3]); else item.group.quaternion.identity();
+        let item = items[i];
+        if (!item || (item.parts !== g.parts && !sameKinds(item.parts, g.parts))) { if (item) clear(item); item = items[i] = build(g.parts, false); }
+        else if (item.parts !== g.parts) {
+          if (item.loose) place(item.group, g.parts);
+          else if (!g.parts.every((p, k) => samePlace(p, item!.parts[k]!))) { clear(item); item = items[i] = build(g.parts, true); }
+          item.parts = g.parts;
+        }
+        item.group.position.set(...(g.at ?? [0, 0, 0] as const)); item.group.quaternion.set(...(g.q ?? [0, 0, 0, 1] as const));
       });
     },
-    glowOnly(on) { glow.value = on ? 1 : 0; },
-    dispose() { object.clear(); object.removeFromParent(); unit.dispose(); made.forEach(g => g.dispose()); Object.values(looks).forEach(m => m.dispose()); },
+    dispose() { items.forEach(clear); items = []; object.removeFromParent(); materials.forEach(m => m.dispose()); },
   };
 }
