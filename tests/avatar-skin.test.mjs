@@ -20,9 +20,12 @@ const near = (a, b, eps, message) => a.forEach((v, i) => assert.ok(Math.abs(v - 
 const model = p => p.map((v, i) => v - MODEL_OFFSET[i]);
 const stand = { hips: [0, 0.88, 0], legs: { sole: [0.1, 0, 0.04] } };
 
-test('休めの姿勢では、体のデータがそのままの形で W に来る', () => {
+test('休めの姿勢では、体のデータがそのままの形で W に来る（指だけは、寄せて力を抜いた形にするので、関節が少し動く）', () => {
   const t = tableOf(restFrame());
-  BONES.forEach((name, i) => near(moved(t, i, [0.1, 1.2, -0.05]), [0.1 + MODEL_OFFSET[0], 1.2 + MODEL_OFFSET[1], -0.05 + MODEL_OFFSET[2]], 1e-6, name));
+  BONES.forEach((name, i) => {
+    const finger = /^(idx|mid|rng|lit|thu)/.test(name), v = finger ? model(BONE_REST[i]) : [0.1, 1.2, -0.05];
+    near(moved(t, i, v), v.map((x, k) => x + MODEL_OFFSET[k]), finger ? 0.015 : 1e-6, name);
+  });
 });
 
 test('どの関節も、決められた位置を中心に回る（補助の関節も、両どなりの骨から離れない）', () => {
@@ -98,7 +101,7 @@ test('前腕を内へいっぱいにひねっても、ひねりが途中で逆�
   }
 });
 
-test('握ると、4本の指が太さ 28mm の棒に巻きつき、親指が反対の側から押さえる', () => {
+test('握ると、4本の指が太さ 28mm の棒に巻きつき、親指が反対の側から回って、指の上に乗る', () => {
   const rig = solve({ ...stand, arms: { upper: [1, 0.2, 0.3], bend: 70, toward: [0, 1, 0], turn: 120, close: 1 } });
   const t = tableOf(rig.frame), { grip, thumb: axis, palm } = rig.arm.L, dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
   const ahead = [axis[1] * palm[2] - axis[2] * palm[1], axis[2] * palm[0] - axis[0] * palm[2], axis[0] * palm[1] - axis[1] * palm[0]]; // 指の付け根から、指の方
@@ -114,6 +117,17 @@ test('握ると、4本の指が太さ 28mm の棒に巻きつき、親指が反�
     assert.ok(tip.far > 18 && tip.far < 27 && tip.out > 8, `${f} の先 ${JSON.stringify(tip)}`);
   }
   assert.ok(place('thuBL').ahead < -20 && place('thuCL').ahead < -10, '親指は、反対の側');
+  assert.ok(place('thuCL').out - place('idxCL').out > 5 && place('thuCL').out < 32, `親指の先は、人差し指の外側で、離れすぎない ${JSON.stringify(place('thuCL'))}`);
+});
+
+test('力を抜いた手では、親指が人差し指のわきに添う（先どうしがくっついて、輪にならない）。手をつくと、親指は台の面まで開く', () => {
+  const hand = close => {
+    const rig = solve({ ...stand, arms: { upper: [0.12, -1, 0], bend: 10, toward: [0, 0, 1], turn: 90, close } }), t = tableOf(rig.frame), { palm } = rig.arm.L, wrist = rig.pos('handL');
+    const at = name => moved(t, BONES.indexOf(name), model(BONE_REST[BONES.indexOf(name)])), away = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])) * 1000;
+    return { tips: away(at('thuCL'), at('idxCL')), root: away(at('thuCL'), at('idxAL')), deep: at('thuCL').reduce((s, v, i) => s + (v - wrist[i]) * palm[i], 0) * 1000 };
+  };
+  for (const close of [0, 0.1, 0.3]) { const { tips, root } = hand(close); assert.ok(tips > 45 && root < 35, `${close}: 先どうし ${tips.toFixed(0)}mm・人差し指の付け根まで ${root.toFixed(0)}mm`); }
+  assert.ok(hand(-0.2).deep < hand(0.3).deep - 5, '台についた親指は、手のひらの面に近い');
 });
 
 test('左右対称の姿勢では、左の関節が右の関節の鏡になる', () => {
@@ -149,6 +163,9 @@ test('フォーム用の体のデータ: 頂点は右半身と真ん中の関節
     // 補正の形: 肩の分は鎖骨、肘の分は前腕の関節の動きで効く。補正のない頂点は、ずれも印も 0
     const change = values(at._FXN);
     values(at._FIX).forEach((d, i) => { assert.ok([0, BONES.indexOf('clavR'), BONES.indexOf('foreR')].includes(d[3]), `${mesh.name} ${i}: ${d[3]}`); if (!d[3]) assert.deepEqual([...d, ...change[i]], [0, 0, 0, 0, 0, 0, 0, 0], `${mesh.name} ${i}`); });
+    const melt = values(at._REG).map(r => r[3]), some = melt.filter(v => v > 0).length / melt.length;
+    if (mesh.name === 'muscles') assert.ok(melt.includes(255) && some > 0.02 && some < 0.3, `首の上の端・手の中・手首でだけ、筋肉が芯に溶けこむ ${some}`);
+    if (mesh.name === 'skin') assert.ok(melt.includes(255) && some > 0.01 && some < 0.3, `顔でだけ、皮ふの映りこみを弱める ${some}`);
     if (mesh.name === 'core') { const cover = values(at._REG).map(r => r[2]); assert.ok(cover.includes(0) && cover.includes(255), '見えている芯と、おおわれた芯'); }
     if (mesh.name === 'skin') { const rim = values(at._WGT).map(w => w[3]); assert.ok(rim.includes(0) && rim.filter(v => v === 255).length > rim.length * 0.9, '縁の光は、股とわきの端だけ 0、わきの切れ目のふちだけ弱い'); }
   }

@@ -104,7 +104,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   function copyView(): void { now.yaw = goal.yaw; now.pitch = goal.pitch; now.distance = goal.distance; zoomNow = zoom; now.target.copy(goal.target); }
 
   // ---- 描く ----
-  const black = new MeshBasicMaterial({ color: 0x000000 }), hidden = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  const black = new MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: NoBlending }), hidden = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   const stage: Stage = createStage(container, {
     lost, adapt: true,
     frame(seconds) {

@@ -1,8 +1,8 @@
 # フォーム用の皮ふを作る: 腕と胴の間・左右の太ももの間を開く（form.npz）。
 # もとの皮ふは、腕を下ろした立ち姿で、わきは付け根より 13cm も下まで、股は 5cm 下まで、となりとくっついている。
 # そのまま曲げると、腕を上げたときに膜が張り、しゃがんだときに内もものひだが垂れる。そこで、本物の付け根の高さまで切れ目を入れて、張り直す
-# 使い方: python -I carve.py <このフォルダ> <OBJの場所> <作業フォルダ>（build.py が残した vox.npz・skin.npz を使う。2分くらい）
-import sys, time
+# 使い方: python -I carve.py <このフォルダ> <OBJの場所> <作業フォルダ>（build.py が残した vox.npz・skin.npz と、poses.mjs が書いた poses.json を使う。2分くらい）
+import json, sys, time
 sys.path.insert(0, sys.argv[1])
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -13,7 +13,7 @@ import trimesh, vtk
 from vtk.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray, vtk_to_numpy
 from skimage import measure
 from objio import load_obj
-from weights import ARM, TRUNK, at_field, h, lo, ss, surface
+from weights import ARM, FINGERS, TRUNK, at_field, h, lo, ss, surface, unit
 OBJ, D = sys.argv[2:4]; T0 = time.time()
 def log(*a): print('[%5.1fs]' % (time.time() - T0), *a, flush=True)
 ARM_SIDE = 'FJ1478 FJ1512 FJ1486 FJ1477 FJ1479 FJ1480 FJ1488 FJ1468 FJ1467 FJ1513 FJ1485'.split() + ARM[:1]   # 二の腕・三角筋・上腕骨
@@ -61,12 +61,36 @@ s, (x, y, z) = box([-120, -230, 560], [16, 60, 860])
 zc = np.interp(y, [-175, -155, -140, -120, -90, -50, -22, 0], [812, 800, 787, 770, 756, 750, 757, 775]); Q[s] = smin(Q[s], np.sqrt(x ** 2 + np.maximum(0, z - (zc - 6)) ** 2) - 6, np.interp(y, [-140, -90, -50], [56, 24, 14]))
 Q = np.where(np.abs(Q) < 9, ndi.gaussian_filter(Q, 0.7), Q); log('切れ目')
 
+# ---------- 顔・足先・手 ----------
+# 顔は、服屋のマネキンのように、額・眉の高さ・鼻すじ・あごだけを残す。目鼻や口の細かい形は、ガラスの映りこみが割れて、傷やどくろに見える
+s, (x, y, z) = box([-130, -240, 1390], [15, 50, 1659]); n0 = int(round((0 - x[0, 0, 0]) / h))
+def fill(A, r):   # 半径 r の玉が入らないくぼみを、ふさぐ
+    p = int(r / h) + 3; B = np.pad(A, p, mode='edge'); return (ndi.distance_transform_edt(ndi.distance_transform_edt(B <= 0) * h < r) * h - r)[p:-p, p:-p, p:-p]
+def both(A): return np.concatenate([A[:n0 + 1], A[n0 - 1::-1]])   # 正中の向こうを、鏡で足す
+front = ss(-95, -125, y) * ss(1412, 1428, z); A = np.maximum(Q[s], np.where(front > 0, fill(both(Q[s]), 14)[:len(x)] - 6 * (1 - front), -99))   # 鼻の穴・口
+A = -smin(-A, -np.where(y < -100, fill(both(Q[s]), 40)[:len(x)] - 0.9 * np.maximum(np.hypot(np.abs(x) - 31, z - 1521) - 24, 0), -99), 4)   # 目のくぼみ
+lip = ss(42, 22, np.hypot(x, (z - 1457) * 1.4)) * ss(-120, -150, y); A = ndi.gaussian_filter(A, 2.4) * (1 - lip) + ndi.gaussian_filter(A, 4.0) * lip; w = ss(1400, 1436, z); Q[s] = Q[s] * (1 - w) + A * w
+# 足の指は、1本ずつに分けずに、なめらかな足先にまとめる（細い指は、数画素のかぎや、ぎざぎざに見える）
+s, (x, y, z) = box([-250, -260, -90], [14, 0, 60]); w = ss(-150, -185, y); A = np.maximum(Q[s], np.where(w > 0, fill(Q[s], 10) - 6 * (1 - w), -99)); Q[s] = Q[s] * (1 - w) + ndi.gaussian_filter(A, 2.2) * w
+# 手は、指の間を付け根まで開き、甲の側に、指の付け根のこぶしと、その間の谷を付ける（升目では、となりの指とくっついて、ミトンに見える）
+s, g = box([-335, -206, 644], [-206, -84, 850]); g = np.stack(g, -1); palm = unit(np.array([-0.112, -0.958, 0.265]))   # palm: 手のひらの向き
+d = json.load(open(D + '/poses.json')); joint = {b: np.array([x, -(z + .0788), y - .078]) * 1000 for b, (x, y, z) in zip(d['bones'], d['rest'])}   # W（m）→ 元の座標（mm）
+def tip(i, j): p = load_obj('%s/%s.obj' % (OBJ, i))[0]; return p[((p - j) @ (p.mean(0) - j)).argmax()]
+D_ = [[joint[k + c + 'R'] for c in 'ABC'] + [tip(i, joint[k + 'CR'])] for k, i in FINGERS.items()]
+def seg(a, b): t = np.clip(((g - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); return np.linalg.norm(g - a - t[..., None] * (b - a), axis=-1)
+far = [np.min([seg(p[0] - 45 * unit(p[1] - p[0]), p[0]), seg(p[0], p[1]), seg(p[1], p[2]), seg(p[2], p[3])], 0) for p in D_]; A = Q[s]
+for a, b, p, q in zip(far, far[1:], D_, D_[1:]):
+    o = g - (p[0] + q[0]) / 2; u = o @ unit(unit(p[1] - p[0]) + unit(q[1] - q[0])); mid = (a - b) / 2   # u: 付け根の関節から、指の方へ
+    A = smin(A, np.sqrt(mid ** 2 + np.maximum(0, 15 - u) ** 2) - 1.5, 5.0) - 3.2 * np.exp(-(mid / 3.2) ** 2) * ss(-16, 6, u) * ss(2, -6, o @ palm)
+for p in D_: A = A + 1.6 * np.exp(-(np.linalg.norm(g - p[0] + palm * 9 + unit(p[1] - p[0]) * 2, axis=-1) / 9) ** 2)
+Q[s] = A; log('顔・足先・手')
+
 # ---------- 張り直して、切れ目のふちの段をならす ----------
 v, f, _, _ = measure.marching_cubes(Q, 0.0); m = max(trimesh.Trimesh(v * h + lo, f[:, ::-1], process=False).split(only_watertight=False), key=lambda q: len(q.faces))
 if m.face_normals[m.triangles_center[:, 1] > 20].mean(0)[1] < 0: m.invert()
 trimesh.smoothing.filter_taubin(m, lamb=0.5, nu=0.53, iterations=12); V = np.array(m.vertices); n = len(V)
 e = at_field(skin, V); d = cKDTree(V[(e > 1.2) & (e < 8)]).query(V, distance_upper_bound=80)[0]   # e: もとの皮ふからの深さ。d: 切れ目のふちまで
-move = (d < 62) & (V[:, 2] > 640) & (V[:, 2] < 1345); edge = 1 - ss(14, 40, d)
+move = (d < 62) & (V[:, 2] > 640) & (V[:, 2] < 1345) & ~((V[:, 0] < -190) & (V[:, 2] < 900)); edge = 1 - ss(14, 40, d)
 width = np.where(V[:, 2] > 900, np.interp(V[:, 2], [1190, 1235], [22, 9]), 10) * edge + np.where(e > 2.5, 5, 0.6) * (1 - edge)   # ならす幅（mm）
 E = m.edges_unique; A = sp.csr_matrix((np.ones(2 * len(E)), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(n, n)); L = sp.identity(n, format='csr') - sp.diags(1 / np.asarray(A.sum(1)).ravel()) @ A; LL = (L.T @ L).tocsr()
 a = 1 / np.maximum(width / 1.75, .3) ** 4; I, B = np.where(move)[0], np.where(~move)[0]; V[I] = spl.splu((LL[I][:, I] + sp.diags(a[I])).tocsc()).solve(a[I][:, None] * V[I] - LL[I][:, B] @ V[B]); m.vertices = V
