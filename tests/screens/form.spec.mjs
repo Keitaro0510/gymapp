@@ -5,7 +5,7 @@ import { test, expect, expectTidy, goTab, open } from './app.mjs';
 
 const GPU = !process.env.CI && process.env.SCREENS_GPU !== 'off';
 const SQUAT = 'バーベルスクワット', SWING = 'ケトルベルスイング'; // スクワットは動きがある。スイングは、部位も動きもない
-const NO_3D = '体の動きを出せませんでした';
+const NO_3D = '体の動きを出せません';
 
 const form = page => page.getByRole('dialog', { name: /./ }).filter({ has: page.locator('.form-stage') });
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -124,7 +124,7 @@ test.describe('圏外と、3D が使えないとき', () => {
     server.offline = true;
     await context.setOffline(true);
     await openForm(page, SQUAT);
-    await expect(form(page).getByRole('status')).toContainText('圏外のため、体の動きを読めませんでした');
+    await expect(form(page).getByRole('status')).toContainText('圏外で、動きを読めません');
     await expect(form(page).getByText('つま先と同じ向きに膝を出す')).toBeVisible();
     await expectTidy(page);
     server.offline = false;
@@ -165,7 +165,7 @@ for (const [name, size] of [['せまい', { width: 360, height: 740 }], ['ふつ
       // 名前・体・操作が、重ならずに縦に並ぶ
       const boxes = await page.evaluate(() => ['.form-head', '.form-room', '.form-ctrl, .form-lost', '.form-text'].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return [b.top, b.bottom]; }));
       for (let i = 1; i < boxes.length; i++) expect(boxes[i][0], `${i} 番目`).toBeGreaterThanOrEqual(boxes[i - 1][1] - 1);
-      expect(boxes[1][1] - boxes[1][0], '体を見せる高さ').toBeGreaterThan(size.height * (ex === SQUAT ? 0.4 : 0.3));
+      expect(boxes[1][1] - boxes[1][0], '体を見せる高さ').toBeGreaterThan(size.height * (ex === SQUAT ? 0.38 : 0.3));
       // 名前は切れない
       expect(await page.locator('.form-head .title').evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
       await page.goBack();

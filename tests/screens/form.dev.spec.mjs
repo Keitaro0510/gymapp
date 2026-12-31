@@ -95,6 +95,7 @@ test('途中で失われたら、自分で1回作り直す。すぐまた失わ�
   await open(page);
   await openForm(page);
   await live(page);
+  await expect(page.locator('.form-cues .on')).toHaveCount(1); // くり返しに合わせて、コツが1つ光る
   await button(page, 'ゆっくり').click();
   const lose = () => page.evaluate(() => window.made.at(-1).options.onLost());
   await lose();
@@ -102,7 +103,8 @@ test('途中で失われたら、自分で1回作り直す。すぐまた失わ�
   await live(page);
   expect(await calls(page)).toEqual(['play 0.5']); // 速さは、そのまま
   await lose();
-  await expect(page.getByRole('status')).toContainText('体の動きを出せませんでした');
+  await expect(page.getByRole('status')).toContainText('体の動きを出せません');
+  await expect(page.locator('.form-cues .on')).toHaveCount(0);
   expect(await alive(page)).toBe(0);
   await button(page, 'もう一度').click();
   await live(page);
@@ -127,6 +129,7 @@ test.describe('動きを減らす設定', () => {
     await openForm(page);
     await live(page);
     expect(await calls(page)).toEqual(['seek 0']);
+    await expect(page.locator('.form-cues .on')).toHaveCount(0);
     const rail = await page.locator('.form-rail').boundingBox();
     await page.touchscreen.tap(rail.x + rail.width - 14, rail.y + 50);
     await page.touchscreen.tap(rail.x + 14, rail.y + 50);

@@ -47,7 +47,7 @@ export interface FormBodyProps {
   near: boolean;
   /** 上にシートが重なっている（止める） */
   covered: boolean;
-  /** くり返しが始まるたびに呼ぶ（0 から） */
+  /** くり返しが始まるたびに呼ぶ（0 から。動きが使えなくなったら -1） */
   onRep(rep: number): void;
 }
 
@@ -71,7 +71,7 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
     const end = () => { gone = true; player.current?.dispose(); player.current = null; };
     const lost = () => {
       if (gone) return;
-      end();
+      end(); now.current.onRep(-1);
       // 見せていたものが途中で失われたときは、自分で作り直す。作り直したものがすぐに失われたら、あきらめて知らせる
       if (shownAt && (round === 0 || performance.now() - shownAt > 5000)) { setPhase('wait'); setRound(round + 1); } else setPhase('lost');
     };
@@ -86,12 +86,13 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
       const made = await createPlayer(canvas, move, {
         room: space, reducedMotion: reduced, onLost: lost,
         onBeat(u, effort, rep) {
+          if (gone) return;
           // 毎コマ変わるものは、React を通さずに書く（transform と opacity だけ）
           if (light.current) light.current.style.opacity = String(0.45 + effort * 0.5);
           if (dot.current) dot.current.style.opacity = String(effort);
           if (way.current) way.current.style.transform = `translateX(${u * 100}%)`;
           if (!now.current.playing && range.current) range.current.valueAsNumber = Math.round(u * 100);
-          if (rep !== last) { last = rep; now.current.onRep(rep); if (rep === 2) setHint(false); }
+          if (now.current.playing && rep !== last) { last = rep; now.current.onRep(rep); if (rep === 2) setHint(false); }
         },
       });
       if (gone) { made.dispose(); return; }
@@ -135,7 +136,7 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
       {phase === 'live' && <p key="turn" className={`form-hint ${hint ? '' : 'gone'}`} aria-hidden="true"><Icon name="turn" size={18} />指で回せます</p>}
       {phase === 'lost'
         ? <div className="form-lost" role="status">
-          <p>{navigator.onLine ? '体の動きを出せませんでした' : '圏外のため、体の動きを読めませんでした'}</p>
+          <p>{navigator.onLine ? '体の動きを出せません' : '圏外で、動きを読めません'}</p>
           <GhostButton small icon="refresh" onClick={() => { setPhase('wait'); setRound(round + 1); }}>もう一度</GhostButton>
         </div>
         : <div className="form-ctrl">

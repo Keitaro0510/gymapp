@@ -147,7 +147,7 @@ await check('20回開け閉めしても、WebGL の文脈は残らない', async
 await check('途中で失われたら、自分で1回もどる。すぐまた失われたら知らせ、「もう一度」でもどる', async ({ page, live, alive }) => {
   const lose = () => page.evaluate(() => window.probe.contexts.at(-1).getExtension('WEBGL_lose_context').loseContext());
   await lose(); await page.waitForSelector('.form-stage.wait'); await live();
-  await lose(); await page.getByText('体の動きを出せませんでした').waitFor();
+  await lose(); await page.getByText('体の動きを出せません').waitFor();
   assert.equal(await page.locator('.form-canvas canvas').count(), 0);
   await page.getByRole('button', { name: 'もう一度' }).click(); await live();
   assert.equal(await alive(), 1);
