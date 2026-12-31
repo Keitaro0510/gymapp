@@ -224,8 +224,8 @@ export function bench(opt: BenchOptions = {}): Bench {
     ...gear(name, once(key, () => {
       const parts = [...cushion(addScaled(hinge, up, length / 2 + 0.03), w, length, qAxis([1, 0, 0], back)), ...cushion(addScaled(hinge, fw, depth / 2 + 0.02), w + 0.04, depth, qAxis([1, 0, 0], -tilt))];
       if (opt.bare) return parts;
-      const knee: Vec3 = [0, height - PAD - 0.06, z + 0.06], rest = addScaled(addScaled(hinge, up, length * 0.52), nb, -PAD - BOARD - 0.03), rear: Vec3 = [0, 0.03, Math.min(rest[2], hinge[2] - 0.35)], front: Vec3 = [0, 0.03, z + 0.2];
-      return [...parts, strut(front, [0, 0.03, rear[2] - 0.02], 0.06, {}), strut([0, 0.03, z + 0.12], knee, 0.06, {}), strut(knee, addScaled(addScaled(hinge, up, 0.06), nb, -PAD - 0.04), 0.05, {}), strut(rear, rest, 0.05, {}), strut(addScaled(rest, up, -0.26), addScaled(rest, up, 0.2), 0.045, {}), foot(front[2], 0.36), foot(rear[2], 0.52)];
+      const knee: Vec3 = [0, height - PAD - 0.06, z + 0.06], rest = addScaled(addScaled(hinge, up, length * 0.52), nb, -PAD - BOARD - 0.03), rear: Vec3 = [0, 0.03, Math.min(rest[2], hinge[2] - 0.35)], front: Vec3 = [0, 0.03, z + 0.1]; // 前の床の棒は、手前に引いた足のかかとより後ろ
+      return [...parts, strut(front, [0, 0.03, rear[2] - 0.02], 0.06, {}), strut(front, knee, 0.06, {}), strut(knee, addScaled(addScaled(hinge, up, 0.06), nb, -PAD - 0.04), 0.05, {}), strut(rear, rest, 0.05, {}), strut(addScaled(rest, up, -0.26), addScaled(rest, up, 0.2), 0.045, {}), foot(front[2], 0.32), foot(rear[2], 0.52)];
     })),
     back: { point: hinge, normal: nb, along: up, gear: name }, seat: { point: hinge, normal: ns, along: fw, gear: name },
   };
@@ -323,8 +323,8 @@ export function latMachine(opt: { seat: number; thigh: { y: number; z: number };
 export const smithRack = (z: number, height = 2.15): Gear => gear('スミスの柱', once(`スミスの柱${height}`, () => [...mirrorParts([
   rod([SMITH_X, 0.05, 0], [SMITH_X, height, 0], 0.016, 'steel', { ghost: true }), strut([SMITH_X, 0.05, -0.11], [SMITH_X, height, -0.11], 0.06),
   ...[0.45, 0.65, 0.85, 1.05, 1.25, 1.45, 1.65, 1.85].map(y => rod([SMITH_X, y, -0.08], [SMITH_X, y, -0.045], 0.009, 'steel', { ghost: true })), // 留め具を掛けるピン
-  strut([SMITH_X, 0.03, -0.55], [SMITH_X, 0.03, 0.55], 0.06), box([SMITH_X, height, -0.055], [0.07, 0.06, 0.2], 'dark', undefined, { ghost: true }),
-]), strut([-SMITH_X, height, -0.11], [SMITH_X, height, -0.11], 0.06), strut([-SMITH_X, 0.03, -0.52], [SMITH_X, 0.03, -0.52], 0.06)]), [0, 0, z]);
+  strut([SMITH_X, 0.03, -0.7], [SMITH_X, 0.03, 0.55], 0.06), box([SMITH_X, height, -0.055], [0.07, 0.06, 0.2], 'dark', undefined, { ghost: true }),
+]), strut([-SMITH_X, height, -0.11], [SMITH_X, height, -0.11], 0.06), strut([-SMITH_X, 0.03, -0.67], [SMITH_X, 0.03, -0.67], 0.06)]), [0, 0, z]); // 後ろの床の棒は、立てた背もたれのベンチの後ろ脚より後ろ
 const SMITH_X = 0.62;
 /** スミスマシンのバー（長さ 2.1m）。柱につながる金具つき。at は真ん中 */
 export const smithBar = (at: Vec3): Gear => put(SMITH_BAR, at);
@@ -344,7 +344,7 @@ export const dipBars = (height = 1.3, width = 0.56, z = 0): Gear => gear('ディ
   return [...mirrorParts([
     ...bent([[o, height - 0.1, -0.3], [x, height, -0.24], [x, height, 0.3]], 0.018, 'steel', { hold: true }), rod([x, height, 0.295], [x, height, 0.312], 0.024, 'dark'),
     post(-0.3), strut([o, 0.03, -0.42], [o, 0.03, 0.45], 0.06), strut([o, 0.5, -0.3], [o, 0.05, 0.2], 0.045), strut([o, height - 0.32, -0.3], [x, height - 0.025, -0.12], 0.035),
-  ]), strut([-o, 0.03, -0.36], [o, 0.03, -0.36], 0.06), strut([-o, height - 0.3, -0.3], [o, height - 0.3, -0.3], 0.05)];
+  ]), strut([-o, 0.03, -0.36], [o, 0.03, -0.36], 0.06)]; // 左右をつなぐのは床の棒だけ（柱の間に横棒を渡すと、曲げたすねに当たる）
 }), [0, 0, z]);
 
 // ---------- 当たりの計算（check.ts） ----------

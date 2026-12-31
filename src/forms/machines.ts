@@ -36,11 +36,11 @@ function thighOn({ seat }: { seat: Surface }, body: TorsoSpec): Vec3 {
 
 // ---------- 枠 ----------
 
-/** 椅子を支える枠。rear = 後ろの端（重りの束の前） */
-function frame({ back, seat }: Bench, rear = -0.6): Gear {
+/** 椅子を支える枠。rear = 後ろの端（重りの束の前）、half = 前の床の棒の、真ん中から端まで（かかとの後ろを通る） */
+function frame({ back, seat }: Bench, rear = -0.6, half = 0.27): Gear {
   const under = addScaled(seat.point, seat.along, 0.2), rest = addScaled(addScaled(back.point, back.along, 0.4), back.normal, -0.12), front = under[2] + 0.1;
   return gear('枠', [
-    strut([0, 0.03, rear], [0, 0.03, front], 0.07), strut([-0.27, 0.03, front], [0.27, 0.03, front]), strut([-0.27, 0.03, rear], [0.27, 0.03, rear]),
+    strut([0, 0.03, rear], [0, 0.03, front], 0.07), strut([-half, 0.03, front], [half, 0.03, front]), strut([-0.27, 0.03, rear], [0.27, 0.03, rear]),
     strut([0, 0.03, under[2]], [0, under[1] - 0.09, under[2]], 0.07), strut([0, 0.03, Math.min(rest[2], rear + 0.1)], rest), strut(rest, addScaled(rest, back.along, 0.24), 0.05), strut(addScaled(rest, back.along, 0.1), addScaled(addScaled(rest, back.along, 0.1), back.normal, 0.05), 0.07),
   ]);
 }
@@ -144,7 +144,8 @@ export function chestPress({ from = 126, to = 12, width = 0.56 }: Range & { widt
 
   const hand = add(pivot, [0, r, 0]), out = (y: number): Vec3 => addScaled(add(pivot, [0, y, 0]), axis, 0.1);
   const arm = joined('押す腕', lever([out(0), out(r - 0.12), addScaled(hand, axis, 0.07)], axis, 0.024), grip(hand, axis)), other = mirrored(arm), axis2: Vec3 = [axis[0], -axis[1], -axis[2]], pivot2: Vec3 = [-pivot[0], pivot[1], pivot[2]];
-  const still = [chair, frame(chair), gear('腕の枠', [strut([-pivot[0] - 0.14, pivot[1], pivot[2]], [pivot[0] + 0.14, pivot[1], pivot[2]]), strut([0, 0.03, 0.2], [0, 0.03, pivot[2]], 0.07)])];
+  // 腕の軸は、足の外側の床の棒に付ける。左右をつなぐのは、かかとの後ろの棒（枠）
+  const base = out(0), still = [chair, frame(chair, undefined, base[0]), gear('腕の枠', mirrorParts([strut([base[0], 0.03, 0.15], [base[0], 0.03, base[2] + 0.08], 0.07)]))];
   return {
     chair,
     at: t => { const deg = mix(a, b, t); return { ...body, legs: FEET, arms: arms(deg), touch: SEATED, gear: [...still, turned(arm, pivot, axis, deg), turned(other, pivot2, axis2, deg), ...weights([0, 0, -0.76], (deg - a) * DEG * 0.3)] }; },

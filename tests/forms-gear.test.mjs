@@ -7,7 +7,8 @@ import {
   roller, rope, smithBar, smithRack, stack, step, turned, weight,
 } from '../src/forms/gear.ts';
 import { cableStation, chestPress, lateralRaise, legCurl, legExtension, legPress, pecDeck, rowSeat } from '../src/forms/machines.ts';
-import { add, dist, dot, flip, norm, qAxis, qRot, sub, IDENTITY } from '../src/forms/math.ts';
+import { add, dist, dot, flip, lerp, norm, qAxis, qRot, sub, IDENTITY } from '../src/forms/math.ts';
+import { FORM_LIST, loadMove } from '../src/forms/index.ts';
 import { poseAt } from '../src/forms/motion.ts';
 import { createProps } from '../src/forms/props.ts';
 
@@ -96,6 +97,22 @@ test('まとめる・左右を作る: joined は同じ場所のまま1つに、m
   const arm = joined('腕', lever([[0.3, 0, 0], [0.3, 1, 0.2]]), grip([0.3, 1, 0.2], [1, 0, 0])), right = placed(mirrored(put(arm, AT, Q))), left = placed(put(arm, AT, Q));
   assert.equal(arm.name, '腕'); assert.ok(inHand(arm, [0.3, 1, 0.2]));
   left.forEach((p, i) => corners(p).forEach(c => assert.ok(corners(right[i]).some(d => dist(flip(c), d) < 1e-9))));
+});
+
+test('床の棒: 枠・ベンチ・柱の床の棒は、足にも、ほかの器具の脚にも重ならない（checkMove が見ない、奥の枠も）', async () => {
+  const along = p => [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map(k => add(p.at, qRot(p.q ?? IDENTITY, [0, (k - 0.5) * p.size[1], 0]))); // 角材は、縦が長い方
+  for (const { id, label } of FORM_LIST) {
+    const { rig, gear } = poseAt((await loadMove(id)).at, 0), low = g => placed(g).filter(p => p.shape === 'box' && p.at[1] < 0.1 && Math.min(...p.size) > 0.02);
+    for (const { heel, tip } of [rig.leg.L, rig.leg.R]) if (Math.max(heel[1], tip[1]) < 0.02) for (const g of gear) for (const p of low(g)) {
+      const gap = Math.min(...[0, 0.25, 0.5, 0.75, 1].map(k => distanceTo(p, add(lerp(heel, tip, k), [0, 0.02, 0])))) - 0.03;
+      assert.ok(gap > 0.01, `${label}: ${g.name} の床の棒が、足に近すぎる（すき間 ${gap}）`);
+    }
+    const [bench, rack] = ['ベンチ', 'スミスの柱'].map(n => gear.find(g => g.name === n));
+    if (bench && rack) for (const a of low(bench)) for (const b of low(rack)) {
+      const gap = Math.min(...along(a).map(p => distanceTo(b, p))) - a.size[0] / 2;
+      assert.ok(gap > 0.03, `${label}: ベンチの脚が、ラックの床の棒に重なる（すき間 ${gap}）`);
+    }
+  }
 });
 
 // ---------- マシン ----------
