@@ -22,7 +22,7 @@ export const SHOULDERS: readonly FormSource[] = [
     id: 'overhead-press', label: 'オーバーヘッドプレス',
     aliases: ['OHP', 'バーベルオーバーヘッドプレス', 'ミリタリープレス', 'バーベルショルダープレス', 'スタンディングショルダープレス', 'スタンディングバーベルプレス', 'ストリクトプレス', 'スタンディングプレス', 'バーベルミリタリープレス'],
     view: { yaw: 30, pitch: 6, zoom: 0.97 }, tempo: { out: 1.6, hold: 0.4, back: 1.8, rest: 0.5, work: 'out' },
-    cues: ['お腹とお尻を固めて立つ', '顔を引いて、バーをまっすぐ上へ', '額を過ぎたら、頭を腕の間へ'],
+    cues: ['お腹とお尻を固めて立つ', 'あごを引いて、バーをまっすぐ上へ', '額を過ぎたら、頭を腕の間へ'],
     mistakes: ['腰を反らせて押す', 'バーが顔をよけて、前へ回る'],
     load: () => import('../moves/overhead-press.ts'),
   },
