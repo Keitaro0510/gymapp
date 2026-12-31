@@ -1,7 +1,8 @@
 // アブローラー: 膝をついて輪を握り、腰を反らさずに、体がほぼまっすぐになる所まで前へ転がして戻す
 import { WHEEL_R, abWheel, mat } from '../gear.ts';
 import { SPOT, hold, kneel, mix, reachTo, torso } from '../motion.ts';
-import type { Motion, Vec3 } from '../motion.ts';
+import type { Motion } from '../motion.ts';
+import type { Vec3 } from '../skeleton.ts';
 
 /** 膝とすねの下だけに敷くマット（輪は床の上を転がる） */
 const floor = mat(-0.24, 0.8);
