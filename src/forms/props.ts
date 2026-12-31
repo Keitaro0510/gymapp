@@ -93,7 +93,7 @@ function shape(at: ArrayLike<number>, normal: ArrayLike<number>, edge: ArrayLike
 }
 /** 角を丸めた円柱。e = 角の丸み（r なら半球）。端の面は、ほんの少しふくらませる（真っ平らだと、照明の映り込みが面の全体に一度に出て、白く光る） */
 function tube(r: number, length: number, e: number): BufferGeometry {
-  const h = length / 2, ball = e > r * 0.9, full = Math.PI / 2 - (ball ? 0 : 0.45);
+  const h = length / 2, ball = e > r * 0.9, full = Math.PI / 2 - (ball ? 0 : 0.9);
   const top = [0, 1, 2, 3, 4].map((i): Ring => { const a = (i / 4) * full; return [r - e + e * Math.cos(a), h - e + e * Math.sin(a), Math.cos(a), Math.sin(a), ball ? 0 : [0, 0.5, 1, 0.5, 0][i]!]; });
   const half: Ring[] = [[r, h - e, 1, 0, 0], ...top, [0, h, 0, 1, 0]];
   return lathe([...half.map(([a, y, nr, ny, k]): Ring => [a, -y, nr, -ny, k]).reverse(), ...half], r > 0.1 ? 64 : r > 0.03 ? 32 : 16);
