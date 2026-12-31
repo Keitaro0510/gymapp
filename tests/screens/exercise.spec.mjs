@@ -201,8 +201,10 @@ test('部位: 体か札で選ぶ。主と同じ部位は補助に選べない。
   await expect(chip('臀部')).toBeDisabled();
   await chip('ハムストリング').click();
   await chip('大腿四頭筋').click();
+  await expect(page.locator('.veil')).toHaveCSS('opacity', '1'); // 押した先の画面の上でも、後ろを暗くする
   await page.goBack(); // 保存しないで閉じる
   await expect(sheet).toHaveCount(0);
+  await expect(page.locator('.veil')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '部位を選ぶ' })).toBeVisible();
   expect(server.ops).toEqual([]);
 

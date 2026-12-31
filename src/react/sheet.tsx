@@ -18,7 +18,8 @@ export function Sheet({ open, onClose, title, children, footer, label, className
     <Drawer.Root open={shown} onOpenChange={o => { if (!o) onClose(); }} onOpenChangeComplete={onComplete}>
       <Drawer.VirtualKeyboardProvider>
         <Drawer.Portal>
-          <Drawer.Backdrop className="veil" />
+          {/* forceRender: 押した先の画面やシートの上に重ねて開いたときも、後ろを暗くする */}
+          <Drawer.Backdrop className="veil" forceRender />
           <Drawer.Viewport className="sheet-view">
             <Drawer.Popup className={`sheet ${className}`} aria-label={last.title == null ? label : undefined}>
               {last.title != null && <Drawer.Title className="sheet-title">{last.title}</Drawer.Title>}

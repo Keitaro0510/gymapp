@@ -274,8 +274,10 @@ test.describe('メニューを組む', () => {
     await page.getByRole('button', { name: 'メニューを組む' }).click();
     await sheet(page).getByRole('button', { name: /替える・外す/ }).first().click();
     await expect(page.locator('.menu-swap')).toBeVisible();
+    await expect(page.locator('.veil')).toHaveCount(2); // 後ろのメニューも暗くなる
     await page.goBack();
     await expect(page.locator('.menu-swap')).toHaveCount(0);
+    await expect(page.locator('.veil')).toHaveCount(1);
     await expect(page.locator('.menu')).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -109,6 +109,4 @@
   .scale .fill { left: 0; background: #fff; }
   .scale .dot { top: 0; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgb(255 255 255 / .2); }
   .scale span { position: absolute; top: 17px; transform: translateX(-50%); font-size: 13px; font-weight: 400; color: var(--color-mist); }
-
-  .menu-swap { box-shadow: 0 -24px 60px rgb(2 9 26 / .7), inset 0 1px 0 rgb(190 224 255 / .4); }
 }
