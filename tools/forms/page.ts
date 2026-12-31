@@ -4,12 +4,20 @@ import { frameMove } from '../../src/forms/camera.ts';
 import { loadMove } from '../../src/forms/index.ts';
 import { glow, poseAt } from '../../src/forms/motion.ts';
 import type { Motion } from '../../src/forms/motion.ts';
+import type { FormInfo } from '../../src/forms/types.ts';
 import { createProps } from '../../src/forms/props.ts';
 import type { JointName } from '../../src/forms/skeleton.ts';
 import { POSES } from './poses.ts';
 
 interface Cell { motion: Motion; u: number; yaw: number; pitch: number; zoom: number; title: string; levels: ReturnType<typeof glow> }
 export interface SheetOptions { ids: string[]; us: number[]; views: { yaw: number; pitch: number; label: string }[]; poses: boolean; blind: boolean; zoom: number; look?: JointName; w: number; h: number; columns?: number }
+
+/** 種目の id か、動きのファイル（/ で始まる場所。一覧に足す前の下書き）を読む */
+async function load(id: string): Promise<{ at: Motion; view: FormInfo['view']; label: string; levels: ReturnType<typeof glow> }> {
+  if (id.startsWith('/')) return { at: (await import(/* @vite-ignore */ id) as { at: Motion }).at, view: { yaw: 45, pitch: 10, zoom: 1 }, label: id.replace(/^.*\/|\.ts$/g, ''), levels: {} };
+  const { info, at } = await loadMove(id);
+  return { at, view: info.view, label: info.label, levels: glow(info, 1) };
+}
 
 async function cellsOf(o: SheetOptions): Promise<{ cells: Cell[]; columns: number }> {
   if (o.poses) {
@@ -18,10 +26,10 @@ async function cellsOf(o: SheetOptions): Promise<{ cells: Cell[]; columns: numbe
   }
   const cells: Cell[] = [];
   for (const id of o.ids) {
-    const { info, at } = await loadMove(id);
+    const { at, view: own, label, levels } = await load(id);
     for (const v of o.views) for (const u of o.us) {
-      const view = v.label === '見本の向き' ? info.view : { ...v, zoom: 1 };
-      cells.push({ motion: at, u, yaw: view.yaw, pitch: view.pitch, zoom: view.zoom * o.zoom, title: o.blind ? `u=${u}` : `${info.label}  ${v.label}  u=${u}`, levels: glow(info, 1) });
+      const view = v.label === '見本の向き' ? own : { ...v, zoom: 1 };
+      cells.push({ motion: at, u, yaw: view.yaw, pitch: view.pitch, zoom: view.zoom * o.zoom, title: o.blind ? `u=${u}` : `${label}  ${v.label}  u=${u}`, levels });
     }
   }
   return { cells, columns: o.columns ?? o.us.length };
