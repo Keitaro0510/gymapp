@@ -238,11 +238,11 @@ def make_core():
     m = cut_half(m); taubin(m, 12); return m
 core = make_core(); log('core', len(core.faces))
 if FORM: near_core = cKDTree(core.vertices); core_n = np.asarray(core.vertex_normals)
-def surface_hand(v):   # 手の腱と筋肉は、皮ふから深くて芯に隠れるので、太さの形のまま、頂が芯から 1.5mm 出る所まで持ち上げる
-    i = np.where((v[:, 0] < -170) & (v[:, 2] < 826))[0]
+def surface_up(k, v):   # 手の腱と筋肉・胸鎖乳突筋の上の方は、皮ふから深くて芯に隠れるので、太さの形のまま、頂が芯から 1.5mm 出る所まで持ち上げる
+    w = np.maximum((v[:, 0] < -170) * smoothstep(826, 802, v[:, 2]), (k == 'FJ1595') * smoothstep(1392, 1412, v[:, 2])); i = np.where(w > 0)[0]
     if len(i) == 0: return v
     j = near_core.query(v[i])[1]; d = ((v[i] - core.vertices[j]) * core_n[j]).sum(1); near = cKDTree(v[i]).query_ball_point(v[i], 5.0); top = np.array([d[q].max() for q in near])
-    up = np.clip(1.5 - top, 0, 9) * smoothstep(-9, -6, top); up = np.array([up[q].mean() for q in near]) * smoothstep(826, 802, v[i, 2]); v[i] += core_n[j] * up[:, None]; return v
+    up = np.clip(1.5 - top, 0, 9) * smoothstep(-9, -6, top); up = np.array([up[q].mean() for q in near]) * w[i]; v[i] += core_n[j] * up[:, None]; return v
 
 # ---------- 筋肉: 半分に切る・手首と足首の先を落とす・皮ふの内側へ押し込む ----------
 def prep(k, m):
@@ -257,7 +257,7 @@ def prep(k, m):
     for _ in range(2):
         s = at(Fskin, v); bad = s < 2.4
         if bad.any(): v[bad] += grad(Fskin, v[bad]) * (2.4 - s[bad])[:, None]
-    m.vertices = surface_hand(v) if FORM else v
+    m.vertices = surface_up(k, v) if FORM else v
     return m
 full = {k: prep(k, m) for k, m in parts.items()}
 full = {k: m for k, m in full.items() if m is not None}
@@ -527,7 +527,7 @@ if FORM:   # くぼみの暗さは、代表の姿勢の平均（立ち姿だけ�
         for M in MOVES[::2]:
             a, b = bend(decs.vertices, M, J_, B_), bend(decs.vertices * [-1, 1, 1], M, LEFT[J_], B_); sc = RayMeshIntersector(trimesh.Trimesh(np.vstack([a, b]), np.vstack([decs.faces, decs.faces[:, ::-1] + len(a)]), process=False))
             v = bend(V, M, j, w); n = bend(V + N, M, j, w) - v; out.append(ao(v, n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9), sc))
-        return np.mean(out, 0)
+        a = np.mean(out, 0); return 1 - (1 - a) * (1 - 0.5 * smoothstep(-170, -190, V[:, 0]) * smoothstep(822, 794, V[:, 2]) * smoothstep(0, -12, beyond(*V.T)))   # 手の甲と手のひらは、腱の間を暗くしすぎない（穴に見える）
 else:
     ao_scene = RayMeshIntersector(trimesh.util.concatenate([decs, mirrored(decs)]))
     def shade(V, N): return ao(V, N, ao_scene)

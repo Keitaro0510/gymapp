@@ -42,16 +42,16 @@ const FINGERS: readonly { name: 'idx' | 'mid' | 'rng' | 'lit'; at: readonly [Vec
   { name: 'lit', at: [[0.2298, 0.8121, 0.0628], [0.2257, 0.7825, 0.0784], [0.2227, 0.7662, 0.0916]], bend: [0.63, 0.71, 0.45], shut: 0.08 },
 ];
 /**
- * 親指（付け根・真ん中・先）。at は関節の位置（付け根は、RigFrame の thumb）。loose は、力を抜いて人差し指のわきに添えた形、fist は、棒を握った4本の指を上から押さえる形で、
- * どちらも、1つ手前の骨から見た、休めの姿勢からの回転（軸 × 角度。ラジアン。W。左手）。握り具合が LOOSE までは loose、1 で fist
+ * 親指（付け根・真ん中・先）。at は関節の位置（付け根は、RigFrame の thumb）。loose は、力を抜いて人差し指のわきに添えた形、fist は、棒を握った4本の指を上から押さえる形、flat は、手をついた面に平らに開いた形。
+ * どれも、1つ手前の骨から見た、休めの姿勢からの回転（軸 × 角度。ラジアン。W。左手）。握り具合（close）が FLAT 以下で flat、0 から LOOSE までは loose、1 で fist
  */
-const THUMB: readonly { name: 'thuA' | 'thuB' | 'thuC'; at?: Vec3; loose: Vec3; fist: Vec3 }[] = [
-  { name: 'thuA', loose: [0.082, -0.03, -0.163], fist: [-0.137, -0.279, -0.208] },
-  { name: 'thuB', at: [0.3039, 0.8425, 0.0697], loose: [0.019, 0.018, 0.015], fist: [-0.856, -0.298, 0.197] },
-  { name: 'thuC', at: [0.3151, 0.819, 0.0828], loose: [-0.085, -0.063, -0.09], fist: [0.37, -0.193, -0.796] },
+const THUMB: readonly { name: 'thuA' | 'thuB' | 'thuC'; at?: Vec3; loose: Vec3; fist: Vec3; flat: Vec3 }[] = [
+  { name: 'thuA', loose: [0.082, -0.03, -0.163], fist: [-0.137, -0.279, -0.208], flat: [0.165, 0.103, -0.089] },
+  { name: 'thuB', at: [0.3039, 0.8425, 0.0697], loose: [0.019, 0.018, 0.015], fist: [-0.722, -0.284, 0.108], flat: [0.015, 0.096, 0.158] },
+  { name: 'thuC', at: [0.3151, 0.819, 0.0828], loose: [-0.085, -0.063, -0.09], fist: [0.542, -0.192, -0.935], flat: [-0.086, 0.006, 0.086] },
 ];
 /** FIST は、棒を握ったときの fingB の曲げ（src/forms/rig.ts の FINGER_B）。GATHER は、開いた手でも指を寄せておく分（握ったときの何倍か） */
-const FIST = 83 * Math.PI / 180, LOOSE = 0.3, GATHER = 0.6;
+const FIST = 83 * Math.PI / 180, FLAT = -0.2, LOOSE = 0.3, GATHER = 0.6;
 const digits = new Map<string, Vec3>([...FINGERS.flatMap(f => f.at.map((at, i) => [f.name + 'ABC'[i]!, at] as const)), ...THUMB.flatMap(t => (t.at ? [[t.name, t.at] as const] : []))]);
 /** それぞれの関節の、休めの姿勢での位置（W） */
 export const BONE_REST: readonly Vec3[] = BONES.map((bone, i) => {
@@ -68,6 +68,8 @@ const mul = (a: Q, b: Q): Q => [
 ];
 const inv = (q: Q): Q => [-q[0], -q[1], -q[2], q[3]];
 const about = (axis: Vec3, angle: number): Q => { const s = Math.sin(angle / 2); return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 2)]; };
+const ease = (k: number): number => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
+const mix = ([a, b, c]: Vec3, [x, y, z]: Vec3, k: number): Vec3 => [a + (x - a) * k, b + (y - b) * k, c + (z - c) * k];
 /** 軸 × 角度 で書いた回転 */
 const turnBy = (v: Vec3): Q => { const a = Math.hypot(...v); return a < 1e-6 ? [0, 0, 0, 1] : about([v[0] / a, v[1] / a, v[2] / a], a); };
 /** 回転 q の、k 倍（0〜1）。q の符号のまま（180度をこえる回転は、そのままの向きに回る） */
@@ -150,9 +152,9 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
       const side = about(PALM, shut * Math.max(bendB, GATHER * FIST)), sums = [a * bendA, a * bendA + b * bendB, a * bendA + (b + c) * bendB];
       chain(wrist, hand, place(j.hand), bones.map((bone, i) => ({ bone, q: mul(hand, mine(mul(about(ACROSS, -sums[i]!), side))) })));
     }
-    const k = Math.min(1, Math.max(0, (bendB / FIST - LOOSE) / (1 - LOOSE))), grip = k * k * (3 - 2 * k);
+    const close = bendB / FIST, grip = ease((close - LOOSE) / (1 - LOOSE)), press = ease(close / FLAT);
     let r = hand;
-    const [root0, ...rest] = THUMB.map(({ loose, fist }, i) => ({ bone: thumb + i, q: (r = mul(r, mine(turnBy(add(loose, sub(fist, loose).map(x => x * grip) as [number, number, number]))))) }));
+    const [root0, ...rest] = THUMB.map(({ loose, fist, flat }, i) => ({ bone: thumb + i, q: (r = mul(r, mine(turnBy(mix(mix(loose, fist, grip), flat, press))))) }));
     put(thumb, root0!.q, place(j.thumb));
     chain(thumb, root0!.q, place(j.thumb), rest);
   }
