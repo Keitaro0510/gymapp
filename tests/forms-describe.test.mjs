@@ -17,7 +17,7 @@ test('姿勢の言葉: 始めと終わりで、大きく変わる所だけを言
 });
 
 test('姿勢の言葉: 体を倒して腕を垂らしているだけなら、腕を上げたとは言わない', async () => {
-  assert.doesNotMatch(await words('deadlift'), /腕/);
+  for (const id of ['deadlift', 'romanian-deadlift']) assert.doesNotMatch(await words(id), /腕/, id);
 });
 
 test('姿勢の言葉: かかとは、ほかが動かない種目だけ。背中・腕・動かない種目', async () => {

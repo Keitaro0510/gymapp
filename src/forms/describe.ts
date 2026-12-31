@@ -13,7 +13,7 @@ const bent = (name: string, deg: number): ReturnType<Look> => [[deg], `${name}�
 /** 上腕の向きを、胸から見て言う。真下に垂れていれば、体を倒していても「下ろす」 */
 const arm: Look = (r, s) => {
   const upper = sub(r.pos(`fore${s}`), r.pos(`arm${s}`)), v = qRot(qInv(r.rot('chest')), upper), away = (to: Vec3): number => angleBetween(v, to);
-  const front = away([0, 0, 1]), down = away([0, -1, 0]), hangs = angleBetween(upper, [0, -1, 0]) < 22;
+  const front = away([0, 0, 1]), down = away([0, -1, 0]), hangs = angleBetween(upper, [0, -1, 0]) < 32;
   return [[front, down], hangs ? '腕を下ろす' : front > 114 ? '肘を後ろへ引く' : down < 40 ? '腕を下ろす' : down > 120 ? '腕を頭の上に上げる' : front < 53 ? '腕を前に出す' : '腕を横に広げる'];
 };
 const back: Look = r => { const deg = angleBetween(sub(r.pos('neck'), r.pos('chest')), sub(r.pos('spine1'), r.pos('pelvis'))); return [[deg], `背中を${deg < 25 ? '伸ばす' : '丸める'}`]; };
