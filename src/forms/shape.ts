@@ -1,16 +1,12 @@
 // 体の太さ（three を読まない）。体を球の集まりで表して、当たりの確かめ（check.ts）と、カメラの範囲（camera.ts）に使う
 import { BALL_ROWS } from './balls.ts';
-import { CENTER_JOINTS, REST_AXES, REST_LEFT } from './skeleton.ts';
+import { CENTER_JOINTS } from './skeleton.ts';
 import type { CenterJoint, JointName, Vec3 } from './skeleton.ts';
-import { add, clamp, flip, norm, scale } from './math.ts';
+import { clamp, flip } from './math.ts';
 import type { Rig } from './rig.ts';
 
 /** 皮ふの1点が、どの関節にどれだけ付いて動くか（合計 1） */
 export type Weights = readonly (readonly [JointName, number])[];
-
-/** 手の座標（手首から、指の方 a・親指の側 c・手のひらの面の方 p）の点の、休めの姿勢での位置（左） */
-export const handPoint = (a: number, c: number, p: number): Vec3 =>
-  add(REST_LEFT.hand, add(add(scale(norm(REST_AXES.handAlong), a), scale(norm(REST_AXES.handAcross), c)), scale(norm(REST_AXES.handPalm), p)));
 
 export type BodyPart = 'head' | 'neck' | 'back' | 'waist' | 'hips' | 'upperArm' | 'foreArm' | 'hand' | 'thigh' | 'knee' | 'shin' | 'foot';
 export const PART_LABEL: Readonly<Record<BodyPart, string>> = {

@@ -284,7 +284,7 @@ export function hold(at: Vec3, o: HoldOptions): ArmReach {
 export const armsDown = (o: { out?: number; front?: number; turn?: number; bend?: number; close?: number } = {}): ArmSwing =>
   ({ upper: aim(o.front ?? 0, o.out ?? 10), bend: o.bend ?? 10, toward: [0, 0, 1], turn: o.turn ?? 90, close: o.close ?? 1 });
 /** 手のひらを、体や台の上の点に当てる（握らない）。palm = 手のひらを向ける方、thumb = 親指の側 */
-export const touchAt = (at: Vec3, palm: Vec3, thumb: Vec3, elbow: Vec3): ArmReach => ({ grip: at, palm, thumb, elbow, close: 0.15, r: 0 });
+export const touchAt = (at: Vec3, palm: Vec3, thumb: Vec3, elbow: Vec3): ArmReach => ({ grip: at, palm, thumb, elbow, close: -0.1, r: 0 });
 /** 肘の曲げが bend 度なら 0。曲がりすぎなら負、伸びすぎ・届かないなら正 */
 const straightness = ({ state }: { state: ArmState }, bend: number): number => (state.miss > 0 && state.stretch > 0.9 ? 1 + state.miss : bend - state.bend);
 /**

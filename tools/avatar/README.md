@@ -46,6 +46,7 @@ python -I "$T/soft.py" "$T" "$W/obj" "$W"                                    # 4
 python -I "$T/build.py" "$T" "$W/obj" "$T/bones.txt" "$W/form-mesh" "$W"     # 5. 筋肉・芯・皮ふを作り直し、重みを付ける（2分くらい）
 node "$N/pack.mjs" "$W/form-mesh" "$W/form-body.glb" --rig                   # 6. 量子化と圧縮
 cp "$W/form-body.glb" src/avatar/form-body.glb
+python -I tools/forms/balls.py "$W/form-mesh" "$W/form.npz" "$W/poses.json" > "$W/balls.ts" && mv "$W/balls.ts" src/forms/balls.ts   # 7. 当たりの確かめとカメラが使う、体の太さ
 ```
 
 | ファイル | すること |
@@ -57,8 +58,8 @@ cp "$W/form-body.glb" src/avatar/form-body.glb
 | `soft.py` | 肩のまわりだけ、重みを計算で合わせる。体の中を「弾むが、体積は保つ」素材とみなして、姿勢ごとの形（お手本）を作り、それにいちばん近くなる重みを解く |
 | `build.py`（作業フォルダも渡す） | 「皮ふの外まで、ほかの筋肉にさえぎられずに出られる面」を残す（姿勢が変わっても穴があかない）。くぼみの暗さは、代表の姿勢の平均。筋肉におおわれている芯に、印を付ける。もとのデータでは空洞の、骨盤の底と下腹の中は、丸い詰め物でふさぐ（すき間ごしに、向こう側が透けないように） |
 
-- **関節の位置・補助の関節（`src/avatar/skin.ts`）を変えたら**、1 と、3 から 6 まで（2 は、切れ目を変えたときだけ）。`poses.ts` に姿勢を足しただけなら、1 と、4 から（肩を大きく動かす姿勢でなければ、5 から）でよい
-- **重みの式（`weights.py`）だけを変えたら**、`python -I "$T/weights.py" "$T" "$W/obj" "$W" "$W/form-mesh"` で重みだけを付け直して、6 へ
+- **関節の位置・補助の関節（`src/avatar/skin.ts`）を変えたら**、1 と、3 から 7 まで（2 は、切れ目を変えたときだけ）。`poses.ts` に姿勢を足しただけなら、1 と、4 から（肩を大きく動かす姿勢でなければ、5 から）でよい
+- **重みの式（`weights.py`）だけを変えたら**、`python -I "$T/weights.py" "$T" "$W/obj" "$W" "$W/form-mesh"` で重みだけを付け直して、6 と 7 へ
 
 ### 確かめ方
 

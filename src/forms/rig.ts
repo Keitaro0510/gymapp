@@ -184,11 +184,8 @@ export const REST_OUT = 18;
 /** 足の裏の真ん中から、かかとの後ろ・つま先の先まで */
 export const HALF_FOOT = 0.125;
 
-/** 膝の曲げ → 股関節から足首までの距離、とその逆 */
+/** 膝の曲げ → 股関節から足首までの距離 */
 export const legLength = (bend: number): number => reachOf(LEG, bend);
-export const kneeFor = (distance: number): number => bendFor(LEG, distance);
-/** 肘の曲げ → 肩から手首までの距離 */
-export const armLength = (bend: number): number => reachOf(ARM, bend);
 
 // ---------- 胴 ----------
 

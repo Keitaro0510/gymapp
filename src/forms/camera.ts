@@ -5,7 +5,7 @@ import type { Motion } from './motion.ts';
 import { poseAt } from './motion.ts';
 import { BALLS, skinPoint } from './shape.ts';
 import { placed } from './gear.ts';
-import { add, addScaled, dot, scale, DEG } from './math.ts';
+import { add, dot, scale, DEG } from './math.ts';
 
 export interface CameraSpot { yaw: number; pitch: number; target: Vec3; distance: number }
 
@@ -42,5 +42,3 @@ export function frameMove(at: Motion, view: FormView, aspect: number, fov = 20):
   const half = Math.max((y[1] - y[0]) / 2 / t, (x[1] - x[0]) / 2 / (t * aspect));
   return { yaw: view.yaw, pitch: view.pitch, target, distance: (half * 1.06 + (z[1] - z[0]) * 0.35) / (view.zoom || 1) };
 }
-/** カメラの位置 */
-export const cameraAt = (s: CameraSpot): Vec3 => addScaled(s.target, viewAxes(s.yaw, s.pitch).toCamera, s.distance);
