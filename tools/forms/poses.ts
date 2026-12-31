@@ -3,7 +3,7 @@ import type { Scene } from '../../src/forms/motion.ts';
 import { aim, armsDown, feet, hold, lieOn, stand, dumbbells } from '../../src/forms/motion.ts';
 import { barbell, bench } from '../../src/forms/gear.ts';
 import type { Arm } from '../../src/forms/rig.ts';
-import { REST_AXES, REST_LEFT } from '../../src/forms/skeleton.ts';
+import { REST_LEFT } from '../../src/forms/skeleton.ts';
 import type { Vec3 } from '../../src/forms/skeleton.ts';
 import { sub } from '../../src/forms/math.ts';
 
@@ -24,4 +24,3 @@ export const POSES: Record<string, () => Scene> = {
   '深くしゃがむ': () => ({ ...stand({ width: 0.4, out: 28, bend: 120, lean: 38 }), arms: { upper: aim(80, 8), bend: 10, toward: [0, 1, 0], turn: 90, close: 0 } }),
   '前に倒れる': () => ({ ...stand({ width: 0.26, bend: 20, lean: 80 }), arms: { upper: [0.02, -1, 0], bend: 8, toward: [0, 0, 1], turn: 175, close: 0 } }),
 };
-void REST_AXES;

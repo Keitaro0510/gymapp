@@ -88,7 +88,7 @@ export default defineConfig({
     // 開発サーバーが始めに調べる入口（書かないと、old/ や docs/ の HTML まで調べる）
     entries: ['index.html', 'parts.html', 'demo.html'],
     // あとから読む 3D の道具も、始めに用意しておく。使うときに見つけると、用意をやり直して画面が読み込み直しになる（まっさらな CI で、画面のテストが落ちる）
-    include: ['three', 'three/examples/jsm/loaders/GLTFLoader.js', 'three/examples/jsm/libs/meshopt_decoder.module.js'],
+    include: ['three', 'three/examples/jsm/geometries/RoundedBoxGeometry.js', 'three/examples/jsm/loaders/GLTFLoader.js', 'three/examples/jsm/libs/meshopt_decoder.module.js'],
   },
   server: { host: '127.0.0.1', port, strictPort: true },
   preview: { host: '127.0.0.1', port, strictPort: true },

@@ -1,6 +1,7 @@
 // 種目のフォームの、画面と動きの間の約束（計画のタスク12・13）
 import type { MenuPart } from '../coach/types.ts';
 import type { Muscle } from '../muscles.ts';
+import type { Motion } from './motion.ts';
 
 /** 1回の動きの、時間の割りふり（秒）。始めの姿勢 → 終わりの姿勢（out）→ 止める（hold）→ 戻る（back）→ 止める（rest） */
 export interface FormTempo {
@@ -32,4 +33,15 @@ export interface FormInfo {
   cues: readonly [string, string, string];
   /** よくある間違い（1〜2つ。1つ25字まで） */
   mistakes: readonly string[];
+}
+
+/**
+ * 種目1つ分を、書く側の形（src/forms/list/<部位>.ts に並べる）。
+ * 部位（part・primary・secondary）は、名前（label）から DEFAULT_PARTS（src/muscles.ts）で決まるので書かない
+ */
+export interface FormSource extends Omit<FormInfo, 'part' | 'primary' | 'secondary'> {
+  /** 同じ動きの、別の呼び方。全角と半角・大文字と小文字・空白・中黒の違いは、書かなくても当たる */
+  aliases: readonly string[];
+  /** 動き（moves/<id>.ts）。フォームを開いたときだけ読む */
+  load(): Promise<{ at: Motion }>;
 }

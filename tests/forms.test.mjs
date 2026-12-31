@@ -1,0 +1,88 @@
+// 種目のフォームの一覧と、種目の名前から動きを選ぶ所（src/forms/index.ts）のテスト
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_PARTS } from '../src/muscles.ts';
+import { FORM_LIST, chooseForm, formFor, loadMove } from '../src/forms/index.ts';
+import { ABS } from '../src/forms/list/abs.ts';
+import { ARMS } from '../src/forms/list/arms.ts';
+import { BACK } from '../src/forms/list/back.ts';
+import { CHEST } from '../src/forms/list/chest.ts';
+import { LEGS } from '../src/forms/list/legs.ts';
+import { SHOULDERS } from '../src/forms/list/shoulders.ts';
+
+const LISTS = { chest: CHEST, back: BACK, legs: LEGS, shoulders: SHOULDERS, arms: ARMS, abs: ABS };
+const KEY = 'gym:form-by-ex';
+let map;
+beforeEach(() => {
+  map = new Map();
+  globalThis.localStorage = { getItem: k => map.get(k) ?? null, setItem: (k, v) => { map.set(k, String(v)); }, removeItem: k => { map.delete(k); } };
+});
+
+test('一覧: 名前は標準の種目で、部位のファイルと合っている。文の数と長さも決まりどおり', () => {
+  assert.ok(FORM_LIST.length > 0);
+  assert.equal(new Set(FORM_LIST.map(f => f.id)).size, FORM_LIST.length, 'id が重なっていない');
+  for (const [part, list] of Object.entries(LISTS)) {
+    for (const { id, label } of list) {
+      const f = FORM_LIST.find(x => x.id === id);
+      assert.ok(DEFAULT_PARTS[label], `${label} は、標準の種目の名前（src/muscles.ts の DEFAULT_PARTS）`);
+      assert.equal(f.part, part, `${label} は src/forms/list/${part}.ts に置く`);
+      assert.equal(f.primary, DEFAULT_PARTS[label].primary);
+      assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+      assert.equal(f.cues.length, 3, `${label}: コツは3つ`);
+      assert.ok(f.mistakes.length >= 1 && f.mistakes.length <= 2, `${label}: 間違いは1〜2つ`);
+      for (const line of [...f.cues, ...f.mistakes]) assert.ok(line.length > 0 && line.length <= 25, `${label}: 25字まで「${line}」`);
+      for (const k of ['out', 'back']) assert.ok(f.tempo[k] >= 0.6 && f.tempo[k] <= 4, `${label}: ${k} の長さ`);
+      for (const k of ['hold', 'rest']) assert.ok(f.tempo[k] >= 0 && f.tempo[k] <= 3, `${label}: ${k} の長さ`);
+      assert.ok(Math.abs(f.view.yaw) <= 180 && f.view.pitch >= 0 && f.view.pitch <= 45 && f.view.zoom >= 0.7 && f.view.zoom <= 1.6, `${label}: 見る向き`);
+    }
+  }
+});
+
+test('別の呼び方は、種目どうしでぶつからない', () => {
+  const seen = new Map();
+  for (const { id, label, aliases } of Object.values(LISTS).flat()) {
+    for (const name of [label, ...aliases]) {
+      const key = name.normalize('NFKC').toUpperCase().replace(/[\s・\-_/]/g, '');
+      assert.ok(!seen.has(key), `「${name}」が ${seen.get(key)} と ${id} の両方にある`);
+      seen.set(key, id);
+      assert.equal(formFor(name), id, name);
+    }
+  }
+});
+
+test('名前から選ぶ: 書き方の違いは同じとみなし、知らない名前は null', () => {
+  assert.equal(formFor('バーベルスクワット'), 'squat');
+  assert.equal(formFor('バーベル・スクワット'), 'squat');
+  assert.equal(formFor(' ﾊﾞｰﾍﾞﾙ スクワット '), 'squat');
+  assert.equal(formFor('スクワット'), 'squat');
+  for (const name of ['', 'ゴブレットスクワット', 'スクワットジャンプ', '自分で作った種目', 'constructor', '__proto__']) assert.equal(formFor(name), null, name);
+});
+
+test('自分で選んだ動きを端末に覚える。null で、名前から決める形にもどる', () => {
+  chooseForm('ゴブレットスクワット', 'squat');
+  assert.equal(formFor('ゴブレットスクワット'), 'squat');
+  assert.deepEqual(JSON.parse(map.get(KEY)), { 'ゴブレットスクワット': 'squat' });
+  chooseForm('ゴブレットスクワット', null);
+  assert.equal(formFor('ゴブレットスクワット'), null);
+  assert.deepEqual(JSON.parse(map.get(KEY)), {});
+});
+
+test('端末の値が壊れている・もうない動きを指している・保存できないときも、名前で選べる', () => {
+  for (const broken of ['{', 'null', '3', '"x"', '[]', '{"バーベルスクワット":5}', '{"バーベルスクワット":"no-such-form"}']) {
+    map.set(KEY, broken);
+    assert.equal(formFor('バーベルスクワット'), 'squat', broken);
+  }
+  globalThis.localStorage = { getItem() { throw new Error('使えない'); }, setItem() { throw new Error('使えない'); } };
+  assert.equal(formFor('バーベルスクワット'), 'squat');
+  assert.doesNotThrow(() => chooseForm('バーベルスクワット', 'squat'));
+});
+
+test('動きを読む: 種目の情報と、進み具合から体の置き方を返す関数', async () => {
+  for (const { id } of FORM_LIST) {
+    const move = await loadMove(id);
+    assert.equal(move.info.id, id);
+    assert.equal(typeof move.at, 'function');
+    assert.equal(move.at(0).hips.length, 3);
+  }
+  await assert.rejects(loadMove('no-such-form'), /この動きはありません/);
+});
