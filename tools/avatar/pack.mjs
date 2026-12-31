@@ -24,7 +24,8 @@ for (const name of ['muscles', 'core', 'skin']) {
     .setAttribute('_REG', acc(rd(`${name}.reg`, Uint8Array), 'VEC4'))
     .setAttribute('_WGT', acc(rd(`${name}.wgt`, Uint8Array), 'VEC4', true));
   if (rig === '--rig') p.setAttribute('_JNT', acc(rd(`${name}.jnt`, Uint8Array), 'VEC4')).setAttribute('_BON', acc(rd(`${name}.wts`, Uint8Array), 'VEC4', true))
-    .setAttribute('_GRT', acc(rd(`${name}.grt`, Int8Array), 'VEC4', true)).setAttribute('_GRB', acc(rd(`${name}.grb`, Int8Array), 'VEC4', true));
+    .setAttribute('_GRT', acc(rd(`${name}.grt`, Int8Array), 'VEC4', true)).setAttribute('_GRB', acc(rd(`${name}.grb`, Int8Array), 'VEC4', true))
+    .setAttribute('_FIX', acc(rd(`${name}.fix`, Int8Array), 'VEC4', true)).setAttribute('_FXN', acc(rd(`${name}.fxn`, Int8Array), 'VEC4', true));
   if (name === 'muscles') p.setAttribute('_FIB', acc(rd(`${name}.fib`, Int16Array), 'VEC2'));
   scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(p)));
   tris += idx.length / 3; verts += pos.length / 3;

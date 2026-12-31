@@ -18,6 +18,8 @@ function* sweep() {
     const s = Math.sin(e * Math.PI / 180), k = a * Math.PI / 180;
     yield [`arm${e}/${a}${name}`, { ...POSES.stand, arms: { upper: [s * Math.cos(k), -Math.cos(e * Math.PI / 180), s * Math.sin(k)], bend: 35, toward, turn: 90 } }];
   }
+  // 肘だけを曲げた姿勢（soft.py が、肘の形のお手本を作る）
+  for (const [bend, turn] of [[15, 90], [35, 90], [55, 90], [75, 90], [95, 90], [115, 90], [135, 90], [150, 90], [95, 0], [95, 180], [135, 0], [135, 180]]) yield [`arm肘${bend}/${turn}`, { ...POSES.stand, arms: { upper: [0.25, -1, 0.1], bend, toward: [0, 0, 1], turn } }];
 }
 const table = frame => { const t = boneTable(); fillBones(frame, t); return [...t].map(v => Math.round(v * 1e6) / 1e6); };
 const poses = { rest: table(restFrame()) };

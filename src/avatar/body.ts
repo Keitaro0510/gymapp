@@ -81,6 +81,7 @@ function mirror(g: BufferGeometry, scale: Vector3, offset: Vector3): BufferGeome
       // 左半身は、左の骨に付ける。接線の1つ（_grt）は、鏡で向きが逆になる（skin.ts の bend）
       if (name === '_jnt') for (let i = n * size; i < o.length; i++) o[i] = mirrorBone(o[i]!);
       if (name === '_grt') for (let i = n * size; i < o.length; i++) o[i] = -o[i]!;
+      if (name === '_fix' || name === '_fxn') for (let i = n * size; i < o.length; i += size) { o[i] = -o[i]!; if (name === '_fix' && o[i + 3]) o[i + 3] = mirrorBone(o[i + 3]!); }
       out.setAttribute(name, new BufferAttribute(o, size, a.normalized));
     }
   }
@@ -162,14 +163,14 @@ const bone = (name: string, k = 0): string => `boneAt(${BONES.indexOf(`${name}R`
 const BEND = /* glsl */`
 #ifdef SKINNED
 ${SKIN_GLSL}
-// 腕を肩より上げると、三角筋は付け根で折りこまれて、光がすぱっと切れて見える。そのとき形が大きく変わった所だけは、いまの姿勢での三角筋の真ん中に近いほど光らせて、付け根をまたいでつなぐ
+// 腕を肩より上げると、三角筋は付け根で折りこまれて、光がすぱっと切れて見える。そのときは、いまの姿勢での三角筋の真ん中に近いほど光らせて、付け根をまたいでつなぐ（形が大きく変わった所ほど強く）
 void warm(vec3 at) {
   int o = position.x > 0.0 ? ${BONES.indexOf('clavL') * 2 - BONES.indexOf('clavR') * 2} : 0;
   float up = dot(spin(${bone('arm')}, vec3(0.0, 1.0, 0.0)), spin(${bone('clav')}, vec3(0.0, 1.0, 0.0)));   // 腕を下ろすと 1、真横で 0、真上で −1 の近く
-  float fold = (1.0 - smoothstep(-0.45, 0.1, up)) * (1.0 - smoothstep(0.35, 0.85, open));
+  float fold = (1.0 - smoothstep(-0.45, 0.1, up)) * (1.0 - 0.65 * smoothstep(0.35, 0.85, open));
   for (int i = ${REGIONS.indexOf('delt_front')}; i <= ${REGIONS.indexOf('delt_rear')}; i++) {
-    vec3 d = (at - spin(${bone('sh2')}, uCenter[i] * vec3(-sign(position.x), 1.0, 1.0)) - ${bone('sh2', 1)}.xyz) / 0.055;
-    vTemp = max(vTemp, uLevel[i] * uAim[i][position.x > 0.0 ? 0 : 1] * 1.3 * exp(-dot(d, d)) * fold);
+    vec3 d = (at - spin(${bone('sh2')}, uCenter[i] * vec3(-sign(position.x), 1.0, 1.0)) - ${bone('sh2', 1)}.xyz) / 0.048;
+    vTemp = max(vTemp, uLevel[i] * uAim[i][position.x > 0.0 ? 0 : 1] * 1.1 * exp(-dot(d, d)) * fold);
   }
 }
 #else

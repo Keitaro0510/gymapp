@@ -1,9 +1,11 @@
-# 肩のまわりの重みを、お手本に合わせる（shoulder.npz）。
-# 腕を大きく動かすと、重みを決まった式で配るだけでは、付け根が袋のように垂れたり、首のわきに角が立ったりする。そこで、
+# 肩（shoulder.npz）と肘（elbow.npz）のまわりの、お手本の形と、それに合わせた重み。
+# 腕を大きく動かすと、重みを決まった式で配るだけでは、付け根が袋のように垂れたり、首のわきに角が立ったり、肘の皮ふが浮いたりする。そこで、
 # 1. お手本を作る: 体の中を 6mm の升目に分け、「回ってもよいが、体積は保とうとする」弾む素材とみなし、骨の所だけを動かしたときに、つり合う形を求める
 #    （升目ごとに、いまの変形にいちばん近い回転と体積を保つ形を出す → その形をつないで全体の場所を解く、のくり返し）
-# 2. お手本とのずれが、全部の姿勢を合わせていちばん小さくなる重みを解く。となりの点とのずれの差も小さくする（同じようにずれていれば、面はなめらかに見える）
-# 使い方: python -I soft.py <このフォルダ> <OBJの場所> <作業フォルダ>（poses.mjs の poses.json と、weights.py の field.npz が要る。4分くらい）
+# 2. 肩は、お手本とのずれが、全部の姿勢を合わせていちばん小さくなる重みを解く。となりの点とのずれの差も小さくする（同じようにずれていれば、面はなめらかに見える）
+# 3. 骨4つの重みで作れない分は、weights.py が、補正の形（関節の動きに応じて足す、1つのずれ）として頂点に持たせる
+# 使い方: python -I soft.py <このフォルダ> <OBJの場所> <作業フォルダ>（poses.mjs の poses.json と、weights.py の field.npz が要る。5分くらい）
+#         最後に elbow と書くと、肘だけをやり直す
 import json, os, sys, time
 sys.path.insert(0, sys.argv[1])
 from concurrent.futures import ThreadPoolExecutor
@@ -11,62 +13,75 @@ import numpy as np
 import scipy.sparse as sp
 from weights import ARM, BLADE, TRUNK, Weights, four, graph, lattice, matrices, surface
 from scipy.spatial import cKDTree
-OBJ, D = sys.argv[2:4]; G, H = 3, 6.0; T0 = time.time()
-BONES = ['spine1', 'spine2', 'chest', 'neck', 'head', 'clavR', 'scpR', 'sh1R', 'sh2R', 'sh3R', 'at0R', 'at1R', 'at2R', 'at3R', 'armR', 'elb1R']   # 重みを配り直す関節
-if os.path.exists(D + '/shoulder.npz'): os.remove(D + '/shoulder.npz')
-weights = Weights(OBJ, D); toW = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1) / 1000   # 元の座標（mm）→ 体のデータの座標（m）
+OBJ, D = sys.argv[2:4]; ELBOW = sys.argv[4:] == ['elbow']; G, H = 3, 6.0; T0 = time.time()
+BONES = ['spine1', 'spine2', 'chest', 'neck', 'head', 'clavR', 'scpR', 'sh1R', 'sh2R', 'sh3R', 'at0R', 'at1R', 'at2R', 'at3R', 'armR', 'elb1R']   # 肩で、重みを配り直す関節
+for n in ('elbow',) if ELBOW else ('elbow', 'shoulder'):
+    if os.path.exists(D + f'/{n}.npz'): os.remove(D + f'/{n}.npz')
+weights = Weights(OBJ, D); ix = weights.ix; cells = lattice(weights.F, G)[1:]; log = lambda *a: print(*a, round(time.time() - T0), '秒', flush=True)
+tables = {k: np.array(t).reshape(-1, 8) for k, t in json.load(open(D + '/poses.json'))['poses'].items() if k != 'rest'}
+def only(*names):   # 重みのうち、この関節の分だけを残す（なければ、最初の関節に付ける）
+    def own(p, w): v = np.zeros_like(w); i = [ix[n] for n in names]; v[:, i] = w[:, i]; v[v.sum(1) < 0.05, i[0]] = 1; return v / v.sum(1, keepdims=True)
+    return own
+def trunk(p, w): v = np.zeros_like(w); v[:, :6] = weights.trunk(p); return v
 
-poses = {k: matrices(t) for k, t in json.load(open(D + '/poses.json'))['poses'].items() if k != 'rest'}
+class Soft:
+    """center（mm）のまわり reach mm を、弾む素材の升目にしたもの。bones: 骨の部品・その骨が動く重み・どれだけ固く付くか"""
+    def __init__(self, center, reach, bones, middle=False):
+        P, r, c, ax = cells; far = np.linalg.norm((P - center) * [1, 1, .85], axis=1)
+        comp = sp.csgraph.connected_components(graph(r, c, len(P)), directed=False)[1]; keep = (far < reach) & (comp == np.bincount(comp).argmax())
+        new = -np.ones(len(P), int); new[keep] = np.arange(keep.sum()); m = keep[r] & keep[c]; P, far, r, c, ax = P[keep], far[keep], new[r[m]], new[c[m]], ax[m]; N = len(P)
+        near = graph(r, c, N); deg = np.asarray(near.sum(1)).ravel(); W0 = weights(P); tree = cKDTree(P); goal, hold = W0.copy(), np.zeros((N, 3)); mid = np.abs(P[:, 0]) < H * 0.75
+        if middle: goal[mid] = trunk(P[mid], W0[mid])
+        for ids, own, hard in bones:
+            j = np.unique(np.concatenate([(lambda d, j: j[np.isfinite(d)])(*tree.query(surface(OBJ, i, 6), distance_upper_bound=H * 0.75)) for i in ids])); goal[j] = own(P[j], W0[j]); hold[j] = hard
+        if middle: hold[mid, 0] = 60; hold[(hold[:, 1] == bones[0][2]) & (np.abs(P[:, 0]) < 45) & (P[:, 1] > -90)] = 60   # 正中と背骨は動かさない
+        hold[far > reach - 18] = 60   # 範囲の端は、もとの重みのまま
+        self.P, self.r, self.c, self.ax, self.far, self.near, self.deg, self.W0, self.goal, self.hold, self.N = P, r, c, ax, far, near, deg, W0, goal, hold, N
+        self.X = np.c_[P[:, 0], P[:, 2], -P[:, 1], np.full(N, 1000.)] / 1000; self.diff = []   # 元の座標（mm）→ 体のデータの座標（m）。diff は、軸ごとの、となりとの差（変形の見積もり）
+        for k in range(3):
+            m = ax == k; a, b = r[m], c[m]; o = np.ones(len(a)); n = np.bincount(np.r_[a, b], minlength=N); self.diff.append((sp.diags(1 / np.maximum(n, 1) / H * 1000) @ sp.csr_matrix((np.r_[o, o, -o, -o], (np.r_[a, b, a, b], np.r_[b, b, a, a])), shape=(N, N)), n == 0))
+    def bend(self, t, W): return np.einsum('nb,bij,nj->ni', W, matrices(t), self.X, optimize=True)
+    def shape(self, t):   # 骨の表 t のときの、つり合った形
+        x, to = self.bend(t, self.W0), self.bend(t, self.goal); hold = self.hold; A = 2 * self.deg[:, None] + hold; mul = lambda y: A * y - 2 * (self.near @ y)
+        for _ in range(26):
+            F = np.stack([d @ x for d, _ in self.diff], 2)
+            for k in range(3):   # となりのない向きは、ほかの2つから補う
+                e = self.diff[k][1]; w = np.cross(F[e][:, :, (k + 1) % 3], F[e][:, :, (k + 2) % 3]); F[e, :, k] = w / (np.linalg.norm(w, axis=1, keepdims=True) + 1e-9)
+            U, s, Vt = np.linalg.svd(F); flip = np.sign(np.linalg.det(U) * np.linalg.det(Vt)); U[:, :, 2] *= flip[:, None]; s[:, 2] *= flip
+            q = np.clip(s, 0.15, 3); q = np.clip(q * np.clip(q.prod(1), 0.05, 20)[:, None] ** (-1 / 3), 0.4, 2.5)   # 体積を元どおりにした伸び縮み
+            T = U @ Vt + (U * q[:, None, :]) @ Vt; d = 0.5 * H / 1000 * (T[self.r, :, self.ax] + T[self.c, :, self.ax]); b = hold * to; np.add.at(b, self.c, d); np.add.at(b, self.r, -d)
+            e = b - mul(x); z = e / A; p = z.copy(); rz = (e * z).sum(0)
+            for _ in range(10): Ap = mul(p); a = rz / ((p * Ap).sum(0) + 1e-30); x += a * p; e -= a * Ap; z = e / A; n = (e * z).sum(0); p = z + n / (rz + 1e-30) * p; rz = n
+        return x.astype(np.float32)
+    def shapes(self, tables):
+        with ThreadPoolExecutor(3) as run: return np.stack([*run.map(self.shape, tables)])
+    def save(self, name, poses, made, **more): np.savez(D + f'/{name}.npz', P=self.P, r=self.r, c=self.c, H=H, made=made, names=poses, **more)
 
-# ---------- 升目と、骨の所 ----------
-_, P, r, c, ax = lattice(weights.F, G); S = weights.at['armR']; far = np.linalg.norm((P - S) * [1, 1, .85], axis=1)
-comp = sp.csgraph.connected_components(graph(r, c, len(P)), directed=False)[1]; keep = (far < 268) & (comp == np.bincount(comp).argmax())
-new = -np.ones(len(P), int); new[keep] = np.arange(keep.sum()); m = keep[r] & keep[c]; P, far, r, c, ax = P[keep], far[keep], new[r[m]], new[c[m]], ax[m]; N = len(P)
-near = graph(r, c, N); deg = np.asarray(near.sum(1)).ravel(); W0 = weights(P); tree = cKDTree(P); lab = np.zeros(N, int)
-for ids, k in ((TRUNK, 1), (BLADE[:1], 2), (BLADE[1:], 4), (ARM[:1], 3)):   # 胴・鎖骨・肩甲骨・上腕骨
-    for i in ids: d, j = tree.query(surface(OBJ, i, 6), distance_upper_bound=H * 0.75); lab[j[np.isfinite(d)]] = k
-goal = W0.copy(); trunk = (lab == 1) | (np.abs(P[:, 0]) < H * 0.75); goal[trunk] = 0; goal[trunk, :6] = weights.trunk(P[trunk]); 
-for k, bone in ((2, 'clavR'), (4, 'scpR')): goal[lab == k] = 0; goal[lab == k, weights.ix[bone]] = 1
-hold = np.zeros((N, 3)); hold[lab == 1] = 3; hold[(lab == 2) | (lab == 4)] = 12; hold[lab == 3] = 60   # 骨にどれだけ固く付くか（あばらと肩甲骨は、少しすべる）
-hold[np.abs(P[:, 0]) < H * 0.75, 0] = 60; hold[(lab == 1) & (np.abs(P[:, 0]) < 45) & (P[:, 1] > -90)] = 60; hold[far > 250] = 60   # 正中・背骨・範囲の端は動かさない
-X = np.c_[toW(P), np.ones(N)]; bend = lambda M, W: np.einsum('nb,bij,nj->ni', W, M, X, optimize=True)
-
-# ---------- お手本 ----------
-diff = []   # 軸ごとの、となりとの差（変形の見積もり）
-for k in range(3):
-    m = ax == k; a, b = r[m], c[m]; o = np.ones(len(a)); n = np.bincount(np.r_[a, b], minlength=N); diff.append((sp.diags(1 / np.maximum(n, 1) / H * 1000) @ sp.csr_matrix((np.r_[o, o, -o, -o], (np.r_[a, b, a, b], np.r_[b, b, a, a])), shape=(N, N)), n == 0))
-def shape(M):
-    x, to = bend(M, W0), bend(M, goal); A = 2 * deg[:, None] + hold; mul = lambda y: A * y - 2 * (near @ y); prev = None
-    for _ in range(26):
-        F = np.stack([d @ x for d, _ in diff], 2)
-        for k in range(3):   # となりのない向きは、ほかの2つから補う
-            e = diff[k][1]; w = np.cross(F[e][:, :, (k + 1) % 3], F[e][:, :, (k + 2) % 3]); F[e, :, k] = w / (np.linalg.norm(w, axis=1, keepdims=True) + 1e-9)
-        U, s, Vt = np.linalg.svd(F); flip = np.sign(np.linalg.det(U) * np.linalg.det(Vt)); U[:, :, 2] *= flip[:, None]; s[:, 2] *= flip
-        q = np.clip(s, 0.15, 3); q = np.clip(q * np.clip(q.prod(1), 0.05, 20)[:, None] ** (-1 / 3), 0.4, 2.5)   # 体積を元どおりにした伸び縮み
-        T = U @ Vt + (U * q[:, None, :]) @ Vt; d = 0.5 * H / 1000 * (T[r, :, ax] + T[c, :, ax]); b = hold * to; np.add.at(b, c, d); np.add.at(b, r, -d)
-        e = b - mul(x); z = e / A; p = z.copy(); rz = (e * z).sum(0)
-        for _ in range(10): Ap = mul(p); a = rz / ((p * Ap).sum(0) + 1e-30); x += a * p; e -= a * Ap; z = e / A; n = (e * z).sum(0); p = z + n / (rz + 1e-30) * p; rz = n
-    return x
-def errors(M):   # 関節ごとの「その関節だけに付いたときの、お手本からのずれ」（mm）。重みを掛けて足すと、全体のずれになる
-    return ((np.einsum('bij,nj->nbi', M[[weights.ix[b] for b in BONES]], X) - shape(M)[:, None]) * 1000).astype(np.float32)
-E = C = 0   # ずれどうしの積の、姿勢の平均。E は同じ点どうし、C はとなりの点と
-with ThreadPoolExecutor(3) as run:
-    for e in run.map(errors, poses.values()): E = E + np.einsum('nbi,nci->nbc', e, e) / len(poses); C = C + np.einsum('ebi,eci->ebc', e[r], e[c]) / len(poses)
-print('お手本', len(poses), '姿勢', N, '点', round(time.time() - T0), '秒', flush=True)
-
-# ---------- 重み（0以上・合計1・4つまで）: ずれの2乗 ＋ MU × となりとのずれの差の2乗 ＋ STAY × もとの重みとの差の2乗 を、いちばん小さく ----------
+# ---------- 肩の重み（0以上・合計1・4つまで）: ずれの2乗 ＋ MU × となりとのずれの差の2乗 ＋ STAY × もとの重みとの差の2乗 を、いちばん小さく ----------
 MU, STAY, nb = 30.0, 2.0, len(BONES)
 def simplex(v): u = -np.sort(-v, 1); s = np.cumsum(u, 1) - 1; k = (u - s / np.arange(1, v.shape[1] + 1) > 0).sum(1); return np.maximum(v - (s[np.arange(len(v)), k - 1] / k)[:, None], 0)
-B = W0[:, [weights.ix[b] for b in BONES]]; B /= np.maximum(B.sum(1, keepdims=True), 1e-6); size = lambda w: np.sqrt(np.maximum(np.einsum('ni,nij,nj->n', w, E, w), 0))
-i, j = np.r_[r, c], np.r_[c, r]; o = np.lexsort((j, i)); beside = sp.bsr_matrix((np.concatenate([C, C.transpose(0, 2, 1)])[o], j[o], np.r_[0, np.cumsum(np.bincount(i, minlength=N))]), shape=(N * nb, N * nb))
-A = (1 + MU * deg)[:, None, None] * E; rho = 0.05 * np.einsum('nii->n', A)[:, None] / nb + 1
-def solve(w, u, times, drop=0):   # drop: 0 に近づけたい関節への重し
-    inv = np.linalg.inv(A + np.eye(nb) * (STAY + rho + drop)[:, None]).astype(np.float32)
-    for _ in range(times): x = np.einsum('nij,nj->ni', inv, (MU * (beside @ w.ravel()).reshape(N, nb) + STAY * B + rho * (w - u)).astype(np.float32)); w = simplex(x + u); u = np.clip(u + x - w, -.5, .5)
-    return w, u
-w, u = solve(B, np.zeros_like(B), 300); mean = sp.diags(1 / (deg + 1)) @ (near + sp.identity(N))
-for a in (.2, .6, 2, 6, 20, 60, 200):   # 4つに絞る。点ごとに選ぶと、となりと組が変わる所で面が乱れるので、まわりの平均で大きい4つを選んで、残りを少しずつ 0 へ
-    q = mean @ (mean @ (mean @ w)); w, u = solve(w, u, 40, np.where(np.argsort(np.argsort(-q, 1), 1) < 4, 0, a * rho))
-w = four(w); print('お手本とのずれ（mm。平均・95%点）: 合わせる前と後', *[f'{size(q).mean():.2f}・{np.percentile(size(q), 95):.1f}' for q in (B, w)])
-fade = np.clip((248 - far) / 40, 0, 1)[:, None]; dW = np.zeros_like(W0); dW[:, [weights.ix[b] for b in BONES]] = w; dW = (dW - W0) * fade * fade * (3 - 2 * fade)
-np.savez(D + '/shoulder.npz', P=P, r=r, c=c, H=H, dW=dW.astype(np.float32), bones=list(weights.ix)); print(round(time.time() - T0), '秒')
+def fit(b, tables, made, B):   # B: もとの重み
+    N, r, c = b.N, b.r, b.c; E = C = 0; n = len(tables)   # ずれどうしの積の、姿勢の平均。E は同じ点どうし、C はとなりの点と
+    for t, x in zip(tables, made):   # e: 関節ごとの「その関節だけに付いたときの、お手本からのずれ」（mm）。重みを掛けて足すと、全体のずれになる
+        e = ((np.einsum('bij,nj->nbi', matrices(t)[[ix[k] for k in BONES]], b.X) - x[:, None]) * 1000).astype(np.float32); E = E + np.einsum('nbi,nci->nbc', e, e) / n; C = C + np.einsum('ebi,eci->ebc', e[r], e[c]) / n
+    i, j = np.r_[r, c], np.r_[c, r]; o = np.lexsort((j, i)); beside = sp.bsr_matrix((np.concatenate([C, C.transpose(0, 2, 1)])[o], j[o], np.r_[0, np.cumsum(np.bincount(i, minlength=N))]), shape=(N * nb, N * nb))
+    A = (1 + MU * b.deg)[:, None, None] * E; rho = 0.05 * np.einsum('nii->n', A)[:, None] / nb + 1; size = lambda w: np.sqrt(np.maximum(np.einsum('ni,nij,nj->n', w, E, w), 0))
+    def solve(w, u, times, drop=0):   # drop: 0 に近づけたい関節への重し
+        inv = np.linalg.inv(A + np.eye(nb) * (STAY + rho + drop)[:, None]).astype(np.float32)
+        for _ in range(times): x = np.einsum('nij,nj->ni', inv, (MU * (beside @ w.ravel()).reshape(N, nb) + STAY * B + rho * (w - u)).astype(np.float32)); w = simplex(x + u); u = np.clip(u + x - w, -.5, .5)
+        return w, u
+    w, u = solve(B, np.zeros_like(B), 300); mean = sp.diags(1 / (b.deg + 1)) @ (b.near + sp.identity(N))
+    for a in (.2, .6, 2, 6, 20, 60, 200):   # 4つに絞る。点ごとに選ぶと、となりと組が変わる所で面が乱れるので、まわりの平均で大きい4つを選んで、残りを少しずつ 0 へ
+        q = mean @ (mean @ (mean @ w)); w, u = solve(w, u, 40, np.where(np.argsort(np.argsort(-q, 1), 1) < 4, 0, a * rho))
+    w = four(w); log('お手本とのずれ（mm。平均・95%点）: 合わせる前と後', *[f'{size(q).mean():.2f}・{np.percentile(size(q), 95):.1f}' for q in (B, w)]); return w
+
+if not ELBOW:
+    use = [k for k in tables if '肘' not in k]; ts = [tables[k] for k in use]
+    b = Soft(weights.at['armR'], 268, ((TRUNK, trunk, 3), (BLADE[:1], only('clavR'), 12), (BLADE[1:], only('scpR'), 12), (ARM[:1], lambda p, w: w, 60)), True)   # 胴・鎖骨・肩甲骨・上腕骨。あばらと肩甲骨は、少しすべる
+    made = b.shapes(ts); log('肩のお手本', len(use), '姿勢', b.N, '点')
+    i = [ix[k] for k in BONES]; B = b.W0[:, i]; B /= np.maximum(B.sum(1, keepdims=True), 1e-6); w = fit(b, ts, made, B)
+    fade = np.clip((248 - b.far) / 40, 0, 1)[:, None]; dW = np.zeros_like(b.W0); dW[:, i] = w; dW = (dW - b.W0) * fade * fade * (3 - 2 * fade); b.save('shoulder', use, made, dW=dW.astype(np.float32), bones=list(ix))
+    weights = Weights(OBJ, D)
+use = [k for k in tables if '肘' in k]; at = [f'at{k}R' for k in range(4)]; tw = ['tw1R', 'tw2R', 'tw3R', 'wr1R']
+b = Soft(weights.at['foreR'], 150, ((ARM[:1], only('armR', *at), 60), (ARM[1:3], only('foreR', *tw), 60)))   # 上腕骨・前腕の2本
+b.save('elbow', use, b.shapes([tables[k] for k in use])); log('肘のお手本', len(use), '姿勢', b.N, '点')

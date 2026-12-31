@@ -94,7 +94,16 @@ const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const unit = (v: Vec3): Vec3 => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
 const ACROSS = unit(REST_AXES.handAcross), PALM = unit(REST_AXES.handPalm);
 
-/** 関節ごとに、回転（x,y,z,w）と移動（x,y,z,0）の8つずつ。体のデータの点 v は、回転(v)＋移動 に動く（結果は W）。幅が 関節の数 × 2 の、浮動小数点のテクスチャとして渡す */
+/**
+ * 補正の形の、腕の上がりによる効き具合（0〜1）。out・up・ahead は、鎖骨から見た上腕の向き（外・上・前が＋）。
+ * 姿勢ごとに、お手本（tools/avatar/soft.py）にいちばん近くなる強さを求めて、式に当てはめた。真下で 0、いっぱいに上げて 1。体の後ろや内側へ引くと弱まる
+ */
+const raised = (out: number, up: number, ahead: number): number => Math.min(1.1, Math.max(0, 0.57 * (1 + up) - 0.27 * Math.max(0, -ahead) - 0.22 * Math.max(0, -out)));
+
+/** 肘の補正の形は、休めの姿勢からの曲げの角度に比例して効かせる。この角度（ラジアン）で 1 */
+const FOLD = (130 * Math.PI) / 180;
+
+/** 関節ごとに、回転（x,y,z,w）と移動（x,y,z,補正の形の効き具合）の8つずつ。体のデータの点 v は、回転(v)＋移動 に動く（結果は W）。幅が 関節の数 × 2 の、浮動小数点のテクスチャとして渡す */
 export const boneTable = (): Float32Array => new Float32Array(BONES.length * 8);
 
 const plain = [...CENTER_JOINTS, ...(['R', 'L'] as const).flatMap(s => (['clav', 'arm', 'fore', 'hand', 'thigh', 'shin', 'foot', 'toes'] as const).map(n => `${n}${s}` as const))].map(n => ({ from: J.get(n)!, to: B.get(n)! }));
@@ -109,7 +118,7 @@ const sides = (['R', 'L'] as const).map(s => {
     j: { clav: j('clav'), arm: j('arm'), fore: j('fore'), twist: j('twist'), hand: j('hand'), thigh: j('thigh'), shin: j('shin'), fingA: j('fingA'), fingB: j('fingB'), thumb: j('thumb') },
     mine: (q: Q): Q => (s === 'R' ? flip(q) : q),
     clav: b('clav'), scp: b('scp'), sh: [b('sh1'), b('sh2'), b('sh3')], at: [b('at0'), b('at1'), b('at2'), b('at3')], elb: [b('elb1'), b('elb2'), b('elb3')], tw: [b('tw1'), b('tw2'), b('tw3'), b('wr1')], wr2: b('wr2'), hip: [b('hip1'), b('hip2'), b('hip3')], kne: [b('kne1'), b('kne2'), b('kne3')],
-    fingers: FINGERS.map(f => ({ ...f, bones: [b(`${f.name}A`), b(`${f.name}B`), b(`${f.name}C`)] })), wrist: b('hand'), thumb: b('thuA'),
+    fingers: FINGERS.map(f => ({ ...f, bones: [b(`${f.name}A`), b(`${f.name}B`), b(`${f.name}C`)] })), wrist: b('hand'), thumb: b('thuA'), elbow: b('fore'),
   };
 });
 const PELVIS = J.get('pelvis')!, CHEST = J.get('chest')!;
@@ -127,16 +136,19 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
   };
   for (const { from, to } of plain) put(to, turn(from), place(from));
   const chest = turn(CHEST);
-  for (const { j, bone, out: ahead, raise, blade, axis, clav: root, scp, sh, at, elb, tw, wr2, hip, kne, fingers, wrist, thumb, mine } of sides) {
+  for (const { j, bone, out: ahead, raise, blade, axis, clav: root, scp, sh, at, elb, tw, wr2, hip, kne, fingers, wrist, thumb, elbow, mine } of sides) {
     const clav = turn(j.clav), arm = turn(j.arm), fore = turn(j.fore), hand = turn(j.hand), pelvis = turn(PELVIS), thigh = turn(j.thigh), shin = turn(j.shin);
     const between = (bones: readonly number[], a: Q, rel: Q, from: number): void => bones.forEach((bone, i) => put(bone, mul(a, part(rel, (i + 1) / 4)), place(from)));
     // 上腕: 鎖骨から見た回転を、骨の向きを変える分（swing）と、骨の軸まわりのひねり（roll）に分ける
-    const rel = mul(inv(clav), arm), swing = mul(arc(ahead, rot(rel, bone)), raise), roll = angleOf(near(mul(inv(swing), rel)), bone);
+    const rel = mul(inv(clav), arm), way = rot(rel, bone), swing = mul(arc(ahead, way), raise), roll = angleOf(near(mul(inv(swing), rel)), bone);
     between(sh, clav, swing, j.arm);
     at.forEach((k, i) => put(k, mul(mul(clav, swing), about(bone, (roll * i) / 4)), place(j.arm)));
     const lifted = Math.acos(Math.min(1, Math.max(-1, -rot(mul(inv(chest), arm), bone)[1]))) * 180 / Math.PI;
     put(scp, mul(clav, about(blade, bladeTurn(lifted))), place(j.arm));
-    between(elb, arm, near(mul(inv(arm), fore)), j.fore);
+    out[root * 8 + 7] = raised(way[0] * Math.sign(ahead[0]), way[1], way[2]);
+    const bent = near(mul(inv(arm), fore));
+    between(elb, arm, bent, j.fore);
+    out[elbow * 8 + 7] = Math.min(1.1, 2 * Math.acos(Math.min(1, bent[3])) / FOLD);
     between(hip, pelvis, near(mul(inv(pelvis), thigh)), j.thigh);
     between(kne, thigh, near(mul(inv(thigh), shin)), j.shin);
     // 前腕のひねり。手までの分は180度をこえることがあるので、半分だけひねった twist から数える
@@ -163,13 +175,18 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
 
 /** _GRT・_GRB が 1 のときの、重みの変わり方（1m あたり。値は平方根で入っている）。tools/avatar/weights.py の GRAD と同じ */
 export const GRAD = 160;
+/** _FIX が 1 のときの、補正の形のずれ（m）。tools/avatar/weights.py の FIX と同じ */
+export const FIX = 0.127;
 
 /**
  * 頂点シェーダーの、曲げる部分。bend(点, 法線) を呼ぶと、休めの姿勢の点が、いまの形の W の点になる。
  * わきや股のように大きく伸びる所では、法線を骨と一緒に回すだけだと、面の向きとずれて不自然に光る。
  * そこで、面に沿った2つの向き（接線）が、重みの変わり方（_grt・_grb）も入れてどう動くかを計算し、その2つから法線を作る。
  * 深いしわの奥は、面がつぶれたり裏返ったりして向きが乱れるので、骨と一緒に回した法線を少し混ぜる。
- * open は、面のつぶれぐあい。休めの姿勢のままなら 1、しわの奥や、片方へだけ強く引き伸ばされた所ほど 0 に近い
+ * open は、面のつぶれぐあい。休めの姿勢のままなら 1、しわの奥や、片方へだけ強く引き伸ばされた所ほど 0 に近い。
+ *
+ * 骨4つの重みだけでは、腕を大きく上げた肩や、深く曲げた肘の形は作れない（ひだ・ちぎれた縁・皮ふのふくらみが残る）。そこで、お手本とのずれ（_fix）と、
+ * お手本の法線（_fxn）とを持っておき、関節の動きに応じて（表の移動の w が 0〜1）足す。どちらも、骨の回転を重みで混ぜた向きから見たもの
  */
 export const SKIN_GLSL = /* glsl */`
 uniform highp sampler2D uBone;   // 関節の表。uniform の配列にすると、頂点シェーダーに渡せる数（少ない端末で vec4 256個）を超える
@@ -177,6 +194,8 @@ attribute vec4 _jnt;
 attribute vec4 _bon;
 attribute vec4 _grt;
 attribute vec4 _grb;
+attribute vec4 _fix;   // w は、効き具合を持つ関節の番号（0 は、補正なし）
+attribute vec4 _fxn;   // 休めの法線からの差（÷4）。w は、どこまでお手本に寄せるか（0〜7）× 4 ＋ お手本での open（0〜3）
 float open = 1.0;
 vec4 boneAt(int i) { return texelFetch(uBone, ivec2(i, 0), 0); }
 vec3 spin(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
@@ -184,17 +203,26 @@ void bend(inout vec3 p, inout vec3 n) {
   float s = n.z >= 0.0 ? 1.0 : -1.0, k = -1.0 / (s + n.z), m = n.x * n.y * k;
   vec3 t = vec3(1.0 + s * n.x * n.x * k, s * m, -s * n.x), b = vec3(m, s + n.y * n.y * k, -n.y);
   vec3 x[4], at = vec3(0.0), tt = vec3(0.0), bb = vec3(0.0), nn = vec3(0.0);
+  vec3 own = n;
+  vec4 first = boneAt(int(_jnt.x + 0.5) * 2), turn = vec4(0.0);
   for (int i = 0; i < 4; i++) {
     int j = int(_jnt[i] + 0.5) * 2;
     vec4 q = boneAt(j);
     float w = _bon[i];
     x[i] = spin(q, p) + boneAt(j + 1).xyz;
-    at += w * x[i]; tt += w * spin(q, t); bb += w * spin(q, b); nn += w * spin(q, n);
+    at += w * x[i]; tt += w * spin(q, t); bb += w * spin(q, b); nn += w * spin(q, n); turn += (dot(q, first) < 0.0 ? -w : w) * q;
   }
   vec4 gt = _grt * abs(_grt) * ${GRAD.toFixed(1)}, gb = _grb * abs(_grb) * ${GRAD.toFixed(1)};
   for (int i = 0; i < 4; i++) { vec3 d = x[i] - at; tt += gt[i] * d; bb += gb[i] * d; }
   vec3 c = cross(tt, bb);
   open = length(c) / max(1.0, max(dot(tt, tt), dot(bb, bb)));
   p = at; n = normalize(c + 0.35 * nn);
+  float on = boneAt(int(_fix.w * 127.0 + 0.5) * 2 + 1).w;
+  if (on > 0.0) {
+    turn = normalize(turn); p += spin(turn, _fix.xyz) * ${FIX.toFixed(3)} * on;
+    // 法線のほうは、効き具合の2乗で寄せる。腕を半分だけ上げたときに、いっぱいに上げたときのしわの向きが、線になって見えないように
+    int kept = int(_fxn.w * 127.0 + 0.5); on = min(on * on, 1.0) * float(kept / 4) / 7.0;
+    n = normalize(mix(n, spin(turn, normalize(own + 4.0 * _fxn.xyz)), on)); open = mix(open, float(kept % 4) / 3.0, on);
+  }
 }
 `;

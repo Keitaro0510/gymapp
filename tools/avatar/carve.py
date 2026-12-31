@@ -33,10 +33,17 @@ def distance(V, T, F, near):
     for a in np.where(axes[0] > 8.5)[0]: F[a] = F[int(round((-axes[0][a] - lo[0]) / h))]   # 正中の向こう側は、鏡
     return F.astype(np.float32)
 skin = distance(S['V'], S['T'], F, 7.0); log('もとの皮ふまでの距離')
-
-# ---------- 切れ目 ----------
 X, Y, Z = np.meshgrid(*axes, indexing='ij', sparse=True)
 def smin(a, b, k): t = np.maximum(k - np.abs(a - b), 0); return np.minimum(a, b) - t * t / (4 * k)   # なめらかにつなぐ min
+
+# ---------- 皮ふの厚み: もとの皮ふは、二の腕の後ろと肘で 20mm 以上、肩の後ろで 30mm 以上、筋肉と骨から離れている（動かすと、中の空いた袋に見える）。
+# 中身（筋肉と骨）をなめらかにした形から、腕は 10mm、肩の後ろと背中の上は 16mm までに寄せる ----------
+def along(a, b): a, b = np.array(a, float), np.array(b, float); d = b - a; return ((X - a[0]) * d[0] + (Y - a[1]) * d[1] + (Z - a[2]) * d[2]) / (d @ d)
+SHOULDER, ELBOW, WRIST = (-164, -76, 1315), (-209, -68, 1040), (-261, -117, 807); inner, loose = np.load(D + '/vox.npz')['b'].astype(np.float32), skin
+back = ss(960, 1080, Z) * ss(1420, 1360, Z) * ss(-95, -65, Y) * ss(-40, -80, X); skin = smin(skin, ndi.gaussian_filter(inner, 5) + 16 + 60 * (1 - back), 12)
+arm = ss(.30, .55, along(SHOULDER, ELBOW)) * ss(.95, .70, along(ELBOW, WRIST)) * ss(-140, -165, X); skin = smin(skin, ndi.gaussian_filter(inner, 2) + 10 + 60 * (1 - arm), 8).astype(np.float32); del inner, back, arm
+
+# ---------- 切れ目 ----------
 limb = ss(20, 60, Z) * (1 - ss(1385, 1420, Z)) * (1 - ss(860, 800, Z) * ss(-165, -180, X))   # 手・足・顔のほかは、細かいでこぼこをならす
 Q = np.where(np.abs(skin) < 9, ndi.gaussian_filter(skin, 0.6) * (1 - limb) + ndi.gaussian_filter(skin, 1.6) * limb, skin)
 def box(a, b): i, j = (((np.array(p) - lo) / h).astype(int) for p in (a, b)); s = tuple(map(slice, i, j + 1)); return s, np.meshgrid(*[axes[k][s[k]] for k in range(3)], indexing='ij')
@@ -62,7 +69,8 @@ move = (d < 62) & (V[:, 2] > 640) & (V[:, 2] < 1345); edge = 1 - ss(14, 40, d)
 width = np.where(V[:, 2] > 900, np.interp(V[:, 2], [1190, 1235], [22, 9]), 10) * edge + np.where(e > 2.5, 5, 0.6) * (1 - edge)   # ならす幅（mm）
 E = m.edges_unique; A = sp.csr_matrix((np.ones(2 * len(E)), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(n, n)); L = sp.identity(n, format='csr') - sp.diags(1 / np.asarray(A.sum(1)).ravel()) @ A; LL = (L.T @ L).tocsr()
 a = 1 / np.maximum(width / 1.75, .3) ** 4; I, B = np.where(move)[0], np.where(~move)[0]; V[I] = spl.splu((LL[I][:, I] + sp.diags(a[I])).tocsc()).solve(a[I][:, None] * V[I] - LL[I][:, B] @ V[B]); m.vertices = V
+e = at_field(skin, V); fold = V[(e > 1.5) & (e < 8) & (V[:, 2] > 1040) & (V[:, 2] < 1262) & (V[:, 0] < -90)]   # わきの切れ目のふち（build.py が、縁の光を弱める）
 m = trimesh.intersections.slice_mesh_plane(m, plane_normal=(-1, 0, 0), plane_origin=(0, 0, 0), cap=False); m.merge_vertices(digits_vertex=3); m.update_faces(m.nondegenerate_faces()); m.remove_unreferenced_vertices(); log('張り直し', len(m.faces))
-V, T = np.asarray(m.vertices), np.asarray(m.faces)
+V, T = np.asarray(m.vertices), np.asarray(m.faces); wall = V + m.vertex_normals * np.clip(at_field(loose, V) - at_field(skin, V), 0, 40)[:, None]   # 寄せる前の皮ふ（build.py が、外から見える面を選ぶのに使う）
 Q = distance(np.vstack([V, V * [-1, 1, 1]]), np.vstack([T, T[:, ::-1] + len(V)]), Q.astype(np.float32), 11.0)
-np.savez(D + '/form.npz', F=Q, V=V.astype(np.float32), T=T.astype(np.int32)); log('できた')
+np.savez(D + '/form.npz', F=Q, V=V.astype(np.float32), T=T.astype(np.int32), wall=wall.astype(np.float32), fold=fold.astype(np.float32)); log('できた')

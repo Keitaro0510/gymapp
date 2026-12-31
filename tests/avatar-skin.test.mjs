@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { BONES, BONE_REST, GRAD, boneTable, fillBones, mirrorBone } from '../src/avatar/skin.ts';
+import { BONES, BONE_REST, FIX, GRAD, boneTable, fillBones, mirrorBone } from '../src/avatar/skin.ts';
+import { FORM_LIST, loadMove } from '../src/forms/index.ts';
+import { poseAt } from '../src/forms/motion.ts';
 import { restFrame, solve } from '../src/forms/rig.ts';
 import { JOINTS, MODEL_OFFSET, restOf } from '../src/forms/skeleton.ts';
 
@@ -44,6 +46,47 @@ test('腕を真上から後ろまで動かしても、補助の関節が裏返�
     if (before) for (const bone of ['sh1L', 'sh2L', 'sh3L', 'sh1R', 'sh2R', 'sh3R']) near(moved(t, BONES.indexOf(bone), [0.16, 1.2, 0]), moved(before, BONES.indexOf(bone), [0.16, 1.2, 0]), 0.02, `${bone} ${e}度`);
     before = t;
   }
+});
+
+/** 表の i 番の関節が、休めの向き v をどこへ向けるか */
+const facing = (t, i, v) => { const a = moved(t, i, v), b = moved(t, i, [0, 0, 0]); return a.map((x, k) => x - b[k]); };
+/** 向き a から b への、軸 n のまわりの角度（度） */
+function around(a, b, n) {
+  const dot = (p, q) => p.reduce((s, x, i) => s + x * q[i], 0), flat = v => { const d = dot(v, n); return v.map((x, i) => x - d * n[i]); }, p = flat(a), q = flat(b);
+  return (Math.atan2(dot([p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], n), dot(p, q)) * 180) / Math.PI;
+}
+
+test('上腕のひねりは、肩で 0、肘へ向かって 1/4 ずつ増える。三角筋の付け根は回らない', () => {
+  // 腕を下ろして、肘を曲げた前腕を、前（ひねりなしに近い）と、体の内側へ向ける
+  const pose = toward => tableOf(solve({ ...stand, arms: { upper: [0.1, -1, 0], bend: 90, toward, turn: 90 } }).frame), front = pose([0, 0, 1]), inside = pose([-1, 0, 0.05]);
+  const i = n => BONES.indexOf(n), bone = restOf('foreL').map((v, k) => v - restOf('armL')[k]), l = Math.hypot(...bone), axis = facing(front, i('armL'), bone.map(v => v / l));
+  const turned = ['at0L', 'at1L', 'at2L', 'at3L', 'armL'].map(n => around(facing(front, i(n), [0, 0, 1]), facing(inside, i(n), [0, 0, 1]), axis));
+  assert.ok(Math.abs(turned[4]) > 75, `腕の全体のひねり ${turned[4]}`);
+  turned.forEach((v, k) => assert.ok(Math.abs(v - (turned[4] * k) / 4) < 1.5, `at${k}: ${turned}`));
+  for (const n of ['sh1L', 'sh2L', 'sh3L']) assert.ok(Math.abs(around(facing(front, i(n), [0, 0, 1]), facing(inside, i(n), [0, 0, 1]), axis)) < 2, n);
+});
+
+test('どの種目でも、動きの途中で、肩と上腕の補助の関節がくるっと回らない', async () => {
+  const names = ['scp', 'sh1', 'sh2', 'sh3', 'at0', 'at1', 'at2', 'at3', 'arm'].flatMap(n => [`${n}L`, `${n}R`]), ids = names.map(n => BONES.indexOf(n));
+  for (const { id } of FORM_LIST) {
+    const { at } = await loadMove(id);
+    let before = null;
+    for (let u = 0; u <= 1.0001; u += 0.02) {
+      const t = tableOf(poseAt(at, Math.min(1, u)).rig.frame), now = ids.map(i => [...facing(t, i, [0, 0, 1]), ...facing(t, i, [1, 0, 0])]);
+      if (before) now.forEach((v, k) => assert.ok(Math.hypot(...v.map((x, j) => x - before[k][j])) < 0.25, `${id} ${names[k]} u=${u.toFixed(2)}`));
+      before = now;
+    }
+  }
+});
+
+test('補正の形の効き具合: 休めの姿勢で 0、腕をいっぱいに上げると 1 くらい、肘は曲げの角度に比例する', () => {
+  const on = (pose, name) => tableOf(pose)[BONES.indexOf(name) * 8 + 7], arms = a => solve({ ...stand, arms: { toward: [0, 0, 1], turn: 90, bend: 20, ...a } }).frame;
+  assert.ok(on(restFrame(), 'clavL') < 0.06 && on(restFrame(), 'foreL') < 0.01);
+  assert.ok(on(arms({ upper: [0.15, 1, 0.1] }), 'clavR') > 0.9);
+  assert.ok(on(arms({ upper: [0.1, -1, -1] }), 'clavR') < 0.05, '腕を後ろへ引くときは、使わない');
+  const bent = [60, 100, 140].map(bend => on(arms({ upper: [0.1, -1, 0], bend }), 'foreL'));
+  assert.ok(bent[0] > 0.3 && bent[0] < bent[1] && bent[1] < bent[2] && bent[2] <= 1.1, `${bent}`);
+  tableOf(arms({ upper: [0.15, 1, 0.1], bend: 120 })).forEach((v, k) => { if (k % 8 === 7 && !['clavL', 'clavR', 'foreL', 'foreR'].includes(BONES[(k - 7) / 8])) assert.equal(v, 0, BONES[(k - 7) / 8]); });
 });
 
 test('前腕を内へいっぱいにひねっても、ひねりが途中で逆に回らない', () => {
@@ -94,7 +137,7 @@ test('フォーム用の体のデータ: 1.2MB・15万三角形まで。骨の�
   assert.ok(glb.length <= 1.2 * 1024 * 1024, `${glb.length} バイト`);
   assert.deepEqual(json.nodes.map(n => n.name).sort(), ['core', 'muscles', 'skin']);
   assert.ok(json.meshes.reduce((s, m) => s + json.accessors[m.primitives[0].indices].count / 3, 0) * 2 <= 150000);
-  for (const mesh of json.meshes) for (const n of ['POSITION', 'NORMAL', '_REG', '_WGT', '_JNT', '_BON', '_GRT', '_GRB']) assert.ok(n in mesh.primitives[0].attributes, `${mesh.name}: ${n}`);
+  for (const mesh of json.meshes) for (const n of ['POSITION', 'NORMAL', '_REG', '_WGT', '_JNT', '_BON', '_GRT', '_GRB', '_FIX', '_FXN']) assert.ok(n in mesh.primitives[0].attributes, `${mesh.name}: ${n}`);
 });
 
 test('フォーム用の体のデータ: 頂点は右半身と真ん中の関節にだけ付き、重みの合計は 1。おおわれた芯と、縁を光らせない皮ふに印がある', async () => {
@@ -103,14 +146,18 @@ test('フォーム用の体のデータ: 頂点は右半身と真ん中の関節
   for (const mesh of json.meshes) {
     const at = mesh.primitives[0].attributes, joints = values(at._JNT);
     values(at._BON).forEach((w, i) => { assert.equal(w[0] + w[1] + w[2] + w[3], 255, `${mesh.name} ${i}`); w.forEach((v, k) => { if (v) used.add(joints[i][k]); }); });
+    // 補正の形: 肩の分は鎖骨、肘の分は前腕の関節の動きで効く。補正のない頂点は、ずれも印も 0
+    const change = values(at._FXN);
+    values(at._FIX).forEach((d, i) => { assert.ok([0, BONES.indexOf('clavR'), BONES.indexOf('foreR')].includes(d[3]), `${mesh.name} ${i}: ${d[3]}`); if (!d[3]) assert.deepEqual([...d, ...change[i]], [0, 0, 0, 0, 0, 0, 0, 0], `${mesh.name} ${i}`); });
     if (mesh.name === 'core') { const cover = values(at._REG).map(r => r[2]); assert.ok(cover.includes(0) && cover.includes(255), '見えている芯と、おおわれた芯'); }
     if (mesh.name === 'skin') { const rim = values(at._WGT).map(w => w[3]); assert.ok(rim.includes(0) && rim.filter(v => v === 255).length > rim.length * 0.95, '股とわきの端だけ、縁の光が 0'); }
   }
   assert.deepEqual([...used].sort((a, b) => a - b).map(i => BONES[i]), BONES.slice(0, mirrorBone(6)), '右半身の関節を、すべて使う');
 });
 
-test('重みの変わり方の目盛りが、データの作り方とシェーダーで同じ', () => {
+test('重みの変わり方と、補正の形の目盛りが、データの作り方とシェーダーで同じ', () => {
   const py = readFileSync(new URL('../tools/avatar/weights.py', import.meta.url), 'utf8');
   assert.equal(Number(/^GRAD = ([\d.]+)/m.exec(py)?.[1]), GRAD);
+  assert.equal(Number(/^FIX = ([\d.]+)/m.exec(py)?.[1]), FIX);
   assert.equal(BONE_REST.length, BONES.length);
 });

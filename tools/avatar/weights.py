@@ -23,6 +23,7 @@ FINGERS = dict(idx='FJ3193', mid='FJ3196', rng='FJ3197', lit='FJ3194')   # 指�
 TOES = 'FJ3310 FJ3319 FJ3320 FJ3321 FJ3324'.split()
 PATELLA = 'FJ3381'
 GRAD = 160.0   # _GRT・_GRB が 1 のときの、重みの変わり方（1m あたり）。src/avatar/skin.ts と同じ
+FIX = 0.127    # _FIX が 1 のときの、補正の形のずれ（m）。同じ
 lo = np.array([-346., -262., -92.]); h = 2.0   # 体の中の場（中が正）の、原点と升目（mm）
 def ss(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def unit(a): return a / np.linalg.norm(a)
@@ -38,6 +39,10 @@ def matrices(t):   # skin.ts の表（回転 x,y,z,w と移動）→ 3×4 の行
     t = np.array(t).reshape(-1, 8); x, y, z, w = t[:, :4].T
     R = np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], 1).reshape(-1, 3, 3)
     return np.concatenate([R, t[:, 4:7, None]], 2)
+def blend(t, j, w):
+    """骨の回転を重みで混ぜた向き（src/avatar/skin.ts の bend の turn。j は重みの大きい順）へ、点を回す関数と、戻す関数"""
+    o = t[j, :4]; o = (o * (w * np.where((o * o[:, :1]).sum(2) < 0, -1, 1))[..., None]).sum(1); o /= np.linalg.norm(o, axis=1, keepdims=True)
+    return [lambda v, q=q: v + 2 * np.cross(q[:, :3], np.cross(q[:, :3], v) + q[:, 3:] * v) for q in (o, o * [-1, -1, -1, 1])]
 def surface(OBJ, i, step):   # 骨の表面を、およそ step（mm²）に1つの点で埋める
     v, f = load_obj(os.path.join(OBJ, i + '.obj')); tri = v[f]; a = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) / 2
     rng = np.random.default_rng(1); m = max(400, int(a.sum() / step)); c = rng.choice(len(f), m, p=a / a.sum()); u = rng.random((m, 2)); u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u)
@@ -102,7 +107,10 @@ class Weights:
         def end(i, j): p = V(i); return p[((p - j) @ (p.mean(0) - j)).argmax()]   # 骨の、関節 j から遠い方の端
         self.tips = {k: end(i, self.at[k + 'CR']) for k, i in FINGERS.items()}; self.thumbtip = end(THUMB[2], self.at['thuCR'])
         self.toe = np.array([(lambda p: p[p[:, 1] > p[:, 1].max() - 3].mean(0))(V(i)) for i in TOES])
-        self.fix = None
+        self.fix = None; self.made = []   # made: 補正の形のもと（格子を読む関数・姿勢ごとの骨の表とお手本・範囲の中心と広さ・効き具合を持つ関節）
+        for name, center, reach, bone in (('shoulder', 'armR', 248, 'clavR'), ('elbow', 'foreR', 132, 'foreR')):
+            if not os.path.exists(D + '/%s.npz' % name): continue
+            z = np.load(D + '/%s.npz' % name); self.made.append((Sampler(self.F, z['P'], z['r'], z['c'], float(z['H'])), [(np.array(d['poses'][str(k)]).reshape(-1, 8), x) for k, x in zip(z['names'], z['made'])], self.at[center], reach, self.ix[bone]))
         if os.path.exists(D + '/shoulder.npz'):
             z = np.load(D + '/shoulder.npz'); assert list(z['bones']) == list(self.ix), '関節が変わったので、soft.py をやり直す'
             self.fix = Sampler(self.F, z['P'], z['r'], z['c'], float(z['H'])), z['dW']
@@ -165,22 +173,42 @@ class Weights:
         q = np.floor(w * 255).astype(int); rem = 255 - q.sum(1); fr = np.argsort(-(w * 255 - q), 1)
         for k in range(4): m = rem > k; q[np.where(m)[0], fr[m, k]] += 1
         return np.where(q > 0, o, 0).astype(np.uint8), q.astype(np.uint8)
-    def slopes(self, V, N, F, j, q):
-        """面に沿った2つの向きの、重みの変わり方（1m あたり）。となりの頂点との差から、最小2乗で。int8 には、平方根（÷ GRAD）で入れる。向きの決め方は src/avatar/skin.ts の bend と同じ"""
+    def along(self, V, N, F):
+        """頂点ごとの値が、面に沿った2つの向きにどれだけ変わるか（1m あたり）を出す関数。となりの頂点との差から、最小2乗で。向きの決め方は src/avatar/skin.ts の bend と同じ"""
         x, y, z = (N[:, 0], N[:, 2], -N[:, 1]); s = np.where(z >= 0, 1.0, -1.0); k = -1 / (s + z); m = x * y * k   # W の向き
         T = [np.stack([t[:, 0], -t[:, 2], t[:, 1]], 1) for t in (np.stack([1 + s * x * x * k, s * m, -s * x], 1), np.stack([m, s + y * y * k, -y], 1))]
-        W = np.zeros((len(V), self.n)); np.add.at(W, (np.arange(len(V))[:, None], j.astype(int)), q / 255)
         e = np.unique(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]], F[:, [1, 0]], F[:, [2, 1]], F[:, [0, 2]]]), axis=0); a, b = e.T
         d = (V[b] - V[a]) / 1000; w = 1 / ((d ** 2).sum(1) + 1e-9); u = [(d * t[a]).sum(1) for t in T]; add = lambda v: np.bincount(a, w * v, len(V))
         A, B, C = add(u[0] * u[0]) + 0.02, add(u[0] * u[1]), add(u[1] * u[1]) + 0.02; det = A * C - B * B
-        dW = W[b[:, None], j[a].astype(int)] - W[a[:, None], j[a].astype(int)]; r = [np.stack([add(k * dW[:, i]) for i in range(4)], 1) for k in u]
-        g = (C[:, None] * r[0] - B[:, None] * r[1]) / det[:, None], (A[:, None] * r[1] - B[:, None] * r[0]) / det[:, None]
-        return [np.round(np.sign(v) * np.sqrt(np.clip(np.abs(v) / GRAD, 0, 1)) * 127).astype(np.int8) for v in g]
+        def slope(diff):   # diff(a, b): 頂点 a から見た、となり b との差
+            d = diff(a, b); r = [np.stack([add(k * d[:, i]) for i in range(d.shape[1])], 1) for k in u]
+            return (C[:, None] * r[0] - B[:, None] * r[1]) / det[:, None], (A[:, None] * r[1] - B[:, None] * r[0]) / det[:, None]
+        return slope
+    def fixes(self, V, N, F, slope, j, q):
+        """骨4つの重みで作れない形を足す分: お手本とのずれと、お手本の法線。どちらも、骨の回転を重みで混ぜた向きから見たもの（src/avatar/skin.ts の bend）。
+        姿勢ごとの効き具合は、表の移動の w に入っている。全部の姿勢を合わせて、いちばんずれが小さくなる1つの形を求める"""
+        e = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); link = graph(*e.T, len(V)); link = sp.diags(1 / np.maximum(np.asarray(link.sum(1)).ravel(), 1)) @ link
+        fix, nor = np.zeros((2, len(V), 4)); X, own = (np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1) for v in (V / 1000, N)); w = q / 255
+        for read, made, center, reach, bone in self.made:
+            far = np.linalg.norm((V - center) * [1, 1, .85], axis=1); near = far < reach; S = read(V[near]); f = ss(reach, reach - 40, far)[:, None]; d, n, o, total = np.zeros_like(X), np.zeros_like(X), 0, 0; plain = np.zeros_like(X)
+            for t, x in made:
+                k = t[bone, 7]
+                if k < 0.02: continue
+                y = np.einsum('ni,nijk,nk->nj', w, matrices(t)[j], np.c_[X, np.ones(len(X))]); goal = y.copy(); goal[near] += (S @ x - y[near]) * f[near]; back = blend(t, j, w)[1]
+                u = slope(lambda a, b: goal[b] - goal[a]); m = np.cross(*u); l = np.linalg.norm(m, axis=1, keepdims=True); d += k * back(goal - y); n += k * k * back(m / (l + 1e-12)); o += k * k * l[:, 0] / np.maximum(1, np.maximum(*[(v * v).sum(1) for v in u])); total += k * k
+                m = np.cross(*slope(lambda a, b: y[b] - y[a])); plain += k * k * back(m / (np.linalg.norm(m, axis=1, keepdims=True) + 1e-12))
+            d /= total; n, plain = (v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-12) for v in (n, plain))
+            need = np.maximum(np.linalg.norm(d, axis=1) / .002, np.degrees(np.arccos(np.clip((n * plain).sum(1), -1, 1))) / 6)   # 1 が、2mm か 6度のずれ。ほとんど変わらない所は、補正なしにして、データを軽くする
+            for _ in range(3): need = .5 * need + .5 * (link @ need)
+            f = f[:, 0] * ss(.3, 1, need); f = np.round(7 * f) / 7; mine = (f > 0) & (np.linalg.norm(d, axis=1) >= np.linalg.norm(fix[:, :3], axis=1))   # 肩と肘の範囲が重なる所は、ずれの大きい方
+            fix[mine] = np.c_[d * ss(.3, 1, need)[:, None], np.full(len(d), bone)][mine]; nor[mine] = np.c_[(n - own) / 4 * 127, 28 * f + np.round(3 * np.clip(o / total, 0, 1))][mine]
+        assert np.abs(fix[:, :3]).max() < FIX; return np.round(fix * ([127 / FIX] * 3 + [1])).astype(np.int8), np.round(nor).astype(np.int8)
     def write(self, D, name, V, N, F):
         """メッシュ1つの、法線・番号・重み・重みの変わり方を、pack.mjs が読む形で書き出す"""
         N = np.array(N, float); f = np.abs(N[:, 1]) < 0.004; N[f, 1] = np.where(N[f, 1] > 0, 0.004, -0.004); N /= np.linalg.norm(N, axis=1, keepdims=True)   # 接線の決め方が変わる境（W の z=0）に、ちょうど乗らないように
-        j, q = self.top4(V); a, b = self.slopes(V, N, F, j, q)
-        for x, ext in ((N.astype(np.float32), 'nrm'), (j, 'jnt'), (q, 'wts'), (a, 'grt'), (b, 'grb')): x.tofile('%s/%s.%s' % (D, name, ext))
+        j, q = self.top4(V); i = j.astype(int); slope = self.along(V, N, F); W = np.zeros((len(V), self.n)); np.add.at(W, (np.arange(len(V))[:, None], i), q / 255)
+        a, b = [np.round(np.sign(v) * np.sqrt(np.clip(np.abs(v) / GRAD, 0, 1)) * 127).astype(np.int8) for v in slope(lambda a, b: W[b[:, None], i[a]] - W[a[:, None], i[a]])]; c, d = self.fixes(V, N, F, slope, i, q)
+        for x, ext in ((N.astype(np.float32), 'nrm'), (j, 'jnt'), (q, 'wts'), (a, 'grt'), (b, 'grb'), (c, 'fix'), (d, 'fxn')): x.tofile('%s/%s.%s' % (D, name, ext))
 
 if __name__ == '__main__':
     OBJ, D = sys.argv[2:4]
