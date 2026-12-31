@@ -1,6 +1,7 @@
 // 種目のフォームの、画面と動きの間の約束（計画のタスク12・13）
 import type { MenuPart } from '../coach/types.ts';
 import type { Muscle } from '../muscles.ts';
+import type { Aims } from './light.ts';
 import type { Motion } from './motion.ts';
 
 /** 1回の動きの、時間の割りふり（秒）。始めの姿勢 → 終わりの姿勢（out）→ 止める（hold）→ 戻る（back）→ 止める（rest） */
@@ -27,6 +28,8 @@ export interface FormInfo {
   part: MenuPart;
   primary: Muscle;
   secondary: readonly Muscle[];
+  /** 部位の光の当て方。書かない部位は、左右同じに、部位の全体が光る */
+  light?: Aims;
   view: FormView;
   tempo: FormTempo;
   /** コツ（3つ。1つ25字まで） */

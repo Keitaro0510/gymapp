@@ -2,6 +2,7 @@
 import { createFormStage } from '../../src/avatar/form-stage.ts';
 import { frameMove } from '../../src/forms/camera.ts';
 import { loadMove } from '../../src/forms/index.ts';
+import type { Aims } from '../../src/forms/light.ts';
 import { glow, poseAt } from '../../src/forms/motion.ts';
 import type { Motion } from '../../src/forms/motion.ts';
 import type { FormInfo } from '../../src/forms/types.ts';
@@ -11,14 +12,14 @@ import type { CameraSpot } from '../../src/forms/camera.ts';
 import { gearCells } from './gear-poses.ts';
 import { POSES } from './poses.ts';
 
-interface Cell { motion: Motion; u: number; yaw: number; pitch: number; zoom: number; title: string; levels: ReturnType<typeof glow>; /** カメラの場所（省くと、動きの全体が入る所） */ spot?: CameraSpot }
+interface Cell { motion: Motion; u: number; yaw: number; pitch: number; zoom: number; title: string; levels: ReturnType<typeof glow>; light?: Aims; /** カメラの場所（省くと、動きの全体が入る所） */ spot?: CameraSpot }
 export interface SheetOptions { ids: string[]; us: number[]; views: { yaw: number; pitch: number; label: string }[]; poses: boolean; gear?: boolean | string; blind: boolean; zoom: number; look?: JointName; w: number; h: number; columns?: number }
 
 /** 種目の id か、動きのファイル（/ で始まる場所。一覧に足す前の下書き）を読む */
-async function load(id: string): Promise<{ at: Motion; view: FormInfo['view']; label: string; levels: ReturnType<typeof glow> }> {
+async function load(id: string): Promise<{ at: Motion; view: FormInfo['view']; label: string; levels: ReturnType<typeof glow>; light?: Aims }> {
   if (id.startsWith('/')) return { at: (await import(/* @vite-ignore */ id) as { at: Motion }).at, view: { yaw: 45, pitch: 10, zoom: 1 }, label: id.replace(/^.*\/|\.ts$/g, ''), levels: {} };
   const { info, at } = await loadMove(id);
-  return { at, view: info.view, label: info.label, levels: glow(info, 1) };
+  return { at, view: info.view, label: info.label, levels: glow(info, 1), light: info.light };
 }
 
 async function cellsOf(o: SheetOptions): Promise<{ cells: Cell[]; columns: number }> {
@@ -29,10 +30,10 @@ async function cellsOf(o: SheetOptions): Promise<{ cells: Cell[]; columns: numbe
   }
   const cells: Cell[] = [];
   for (const id of o.ids) {
-    const { at, view: own, label, levels } = await load(id);
+    const { at, view: own, label, levels, light } = await load(id);
     for (const v of o.views) for (const u of o.us) {
       const view = v.label === '見本の向き' ? own : { ...v, zoom: 1 };
-      cells.push({ motion: at, u, yaw: view.yaw, pitch: view.pitch, zoom: view.zoom * o.zoom, title: o.blind ? `u=${u}` : `${label}  ${v.label}  u=${u}`, levels });
+      cells.push({ motion: at, u, yaw: view.yaw, pitch: view.pitch, zoom: view.zoom * o.zoom, title: o.blind ? `u=${u}` : `${label}  ${v.label}  u=${u}`, levels, light });
     }
   }
   return { cells, columns: o.columns ?? o.us.length };
@@ -49,7 +50,7 @@ async function render(o: SheetOptions): Promise<string> {
   c.width = o.w * columns; c.height = o.h * Math.ceil(cells.length / columns); g.font = '13px "Hiragino Sans", sans-serif';
   for (const [i, cell] of cells.entries()) {
     const { rig, gear } = poseAt(cell.motion, cell.u), x = (i % columns) * o.w, row = Math.floor(i / columns), y = row * o.h;
-    stage.setFrame(rig.frame); stage.setLevels(cell.levels); props.update(gear, rig.frame);
+    stage.setFrame(rig.frame); stage.setLevels(cell.levels); stage.aim(cell.light ?? {}); props.update(gear, rig.frame);
     const camera = cell.spot ?? frameMove(cell.motion, cell, o.w / o.h);
     stage.setCamera(o.look ? { ...camera, target: rig.pos(o.look) } : camera, true);
     await new Promise(done => requestAnimationFrame(done)); // 体は、この前に描かれている（先に登録した順）

@@ -7,6 +7,7 @@ import {
 } from 'three';
 import type { Material, PerspectiveCamera } from 'three';
 import type { Muscle } from '../muscles.ts';
+import type { Aims } from '../forms/light.ts';
 import type { RigFrame, Vec3 } from '../forms/skeleton.ts';
 import { createBody, readParts } from './body.ts';
 import type { Body, BodyParts } from './body.ts';
@@ -32,6 +33,8 @@ export interface FormStage {
   setFrame(frame: RigFrame): void;
   /** 部位の光（0〜1）。毎フレーム呼んでもよい */
   setLevels(levels: Partial<Record<Muscle, number>>): void;
+  /** 部位の光を、部位のどこに・左右どちらに当てるか（src/forms/light.ts）。種目を替えたときに呼ぶ */
+  aim(aims: Aims): void;
   /** immediate でなければ、なめらかに動く。指で回したり寄せたりした分は、ここで元に戻る */
   setCamera(v: FormCamera, immediate?: boolean): void;
   /** 毎フレームの前に呼ぶ関数を1つ登録する（秒を渡す）。登録している間は描き続け、null で止まる */
@@ -62,7 +65,7 @@ export async function createFormStage(container: HTMLElement, options: FormStage
     return build(container, options, await loadFormParts(), lost);
   } catch {
     lost();
-    return { props: new Group(), setFrame() {}, setLevels() {}, setCamera() {}, onFrame() {}, resize() {}, pause() {}, resume() {}, dispose() {} };
+    return { props: new Group(), setFrame() {}, setLevels() {}, aim() {}, setCamera() {}, onFrame() {}, resize() {}, pause() {}, resume() {}, dispose() {} };
   }
 }
 
@@ -165,6 +168,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
     props,
     setFrame(frame) { fillBones(frame, table); floor.follow(frame); stage.invalidate(); },
     setLevels(levels) { body.setLevels(levels, 'load', true); stage.invalidate(); },
+    aim(aims) { body.aim(aims); stage.invalidate(); },
     setCamera(v, immediate = false) {
       goal.pitch = clamp(v.pitch, ...PITCH); goal.distance = v.distance; goal.target.set(...v.target); zoom = 1; spin = 0;
       goal.yaw = v.yaw + 360 * Math.round((now.yaw - v.yaw) / 360); // 近い方へ回る

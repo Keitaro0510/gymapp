@@ -2,6 +2,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PARTS } from '../src/muscles.ts';
+import { SPOTS } from '../src/forms/light.ts';
 import { FORM_LIST, chooseForm, formByName, formFor, loadMove } from '../src/forms/index.ts';
 import { ABS } from '../src/forms/list/abs.ts';
 import { ARMS } from '../src/forms/list/arms.ts';
@@ -35,6 +36,14 @@ test('一覧: 名前は標準の種目で、部位のファイルと合ってい
       for (const k of ['hold', 'rest']) assert.ok(f.tempo[k] >= 0 && f.tempo[k] <= 3, `${label}: ${k} の長さ`);
       assert.ok(Math.abs(f.view.yaw) <= 180 && f.view.pitch >= 0 && f.view.pitch <= 45 && f.view.zoom >= 0.7 && f.view.zoom <= 1.6, `${label}: 見る向き`);
     }
+  }
+});
+
+test('光の当て方: その種目の部位だけに、決まった場所の名前で書く。片側を弱めても、もう片側は光る', () => {
+  for (const { label, primary, secondary, light = {} } of FORM_LIST) for (const [muscle, { sides = [1, 1], spot }] of Object.entries(light)) {
+    assert.ok([primary, ...secondary].includes(muscle), `${label}: ${muscle} は、この種目の部位ではない（書いても光らない）`);
+    assert.ok(!spot || spot in SPOTS, `${label}: 場所の名前 ${spot} がない（src/forms/light.ts の SPOTS）`);
+    assert.ok(Math.min(...sides) >= 0 && Math.max(...sides) >= 1 && Math.max(...sides) <= 2, `${label}: ${muscle} の左右の強さ ${sides}`);
   }
 });
 
