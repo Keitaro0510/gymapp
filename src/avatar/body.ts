@@ -12,7 +12,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { MUSCLES } from '../muscles.ts';
 import type { Muscle } from '../muscles.ts';
 import type { Levels } from '../coach/types.ts';
-import { SKIN_GLSL, mirrorBone } from './skin.ts';
+import { BONES, SKIN_GLSL, mirrorBone } from './skin.ts';
 
 /** 部位の並び。body.glb の中の部位の番号と同じ（tools/avatar/parts.py の REGIONS） */
 export const REGIONS: readonly Muscle[] = MUSCLES.map(m => m.id);
@@ -128,7 +128,7 @@ float heatAmount(float e) { return smoothstep(0.23, 0.78, e); }
 
 const HEAT_VERTEX = /* glsl */`
 attribute vec4 _reg;   // x=部位 y=となりの部位 z=筋肉の番号（フォーム用の体の芯では、筋肉におおわれている度合い 0〜255）
-attribute vec4 _wgt;   // x=部位の重み y=となりの重み z=肉づき w=くぼみの暗さ
+attribute vec4 _wgt;   // x=部位の重み y=となりの重み z=肉づき w=くぼみの暗さ（フォーム用の体の皮ふでは、縁の光の強さ）
 varying float vTemp;   // この場所の温度（濃さ × 中心への近さ）
 varying float vCool;   // 回復の色の濃さ
 varying float vPulse;
@@ -154,8 +154,17 @@ void heat() {
 const BEND = /* glsl */`
 #ifdef SKINNED
 ${SKIN_GLSL}
+// 腕を上げると、三角筋は付け根で折りこまれて、光がすぱっと切れて見える。形が大きく変わった所だけは、いまの姿勢での三角筋の真ん中に近いほど光らせて、付け根をまたいでつなぐ
+void warm(vec3 at) {
+  int j = position.x > 0.0 ? ${BONES.indexOf('sh2L') * 2} : ${BONES.indexOf('sh2R') * 2};
+  for (int i = ${REGIONS.indexOf('delt_front')}; i <= ${REGIONS.indexOf('delt_rear')}; i++) {
+    vec3 d = (at - spin(uBone[j], uCenter[i] * vec3(-sign(position.x), 1.0, 1.0)) - uBone[j + 1].xyz) / 0.055;
+    vTemp = max(vTemp, uLevel[i] * 1.3 * exp(-dot(d, d)) * (1.0 - smoothstep(0.35, 0.85, open)));
+  }
+}
 #else
 void bend(inout vec3 p, inout vec3 n) {}
+void warm(vec3 at) {}
 #endif
 `;
 
@@ -179,7 +188,7 @@ void main() {
   vId = 0.0;
 #endif
   vec3 at = position, nor = normal;
-  bend(at, nor);
+  bend(at, nor); warm(at);
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
   vN = normalMatrix * nor; vP = mv.xyz;
   gl_Position = projectionMatrix * mv;
@@ -270,7 +279,7 @@ varying float vOpen;   // 縁の光の強さ。しわの奥や、強く引き伸
 void main() {
   heat();
   vec3 at = position, nor = normal;
-  bend(at, nor);
+  bend(at, nor); warm(at);
 #ifdef SKINNED
   vOpen = smoothstep(0.1, 0.65, open) * _wgt.w;
 #endif
