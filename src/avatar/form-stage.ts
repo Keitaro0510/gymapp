@@ -1,0 +1,270 @@
+// 種目のフォームを見せる、3Dの体の入口。RigFrame（src/forms/rig.ts の solve が作る）を受け取って、その形に体を曲げて描く。
+// three.js を読むので、画面からは import('…/avatar/form-stage.ts') で後から読む。
+// 座標はすべて W（床が y=0、x は本人の左が＋、z は前が＋、単位は m）
+import {
+  BackSide, CustomBlending, DirectionalLight, Group, HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, NoBlending, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera,
+  PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, Vector2, Vector3, WebGLRenderTarget,
+} from 'three';
+import type { Material, PerspectiveCamera } from 'three';
+import type { Muscle } from '../muscles.ts';
+import type { RigFrame, Vec3 } from '../forms/skeleton.ts';
+import { createBody, readParts } from './body.ts';
+import type { Body, BodyParts } from './body.ts';
+import { SKIN_GLSL, boneTable, fillBones } from './skin.ts';
+import { createStage } from './stage.ts';
+import type { Stage } from './stage.ts';
+
+export interface FormCamera {
+  /** 見る向き（度）。0 は体の正面、＋で本人の左側へ回り込む */
+  yaw: number;
+  /** 見下ろす角度（度） */
+  pitch: number;
+  /** カメラまでの距離（m）。縦横の短い方に、およそ 0.35 × distance の長さが写る（1.9m の全身なら 5.4） */
+  distance: number;
+  /** 画面の真ん中に写す点 */
+  target: Vec3;
+}
+
+export interface FormStage {
+  /** 器具を入れる入れ物。座標は W */
+  readonly props: Group;
+  /** 体を、この形に曲げる */
+  setFrame(frame: RigFrame): void;
+  /** 部位の光（0〜1）。毎フレーム呼んでもよい */
+  setLevels(levels: Partial<Record<Muscle, number>>): void;
+  /** immediate でなければ、なめらかに動く。指で回したり寄せたりした分は、ここで元に戻る */
+  setCamera(v: FormCamera, immediate?: boolean): void;
+  /** 毎フレームの前に呼ぶ関数を1つ登録する（秒を渡す）。登録している間は描き続け、null で止まる */
+  onFrame(fn: ((seconds: number) => void) | null): void;
+  resize(): void;
+  pause(): void;
+  resume(): void;
+  dispose(): void;
+}
+
+export interface FormStageOptions {
+  reducedMotion: boolean;
+  /** 使えなくなった（GPU や WebGL2 がない・データが読めない・途中で失われた）。1回だけ呼ぶ */
+  onLost(): void;
+}
+
+let loading: Promise<BodyParts> | null = null;
+function loadFormParts(): Promise<BodyParts> {
+  loading ??= readParts(new URL('./form-body.glb', import.meta.url).href).catch((e: unknown) => { loading = null; throw e; });
+  return loading;
+}
+
+/** 使えないときも例外は投げず、onLost を呼んで、何もしない入口を返す */
+export async function createFormStage(container: HTMLElement, options: FormStageOptions): Promise<FormStage> {
+  let told = false;
+  const lost = () => { if (!told) { told = true; options.onLost(); } };
+  try {
+    return build(container, options, await loadFormParts(), lost);
+  } catch {
+    lost();
+    return { props: new Group(), setFrame() {}, setLevels() {}, setCamera() {}, onFrame() {}, resize() {}, pause() {}, resume() {}, dispose() {} };
+  }
+}
+
+const RAD = Math.PI / 180;
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+const TURN = 0.45, TILT = 0.28;             // 1px なぞったときの角度（度）
+const PITCH = [1, 62] as const, ZOOM = [0.55, 1.3] as const;
+
+function build(container: HTMLElement, options: FormStageOptions, parts: BodyParts, lost: () => void): FormStage {
+  const table = boneTable(), body = createBody(parts, table), props = new Group();
+  const floor = createFloor(table, parts);
+  let tick: ((seconds: number) => void) | null = null;
+
+  // ---- カメラ ----
+  const goal: { -readonly [k in keyof FormCamera]: k extends 'target' ? Vector3 : number } = { yaw: 25, pitch: 10, distance: 5.6, target: new Vector3(0, 0.88, 0) };
+  const now = { ...goal, target: goal.target.clone() };
+  let zoom = 1, zoomNow = 1, spin = 0; // 指で寄せた分と、離したあとの勢い（度／秒）
+  function place(camera: PerspectiveCamera, width: number, height: number): void {
+    const d = now.distance * zoomNow * Math.max(1, height / width), y = now.yaw * RAD, p = now.pitch * RAD;
+    camera.position.set(now.target.x + Math.sin(y) * Math.cos(p) * d, now.target.y + Math.sin(p) * d, now.target.z + Math.cos(y) * Math.cos(p) * d);
+    camera.lookAt(now.target);
+    camera.near = Math.max(0.1, d - 2.6); camera.far = d + 4;
+    camera.updateProjectionMatrix();
+  }
+  /** カメラを進める。まだ動いていれば true */
+  function follow(seconds: number): boolean {
+    if (spin && fingers.size === 0) { goal.yaw += spin * seconds; now.yaw += spin * seconds; spin *= Math.exp(-seconds * 4.5); if (Math.abs(spin) < 2) spin = 0; }
+    const k = options.reducedMotion ? 1 : 1 - Math.exp(-seconds * 7);
+    const left = Math.abs(goal.yaw - now.yaw) * 0.02 + Math.abs(goal.pitch - now.pitch) * 0.02 + Math.abs(goal.distance - now.distance) + Math.abs(zoom - zoomNow) + goal.target.distanceTo(now.target);
+    if (left < 0.0004) { copyView(); return spin !== 0; }
+    now.yaw += (goal.yaw - now.yaw) * k; now.pitch += (goal.pitch - now.pitch) * k; now.distance += (goal.distance - now.distance) * k; zoomNow += (zoom - zoomNow) * k; now.target.lerp(goal.target, k);
+    return true;
+  }
+  function copyView(): void { now.yaw = goal.yaw; now.pitch = goal.pitch; now.distance = goal.distance; zoomNow = zoom; now.target.copy(goal.target); }
+
+  // ---- 描く ----
+  const black = new MeshBasicMaterial({ color: 0x000000 });
+  const stage: Stage = createStage(container, {
+    lost,
+    frame(seconds) {
+      tick?.(seconds);
+      body.step(seconds, false);
+      const moving = follow(seconds);
+      place(stage.camera, stage.size.width, stage.size.height);
+      return tick !== null || moving;
+    },
+    before() { floor.shade(stage, props); },
+    resized(width, height) { place(stage.camera, width, height); },
+  });
+  const swapped: [Mesh, Material | Material[]][] = [];
+  const shown: Body = {
+    ...body,
+    get hottest() { return body.hottest; },
+    glowOnly(on) {
+      body.glowOnly(on); floor.mesh.visible = !on;
+      // 光のにじみのもとには、器具を黒で描く（体の前にある器具の所は、光らせない）
+      if (on) props.traverseVisible(o => { if (o instanceof Mesh) { swapped.push([o, o.material as Material | Material[]]); o.material = black; } });
+      else for (const [o, m] of swapped.splice(0)) o.material = m;
+    },
+    dispose() { body.dispose(); floor.dispose(); black.dispose(); },
+  };
+  stage.canvas.style.touchAction = 'none';
+  const sky = new HemisphereLight(0xbfdcff, 0x0b1f4d, 1.6), sun = new DirectionalLight(0xe6f1ff, 2.2);
+  sun.position.set(-1.6, 2.8, 2.4);
+  stage.scene.add(props, floor.mesh, sky, sun);
+  stage.setBody(shown);
+
+  // ---- 指の操作: 横になぞると回り、縦で見下ろす角度、2本の指で寄る ----
+  const fingers = new Map<number, { x: number; y: number }>();
+  let last = 0;
+  const gap = () => { const [a, b] = [...fingers.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
+  const down = (e: PointerEvent) => {
+    if (fingers.size > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); spin = 0; last = e.timeStamp;
+    try { stage.canvas.setPointerCapture(e.pointerId); } catch { /* 指がもう離れている */ }
+  };
+  const move = (e: PointerEvent) => {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    const dx = e.clientX - f.x, dy = e.clientY - f.y, before = gap();
+    f.x = e.clientX; f.y = e.clientY;
+    if (fingers.size === 2) { const after = gap(); if (before > 0 && after > 0) zoom = zoomNow = clamp((zoom * before) / after, ...ZOOM); }
+    else {
+      goal.yaw -= dx * TURN; now.yaw -= dx * TURN; // 指についてくる
+      const p = clamp(goal.pitch + dy * TILT, ...PITCH); now.pitch += p - goal.pitch; goal.pitch = p;
+      const s = Math.max(0.001, (e.timeStamp - last) / 1000); spin = spin * 0.6 + ((-dx * TURN) / s) * 0.4; last = e.timeStamp;
+    }
+    stage.invalidate();
+  };
+  const up = (e: PointerEvent) => {
+    if (!fingers.delete(e.pointerId)) return;
+    if (options.reducedMotion || fingers.size || e.timeStamp - last > 90) spin = 0; else spin = clamp(spin, -420, 420);
+    stage.invalidate();
+  };
+  const { canvas } = stage;
+  canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+
+  return {
+    props,
+    setFrame(frame) { fillBones(frame, table); floor.follow(frame); stage.invalidate(); },
+    setLevels(levels) { body.setLevels(levels, 'load', true); stage.invalidate(); },
+    setCamera(v, immediate = false) {
+      goal.pitch = clamp(v.pitch, ...PITCH); goal.distance = v.distance; goal.target.set(...v.target); zoom = 1; spin = 0;
+      goal.yaw = v.yaw + 360 * Math.round((now.yaw - v.yaw) / 360); // 近い方へ回る
+      if (immediate || options.reducedMotion) copyView();
+      stage.invalidate();
+    },
+    onFrame(fn) { tick = fn; stage.invalidate(); },
+    resize: () => stage.resize(), pause: () => stage.pause(), resume: () => stage.resume(),
+    dispose() {
+      tick = null;
+      canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move);
+      canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up);
+      stage.dispose();
+    },
+  };
+}
+
+// ---------- 床（体と器具のやわらかい影と、ごく薄い光の輪） ----------
+interface Floor { readonly mesh: Mesh; follow(frame: RigFrame): void; shade(stage: Stage, props: Group): void; dispose(): void }
+
+const FLOOR = 3.2;        // 影を作る範囲の幅（m）
+const TEXELS = 128;
+
+function createFloor(table: Float32Array, parts: BodyParts): Floor {
+  // 床の下から見上げて、床に近い所ほど濃く描く。それをぼかすと、足もとほど濃い影になる
+  const view = new OrthographicCamera(-FLOOR / 2, FLOOR / 2, FLOOR / 2, -FLOOR / 2, 0, 2.6), scene = new Scene(), center = new Vector2();
+  view.up.set(0, 0, 1);
+  const shadeOf = (skinned: boolean) => new ShaderMaterial({
+    uniforms: { uBone: { value: table } }, defines: skinned ? { SKINNED: 1 } : {}, blending: NoBlending, side: BackSide,
+    vertexShader: `
+#ifdef SKINNED
+${SKIN_GLSL}
+#endif
+varying float vH;
+void main() {
+  vec3 p = position, n = normal;
+#ifdef SKINNED
+  bend(p, n);
+#endif
+  vec4 w = modelMatrix * vec4(p, 1.0); vH = max(w.y, 0.0);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`,
+    fragmentShader: 'varying float vH; void main() { gl_FragColor = vec4(0.62 * exp(-vH * 7.0) + 0.30 * exp(-vH * 1.5)); }',
+  });
+  const bodyShade = shadeOf(true), propShade = shadeOf(false);
+  bodyShade.side = propShade.side = 2; // 両面
+  const body = new Mesh(parts.skin, bodyShade);
+  body.frustumCulled = false; scene.add(body);
+  const target = () => new WebGLRenderTarget(TEXELS, TEXELS, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearFilter, magFilter: LinearFilter });
+  const a = target(), b = target();
+  const uTex = { value: a.texture }, uDir = { value: new Vector2() };
+  const blur = new ShaderMaterial({
+    uniforms: { uTex, uDir }, depthTest: false, depthWrite: false, blending: NoBlending,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uDir;
+void main() { float s = 0.0, w = 0.0; for (int i = -5; i <= 5; i++) { float k = exp(-float(i * i) / 11.0); s += k * texture2D(uTex, vUv + uDir * float(i)).a; w += k; } gl_FragColor = vec4(s / w); }`,
+  });
+  const quad = new Mesh(new PlaneGeometry(2, 2), blur), quadScene = new Scene(), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  quad.frustumCulled = false; quadScene.add(quad);
+
+  const look = new ShaderMaterial({
+    uniforms: { uShade: { value: a.texture }, uCenter: { value: center } }, transparent: true, depthWrite: false,
+    blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
+    vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 vW; uniform sampler2D uShade; uniform vec2 uCenter;
+float line(float r, float at) { float w = max(fwidth(r), 0.0012); return 1.0 - smoothstep(0.0, w * 1.5, abs(r - at)); }
+void main() {
+  vec2 p = vW.xz - uCenter; float r = length(p);
+  // 影の絵は、x が左右さかさま（下から見上げた絵）
+  vec2 uv = vec2(-p.x, p.y) / ${FLOOR.toFixed(1)} + 0.5;
+  float shade = texture2D(uShade, uv).a * (1.0 - smoothstep(1.2, 1.55, r));
+  float ring = line(r, 0.62) * 0.34 + line(r, 0.98) * 0.20 + line(r, 1.36) * 0.10;
+  float pool = 0.16 * exp(-r * r * 1.5);
+  vec3 light = vec3(0.42, 0.68, 1.0) * ring + vec3(0.16, 0.42, 0.95) * pool;
+  float dark = 0.78 * shade;
+  gl_FragColor = vec4(light * (1.0 - dark) + vec3(0.006, 0.020, 0.075) * dark, clamp(dark + ring * 0.5 + pool * 0.4, 0.0, 1.0));
+}`,
+  });
+  const mesh = new Mesh(new PlaneGeometry(FLOOR, FLOOR), look);
+  mesh.rotation.x = -Math.PI / 2; mesh.renderOrder = -1;
+
+  const targetXZ = new Vector2(); let placed = false;
+  return {
+    mesh,
+    follow({ p }) {
+      // 骨盤と頭と足首の真ん中（寝る種目では、体の真ん中が骨盤からずれる）
+      targetXZ.set((p[0]! + p[15]!) / 2, (p[2]! + p[17]!) / 2);
+      if (!placed) { center.copy(targetXZ); placed = true; } else if (center.distanceTo(targetXZ) > 0.28) center.lerp(targetXZ, 0.12);
+    },
+    shade({ renderer }, props) {
+      mesh.position.set(center.x, 0, center.y);
+      view.position.set(center.x, -0.02, center.y); view.lookAt(center.x, 1, center.y);
+      renderer.setRenderTarget(a); renderer.clear(); renderer.render(scene, view);
+      const home = props.parent;
+      if (home && props.children.length) { propScene.overrideMaterial = propShade; propScene.add(props); renderer.render(propScene, view); home.add(props); }
+      const step = 1.5 / TEXELS;
+      uTex.value = a.texture; uDir.value.set(step, 0); renderer.setRenderTarget(b); renderer.render(quadScene, flat);
+      uTex.value = b.texture; uDir.value.set(0, step); renderer.setRenderTarget(a); renderer.render(quadScene, flat);
+    },
+    dispose() { a.dispose(); b.dispose(); bodyShade.dispose(); propShade.dispose(); blur.dispose(); look.dispose(); quad.geometry.dispose(); mesh.geometry.dispose(); },
+  };
+}
+const propScene = new Scene();

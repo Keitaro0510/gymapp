@@ -4,7 +4,7 @@ import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/exte
 import { reorder, quantize, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import fs from 'node:fs';
-const [,, src, out, rig] = process.argv;   // 4つ目に --rig を付けると、骨の番号と重みも入れる
+const [,, src, out, rig] = process.argv;   // 4つ目に --rig を付けると、骨の番号と重みも入れる（フォーム用）
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const doc = new Document(); const buf = doc.createBuffer();
 doc.getRoot().getAsset().copyright = 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International (modified)';
@@ -23,7 +23,8 @@ for (const name of ['muscles', 'core', 'skin']) {
     .setIndices(acc(pos.length / 3 < 65535 ? Uint16Array.from(idx) : idx, 'SCALAR'))
     .setAttribute('_REG', acc(rd(`${name}.reg`, Uint8Array), 'VEC4'))
     .setAttribute('_WGT', acc(rd(`${name}.wgt`, Uint8Array), 'VEC4', true));
-  if (rig === '--rig') p.setAttribute('JOINTS_0', acc(rd(`${name}.jnt`, Uint8Array), 'VEC4')).setAttribute('WEIGHTS_0', acc(rd(`${name}.wts`, Uint8Array), 'VEC4', true));
+  if (rig === '--rig') p.setAttribute('_JNT', acc(rd(`${name}.jnt`, Uint8Array), 'VEC4')).setAttribute('_BON', acc(rd(`${name}.wts`, Uint8Array), 'VEC4', true))
+    .setAttribute('_GRT', acc(rd(`${name}.grt`, Int8Array), 'VEC4', true)).setAttribute('_GRB', acc(rd(`${name}.grb`, Int8Array), 'VEC4', true));
   if (name === 'muscles') p.setAttribute('_FIB', acc(rd(`${name}.fib`, Int16Array), 'VEC2'));
   scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(p)));
   tris += idx.length / 3; verts += pos.length / 3;
