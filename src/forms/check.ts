@@ -448,8 +448,8 @@ function checkContact(book: Notebook, sample: Sample, i: number, held: Held): vo
   const rests = new Set((scene.touch ?? []).map(t => t.gear)), touches = new Set((scene.touch ?? []).map(t => t.part + t.gear));
   for (const piece of [FLOOR_PIECE, ...pieces]) {
     const { name, part } = piece, { c, r: far } = bound(part), label = gearLabel(piece);
-    const behind = !!part.ghost && part.look !== 'cable'; // 柱や枠。手前に来ると透けるが、体の中を通ったり、床に沈んだりはしない
-    if (behind && part.look === 'pad') continue; // 透けるクッションは、体を乗せるもの
+    const behind = !!part.ghost && part.look !== 'cable'; // 柱・枠・レバー。手に持つ器具との当たりは見ないが、体の中を通ったり、床に沈んだりはしない
+    if (behind && part.look === 'pad') continue; // 当たりを見ないクッションは、体を乗せるもの（マット）
     if (part.look === 'cable' && part.shape === 'rod') for (const end of [part.from, part.to]) {
       const gap = Math.min(...pieces.filter(p => p !== piece).map(p => distanceTo(p.part, end))) * 100;
       book.note(i, 'C', `${name}の端`, gap, gap - LIMIT.cable, 'cm', null, (_, v) => `${name}の端が、どこにもつながっていない（いちばん近い器具まで ${v}）`);
