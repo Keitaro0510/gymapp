@@ -10,7 +10,7 @@ import { FLOOR, dumbbell } from './gear.ts';
 import type { Gear, Surface } from './gear.ts';
 import { add, addScaled, clamp, dot, lerp, norm, qAxis, qRot, scale, sub, DEG } from './math.ts';
 import { ankleOf, armOf, legLength, pinTorso, solve, torso, MAX_STRETCH, SIZE } from './rig.ts';
-import type { Arm, ArmReach, ArmSwing, Blades, LegPlant, LegSwing, Pose, Rig, SideName, TorsoSpec } from './rig.ts';
+import type { Arm, ArmReach, ArmState, ArmSwing, Blades, LegPlant, LegSwing, Pose, Rig, SideName, TorsoSpec } from './rig.ts';
 
 // ---------- 動きの形 ----------
 
@@ -105,11 +105,16 @@ export function aim(deg: number, out = 0): Vec3 {
   const c = Math.cos(out * DEG);
   return [Math.sin(out * DEG), -Math.cos(deg * DEG) * c, Math.sin(deg * DEG) * c];
 }
+/** 体の横へ上げた向き。deg = 上げた角度（0 = 真下、90 = 肩の高さ、180 = 真上）、front = 真横から前へ寄せる角度（肩甲骨の面は 20〜30） */
+export function aside(deg: number, front = 0): Vec3 {
+  const s = Math.sin(deg * DEG);
+  return [s * Math.cos(front * DEG), -Math.cos(deg * DEG), s * Math.sin(front * DEG)];
+}
 /** f(x) が 0 になる x を、lo と hi の間で探す（f は、間で1回だけ符号が変わること） */
 export function find(lo: number, hi: number, f: (x: number) => number): number {
   let a = lo, b = hi;
   const up = f(b) > f(a);
-  for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if ((f(m) > 0) === up) b = m; else a = m; }
+  for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if ((f(m) > 0) === up) b = m; else a = m; }
   return (a + b) / 2;
 }
 
@@ -121,7 +126,7 @@ export const SPOT = {
   /** 肩（上腕骨の頭の高さ。左右の真ん中） */
   shoulders: [0, 1.3928, -0.0032] as Vec3,
   /** ベンチプレスで、バーが触れる所（みぞおちの上、胸のいちばん高い所の少し下）の、バーの真ん中 */
-  barOnChest: [0, 1.268, 0.156] as Vec3,
+  barOnChest: [0, 1.252, 0.158] as Vec3,
   /** 鎖骨の下（ラットプルダウン・肩のプレス・斜めのプレスで、バーが来る所）の、バーの真ん中 */
   barOnCollar: [0, 1.372, 0.118] as Vec3,
   /** へその上（ロウで、バーが来る所。腰の上の関節 spine2 に付く）の、バーの真ん中 */
@@ -202,8 +207,8 @@ const shapeOf = (o: TorsoShape): TorsoShape => {
 
 /** 皮ふがクッションに沈む分 */
 const SINK = 0.006;
-/** 座ったときの、股関節から座面までの高さ（お尻の下の厚み） */
-export const SEAT_HEIGHT = 0.096;
+/** 座ったときの、股関節から座面までの高さ（お尻の下の厚み。やわらかいクッションに、皮ふが 2〜3cm 沈む） */
+export const SEAT_HEIGHT = 0.12;
 const BUTT: Vec3 = [0, 0.905, -0.121], BLADE: Vec3 = [0, 1.345, -0.124], BELLY: Vec3 = [0, 0.96, 0.12], RIBS: Vec3 = [0, 1.275, 0.146];
 
 export interface LieOptions extends TorsoShape {
@@ -285,15 +290,28 @@ export const armsDown = (o: { out?: number; front?: number; turn?: number; bend?
   ({ upper: aim(o.front ?? 0, o.out ?? 10), bend: o.bend ?? 10, toward: [0, 0, 1], turn: o.turn ?? 90, close: o.close ?? 1 });
 /** 手のひらを、体や台の上の点に当てる（握らない）。palm = 手のひらを向ける方、thumb = 親指の側 */
 export const touchAt = (at: Vec3, palm: Vec3, thumb: Vec3, elbow: Vec3): ArmReach => ({ grip: at, palm, thumb, elbow, close: 0.15, r: 0 });
+/** 肘の曲げが bend 度なら 0。曲がりすぎなら負、伸びすぎ・届かないなら正 */
+const straightness = ({ state }: { state: ArmState }, bend: number): number => (state.miss > 0 && state.stretch > 0.9 ? 1 + state.miss : bend - state.bend);
 /**
  * 腕がほぼ伸びる所（肘の曲げが bend 度になる所）まで、start から dir の方へ進めた、バーの真ん中の位置。
  * 始めの姿勢（ベンチプレスで腕を伸ばす・ラットプルダウンで上にぶら下がる）を決めるのに使う。gripWith は hold(…) などの、行き先から腕を決める関数
  */
-export function reachTo(t: TorsoSpec, start: Vec3, dir: Vec3, gripWith: (at: Vec3) => Arm, bend = 9, blades: Blades = {}): Vec3 {
-  const at = (s: number): Vec3 => addScaled(start, norm(dir), s);
-  const s = find(0, 0.8, x => { const { state } = armOf(t, gripWith(at(x)), blades); return state.miss > 0 && state.stretch > 0.9 ? 1 + state.miss : bend - state.bend; });
-  return at(s);
+export const reachTo = (t: TorsoSpec, start: Vec3, dir: Vec3, gripWith: (at: Vec3) => Arm, bend = 9, blades: Blades = {}): Vec3 =>
+  addScaled(start, norm(dir), find(0, 0.8, s => straightness(armOf(t, gripWith(addScaled(start, norm(dir), s)), blades), bend)));
+/**
+ * reachTo の逆: 手 arm を動かさずに、腕がほぼ伸びるように胴を置く。肩（左右の真ん中）を、手から dir の方へ離す。
+ * 床から引く・体を腕で支える（dir = 上）、ぶら下がる（dir = 下）種目に使う
+ */
+export function fromHands(arm: ArmReach, dir: Vec3, shape: TorsoShape = {}, bend = 9, blades: Blades = {}): TorsoSpec {
+  const from: Vec3 = [0, arm.grip[1], arm.grip[2]], body = (s: number): TorsoSpec => shouldersAt(addScaled(from, norm(dir), s), shape);
+  return body(find(0.3, 0.8, s => straightness(armOf(body(s), arm, blades), bend)));
 }
+
+/**
+ * 肘を止めて前腕だけを回す種目（バーのカール・プレスダウン・スカルクラッシャー）の、バーの真ん中。
+ * ダンベルカールと同じ書き方（ArmSwing）で決めた手の高さと前後に、バーを置く。turn は、下から握る 0・上から握る 180
+ */
+export const barOf = (t: TorsoSpec, swing: ArmSwing, blades: Blades = {}): Vec3 => { const { grip } = armOf(t, swing, blades).state; return [0, grip[1], grip[2]]; };
 
 /** 両手のダンベル（解いた手の位置に、そのまま持たせる）。gear: rig => dumbbells(rig) のように使う */
 export const dumbbells = (rig: Rig): Gear[] => [dumbbell(rig.arm.L.grip, rig.arm.L.thumb, '左のダンベル'), dumbbell(rig.arm.R.grip, rig.arm.R.thumb, '右のダンベル')];
