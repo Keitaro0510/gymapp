@@ -109,7 +109,7 @@ def bone_gap(M, x, k=6.0):   # 点 x（W、mm）の、骨からの遠さと、�
             w = np.exp(-np.clip((l - r - h * (e - r)) / k, -20, 60)); near = near + w; pull = pull + w * d / l
     return -k * np.log(near[:, 0]), pull / (np.linalg.norm(pull, axis=1, keepdims=True) + 1e-9)
 rest = matrices(json.load(open(D + '/poses.json'))['poses']['rest']); depth = np.maximum(at_field(weights.F, b.P), 0); f0 = np.maximum(bone_gap(rest, moved(rest[0], b.P))[0], 0); share = f0 / (f0 + depth + 1e-6)   # share: 骨の面で 0、皮ふで 1
-CALM = 10.0; s_ = 6 * (CALM / H) ** 2; calm = sp.linalg.splu((sp.identity(b.N) * (1 + s_) - s_ * sp.diags(1 / b.deg) @ b.near).tocsc()).solve   # ずらす量を、まわり（CALM mm）とならす。骨の形のままだと、皮ふが細かくでこぼこして、輪郭の光がぎざぎざになる
+CALM = 10.0; s_ = 6 * (CALM / H) ** 2; calm = sp.linalg.splu((sp.identity(b.N) * (1 + s_) - s_ * sp.diags(1 / np.maximum(b.deg, 1)) @ b.near).tocsc()).solve   # ずらす量を、まわり（CALM mm）とならす。骨の形のままだと、皮ふが細かくでこぼこして、輪郭の光がぎざぎざになる
 def wrap(t, made):
     x = made.astype(float) * 1000; M = matrices(t); E = moved(M[ix['foreR']], weights.at['foreR'])[0]; tip = -unit(unit(moved(M[ix['armR']], weights.at['armR'])[0] - E) + unit(moved(M[ix['foreR']], weights.at['handR'])[0] - E))   # tip: 肘の先の向き
     for _ in range(3): f, u = bone_gap(M, x); on = min(1, t[ix['foreR'], 7]) * ss(-28, 4, (x - E) @ tip) * ss(85, 50, np.linalg.norm(x - E, axis=1)) * (f0 > 0); x = x + calm(u * ((TIP * share - f) * on)[:, None])
