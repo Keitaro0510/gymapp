@@ -280,7 +280,7 @@ ${BEND}
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
 varying float vOpen;   // 縁の光の強さ。しわの奥や、強く引き伸ばされた所と、データ（_wgt.w）で消してある所は 0
-varying float vFront;   // 肩の前は 1
+varying float vFront;   // 肩の前（三角筋の前の、真ん中のあたり）は 1
 #endif
 void main() {
   heat();
@@ -288,7 +288,7 @@ void main() {
   bend(at, nor); warm(at);
 #ifdef SKINNED
   vOpen = smoothstep(0.1, 0.65, open) * _wgt.w;
-  vFront = 1.0 - smoothstep(0.05, 0.09, distance(vec3(-abs(position.x), position.yz), uCenter[${REGIONS.indexOf('delt_front')}]));
+  vFront = 1.0 - smoothstep(0.05, 0.09, distance(vec3(-abs(position.x), position.yz), vec3(-0.155, 1.306, 0.106)));
 #endif
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
   vN = normalMatrix * nor; vP = mv.xyz;
