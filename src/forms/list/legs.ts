@@ -10,6 +10,13 @@ export const LEGS: readonly FormSource[] = [
     load: () => import('../moves/squat.ts'),
   },
   {
+    id: 'leg-press', label: 'レッグプレス', aliases: ['45度レッグプレス', '45°レッグプレス', 'レッグプレス（45度）', 'レッグプレスマシン', 'インクラインレッグプレス', 'プレートロードレッグプレス'],
+    view: { yaw: 110, pitch: 14, zoom: 0.92 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
+    cues: ['背中とお尻を、シートに付けたまま', '膝を、つま先と同じ向きに曲げる', 'かかとで押し、伸びきる前に止める'],
+    mistakes: ['深く下ろしすぎて、腰が丸まる', '膝が内側に入る'],
+    load: () => import('../moves/leg-press.ts'),
+  },
+  {
     id: 'deadlift', label: 'デッドリフト', aliases: ['バーベルデッドリフト', 'コンベンショナルデッドリフト', '床引きデッドリフト'],
     view: { yaw: 115, pitch: 10, zoom: 0.92 }, tempo: { out: 1.6, hold: 0.5, back: 1.8, rest: 0.8, work: 'out' },
     cues: ['バーを、すねに近づけて構える', '足で床を押して、引き始める', '背中は平らなまま、体に沿わせる'],
