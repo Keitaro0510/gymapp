@@ -39,12 +39,12 @@ export function FormPage({ ex }: { ex: string }) {
       {info ? <FormBody key={info.id} ex={ex} info={info} near={chosen} covered={picking} onRep={setRep} /> : <NoBody ex={ex} parts={parts} />}
       <div className="form-text">
         {info ? <Points info={info} rep={rep} /> : <>
-          <p className="text-19 font-semibold">この種目の動きは、準備中です</p>
-          <p className="mt-1 text-15 text-ice">近い動きを選ぶと、ここで見られます</p>
+          <p className="text-19 font-semibold break-keep">この種目の動きは、準備中です</p>
+          <p className="mt-1 text-15 break-keep text-ice">近い動きを選ぶと、ここで見られます</p>
           <PrimaryButton className="mt-5" onClick={() => setPicking(true)}>近い動きを選ぶ</PrimaryButton>
         </>}
         {mine && <Memo notes={mine.notes} onEdit={() => goTo({ kind: 'exercise', id: mine.id })} />}
-        <div className="mt-6 flex gap-2">
+        <div className="mt-6 flex flex-wrap gap-2">
           {isSafeLink(mine?.videoUrl) && <OutLink href={mine.videoUrl} icon="play">動画を開く</OutLink>}
           <OutLink href={youtubeSearchUrl(ex)} icon="search">YouTube で検索</OutLink>
         </div>

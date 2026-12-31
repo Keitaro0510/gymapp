@@ -173,3 +173,14 @@ for (const [name, size] of [['せまい', { width: 360, height: 740 }], ['ふつ
     }
   });
 }
+
+test('横向き（844×390）: 体を左・文を右に並べ、体が小さくなりすぎない', async ({ page }) => {
+  await open(page);
+  await openForm(page, 'ベンチプレス'); // メモも動画もある種目
+  await page.setViewportSize({ width: 844, height: 390 });
+  await settled(page);
+  await expectTidy(page);
+  const [room, text] = await Promise.all(['.form-room', '.form-text'].map(s => page.locator(s).boundingBox()));
+  expect(room.height).toBeGreaterThan(200);
+  expect(text.x).toBeGreaterThanOrEqual(room.x + room.width - 1);
+});

@@ -29,7 +29,7 @@
   .lost .form-still > div { animation: form-lit .6s both; }
   @keyframes form-wait { from { opacity: .3; } to { opacity: .6; } }
   @keyframes form-lit { from { opacity: .45; } }
-  .form-hint { position: absolute; bottom: 72px; right: 20px; pointer-events: none; display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--color-ice); animation: form-late .5s 1.3s backwards; transition: opacity .5s; }
+  .form-hint { position: absolute; bottom: 72px; right: 20px; pointer-events: none; display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--color-ice); filter: drop-shadow(0 0 4px #061d52) drop-shadow(0 0 4px #061d52); animation: form-late .5s 1.3s backwards; transition: opacity .5s; }
   .form-hint.gone { opacity: 0; }
   @keyframes form-late { from { opacity: 0; } }
 
@@ -60,4 +60,15 @@
   .form-bad svg { width: 20px; color: var(--color-warn); }
   .form-memo { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 22px; text-align: left; font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; }
   .form-memo:active { transform: none; opacity: .6; }
+
+  /* 横向きなど、縦が足りないときは、体を左・文を右に並べる */
+  @media (max-height: 500px) {
+    .page.form-page { max-width: 720px; }
+    .form-page .page-body { flex-direction: row; }
+    .form-stage { width: 56%; height: 100%; padding-bottom: calc(6px + var(--safe-b)); }
+    .form-light { background: radial-gradient(50% 50% at 50% 50%, rgb(58 136 255 / .6), transparent); }
+    .form-hint { bottom: calc(78px + var(--safe-b)); }
+    .form-text { padding-top: calc(22px + var(--safe-t)); }
+    .form-cues li::before { background: radial-gradient(50% 50% at 50% 50%, rgb(70 145 255 / .4), transparent); }
+  }
 }
