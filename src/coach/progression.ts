@@ -26,6 +26,8 @@ const MISSES_TO_EASE_MORE = 3;
 const WEIGHT_PER_REP = 1 / 30;
 /** 1回に上げるのは、ここまで。刻みがこれより大きい軽い種目は、回数を EXTRA_REPS 回多くできてから上げる */
 const MAX_RAISE = 0.1;
+/** 空いたあと、この回数までは、空く前の重さに戻そうとする（それより続けていたら、今の重さをふだんの重さとみなす） */
+const COMEBACK_SESSIONS = 3;
 const EXTRA_REPS = 2;
 /** 最後のセットの RPE がこれ以上なら、上限に届いていても、もう一度同じ重さ */
 const ALL_OUT_RPE = 9.5;
@@ -91,6 +93,12 @@ export function nextTarget(
     return target(lighter, clamp(least + Math.floor((1 - lighter / kg) / WEIGHT_PER_REP + 1e-9), lo, hi),
       `${misses}回続けて${band.lo}回に届かなかったので −${kgText(kg - lighter)}kg`);
   }
+  const back = gap < LAYOFF_DAYS ? beforeLayoff(days, kg) : null;
+  if (back) { // 空いて軽くしたのは、その1回だけ。できたので、空く前の重さに戻す（1回に上げるのは10%まで）
+    const toKg = Math.min(back.kg, Math.max(round2(kg + step), roundTo(kg * (1 + MAX_RAISE), step)));
+    const { lo, hi } = bandAt(toKg);
+    return target(toKg, clamp(back.reps, lo, hi), `${back.gap}日空く前の ${kgText(back.kg)}kg に${toKg < back.kg ? '近づける' : '戻す'}`);
+  }
   const lastRpe = rpeValue(last.working.filter(s => s.kg === kg).pop()?.rpe);
   if (least >= band.hi && lastRpe !== null && lastRpe >= ALL_OUT_RPE) {
     return target(kg, Math.min(least, band.top), `前回は最後がぎりぎり（RPE ${lastRpe}）だったので、もう一度`);
@@ -127,6 +135,18 @@ function bandFor(goal: Goal, kind: ExerciseKind, usual: number | null, coarse: b
 function mainSets(day: ExerciseDay): { kg: number; reps: number[] } {
   const kg = mainWeight(day.working);
   return { kg, reps: day.working.filter(s => s.kg === kg).map(s => s.reps) };
+}
+
+/** 最近の空きのあと、まだ空く前の重さに戻っていないなら、空く前の重さと回数（いちばん少なかったセット）。戻っている・空きがないなら null */
+function beforeLayoff(days: readonly ExerciseDay[], kg: number): { kg: number; reps: number; gap: number } | null {
+  for (let i = days.length - 1; i > 0 && i >= days.length - COMEBACK_SESSIONS; i--) {
+    const old = days[i - 1] as ExerciseDay, gap = daysBetween(old.date, (days[i] as ExerciseDay).date);
+    if (gap < LAYOFF_DAYS) continue;
+    const main = mainSets(old);
+    const returned = days.slice(i).some(d => mainSets(d).kg >= main.kg);
+    return main.kg > kg && !returned ? { kg: main.kg, reps: Math.min(...main.reps), gap } : null;
+  }
+  return null;
 }
 
 /** 直近の日から続けて何日、その重さで下限の回数に届いていないか */

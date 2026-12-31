@@ -209,3 +209,24 @@ test('同じ日の2回・順番がばらばら・使えないセット', () => {
 test('今日もうやった種目でも、次の目安を返す', () => {
   assert.deepEqual(pick(bench([0, ...same(3, 60, 8)])), [60, 9, 10, 3, 'same']);
 });
+
+test('間が空いて軽くするのは1回だけ: その回ができたら、空く前の重さに戻す', () => {
+  const t = bench([31, ...same(3, 60, 8)], [10, ...same(3, 55, 8)]); // 21日空いて、55kg でやった次の回
+  assert.deepEqual(pick(t), [60, 8, 10, 3, 'up']);
+  assert.equal(t.reason, '21日空く前の 60kg に戻す');
+  const failed = bench([31, ...same(3, 60, 8)], [10, ...same(3, 55, 5)]);
+  assert.equal(failed.kg, 55, '軽くしても下限の回数に届かなかったら、戻さない');
+  const own = bench([31, ...same(3, 60, 8)], [10, ...same(3, 60, 7)]);
+  assert.deepEqual(pick(own).slice(0, 2), [60, 8], '自分で元の重さでやったなら、ふつうに進む');
+});
+
+test('長く空いたあとは、1回に10%までで、空く前の重さに近づける', () => {
+  const first = bench([50, ...same(3, 100, 8)], [10, ...same(3, 90, 8)]);
+  assert.deepEqual(pick(first).slice(0, 2), [97.5, 8]);
+  assert.equal(first.reason, '40日空く前の 100kg に近づける');
+  const second = bench([57, ...same(3, 100, 8)], [17, ...same(3, 90, 8)], [10, ...same(3, 97.5, 8)]);
+  assert.deepEqual(pick(second).slice(0, 2), [100, 8]);
+  // 戻さないまま何回も続けたら、今の重さをふだんの重さとみなす
+  const settled = bench([60, ...same(3, 100, 8)], ...[20, 16, 12, 8, 4].map(ago => [ago, ...same(3, 80, 8)]));
+  assert.deepEqual(pick(settled).slice(0, 2), [80, 9]);
+});
