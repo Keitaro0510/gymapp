@@ -52,11 +52,21 @@ void main() {
   gl_FragColor = vec4(g, max(g.r, max(g.g, g.b)) * 0.35);
 }`;
 
-/** WebGL2 が使えないときは例外を投げる（呼ぶ側で受ける） */
+/** GPU がなく、CPU だけで描いている（仮想の機械など）。1コマに何百ミリ秒もかかり、ほかの操作まで止まるので、3D は使わない */
+function isSoftware(gl: WebGL2RenderingContext): boolean {
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+}
+
+/** WebGL2 が使えないとき・遅すぎるときは例外を投げる（呼ぶ側で受けて、静止画の体にする） */
 export function createStage(container: HTMLElement, options: StageOptions): Stage {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:pan-y;outline:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent';
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+  const look = { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' } as const;
+  const context = canvas.getContext('webgl2', { ...look, depth: true, stencil: false });
+  if (!context) throw new Error('WebGL2 が使えません');
+  if (isSoftware(context)) { context.getExtension('WEBGL_lose_context')?.loseContext(); throw new Error('GPU がないので、3D は使いません'); }
+  const renderer = new WebGLRenderer({ canvas, context, ...look });
   container.append(canvas);
   renderer.setClearColor(0x000000, 0);
   renderer.autoClear = false;
