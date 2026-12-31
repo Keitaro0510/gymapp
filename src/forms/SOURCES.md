@@ -44,6 +44,10 @@
 - https://www.acefitness.org/resources/everyone/exercise-library/26/lateral-raise/ … 手のひらは体のほう。肘を軽く曲げ、肘と上腕から先に、肩の高さまで上げる。上のほうでは、ダンベルの前（親指の側）を少し上げる（小指の側を上げすぎない）。胴はまっすぐ、手首は曲げない
 - https://www.unmc.edu/cfhl/_documents/dumbbell_lateral_raise_transcript.txt … 肩を耳に近づけない。肘と手を一緒に上げ、ゆっくり下ろす
 
+### マシンラテラルレイズ
+- https://www.uwo.ca/campusrec/orientation/equipment_guides/shoulders.html … 曲げた腕とパッドが合う高さに座る。肘は 90°、肘から先に上へ押す。背骨は自然なまま、足は床にしっかり付ける
+- https://www.mdpi.com/1660-4601/17/17/6015 … サイドレイズの形をくらべた大学の研究。座って、肘を 90° に曲げて前腕を前へ向けた形では、上腕を 90° まで横へ上げる。上げる2秒・下ろす2秒で、上下で短く止める
+
 ## 腕
 
 ### ダンベルカール
