@@ -14,6 +14,7 @@ from objio import load_obj
 from parts import *
 OBJ, BONES, OUT = sys.argv[2], sys.argv[3], sys.argv[4]
 FORM = sys.argv[5] if len(sys.argv) > 5 else None
+os.makedirs(OUT, exist_ok=True)
 T0 = time.time()
 def log(*a): print('[%5.1fs]' % (time.time() - T0), *a, flush=True)
 rng = np.random.default_rng(7)

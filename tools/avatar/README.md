@@ -11,16 +11,16 @@
 ## 必要なもの
 
 - Python 3.12 と `numpy scipy trimesh pymeshlab scikit-image networkx shapely rtree embreex matplotlib`（フォーム用の体には `vtk` も）
-- Node と `@gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer`（アプリの依存には足さない。別のフォルダに入れる）
+- Node と `@gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer`（アプリの依存には足さない。別のフォルダに入れて、`pack.mjs` をそこへ写して動かす。Node は、スクリプトのある所から部品を探すため）
 
 ## 手順
 
-`T` はこのフォルダ、`W` は空の作業フォルダ（どちらも絶対パスで渡す）。もとのデータを読む Python は `-I` を付けて動かす。
+`T` はこのフォルダ、`W` は空の作業フォルダ、`N` は Node の部品を入れたフォルダ（どれも絶対パスで渡す）。もとのデータを読む Python は `-I` を付けて動かす。
 
 ```sh
 python -I "$T/extract.py" isa_BP3D_4.0_obj_99.zip "$W/obj"           # OBJ だけを取り出す
-python -I "$T/build.py" "$T" "$W/obj" "$T/bones.txt" "$W/mesh"        # 右半身の筋肉・芯・皮ふ（1分くらい）
-node "$T/pack.mjs" "$W/mesh" "$W/body.glb"                            # 量子化と圧縮
+python -I "$T/build.py" "$T" "$W/obj" "$T/bones.txt" "$W/mesh"        # 右半身の筋肉・芯・皮ふ（2分くらい）
+cp "$T/pack.mjs" "$N/" && node "$N/pack.mjs" "$W/mesh" "$W/body.glb"  # 量子化と圧縮
 cp "$W/body.glb" src/avatar/body.glb
 ```
 
@@ -42,9 +42,9 @@ cp "$W/body.glb" src/avatar/body.glb
 node "$T/poses.mjs" "$W/poses.json"                                          # 1. 代表の姿勢と、関節の位置の表
 python -I "$T/carve.py" "$T" "$W/obj" "$W"                                   # 2. わきと股を開いた皮ふ（1分くらい）
 python -I "$T/weights.py" "$T" "$W/obj" "$W"                                 # 3. 体のどこが、どの骨に付くか（数秒）
-python -I "$T/soft.py" "$T" "$W/obj" "$W"                                    # 4. 肩のお手本と、それに合わせた重み（4分くらい）
+python -I "$T/soft.py" "$T" "$W/obj" "$W"                                    # 4. 肩のお手本と、それに合わせた重み（3〜4分）
 python -I "$T/build.py" "$T" "$W/obj" "$T/bones.txt" "$W/form-mesh" "$W"     # 5. 筋肉・芯・皮ふを作り直し、重みを付ける（3分くらい）
-node "$T/pack.mjs" "$W/form-mesh" "$W/form-body.glb" --rig                   # 6. 量子化と圧縮
+node "$N/pack.mjs" "$W/form-mesh" "$W/form-body.glb" --rig                   # 6. 量子化と圧縮
 cp "$W/form-body.glb" src/avatar/form-body.glb
 ```
 
@@ -57,7 +57,7 @@ cp "$W/form-body.glb" src/avatar/form-body.glb
 | `soft.py` | 肩のまわりだけ、重みを計算で合わせる。体の中を「弾むが、体積は保つ」素材とみなして、姿勢ごとの形（お手本）を作り、それにいちばん近くなる重みを解く |
 | `build.py`（作業フォルダも渡す） | 「皮ふの外まで、ほかの筋肉にさえぎられずに出られる面」を残す（姿勢が変わっても穴があかない）。くぼみの暗さは、代表の姿勢の平均。筋肉におおわれている芯に、印を付ける |
 
-- **関節の位置・補助の関節（`src/avatar/skin.ts`）を変えたら**、1 から 6 まで。`poses.ts` に姿勢を足しただけなら、4 から（肩を大きく動かす姿勢でなければ、5 から）でよい
+- **関節の位置・補助の関節（`src/avatar/skin.ts`）を変えたら**、1 と、3 から 6 まで（2 は、切れ目を変えたときだけ）。`poses.ts` に姿勢を足しただけなら、1 と、4 から（肩を大きく動かす姿勢でなければ、5 から）でよい
 - **重みの式（`weights.py`）だけを変えたら**、`python -I "$T/weights.py" "$T" "$W/obj" "$W" "$W/form-mesh"` で重みだけを付け直して、6 へ
 
 ### 確かめ方

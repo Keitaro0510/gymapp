@@ -212,9 +212,6 @@ void main() {
   float ndv = clamp(dot(n, v), 0.0, 1.0);
   float fr = pow(1.0 - ndv, 2.2);
   float ao = vA.w;
-#ifdef SKINNED
-  ao = mix(1.0, ao, 0.62);   // くぼみの暗さは立ち姿で焼いたものなので、動くときは薄める
-#endif
 
   // 光: 左上のやわらかい主光と、両わきの縁の光
   vec3 L1 = normalize(vec3(-0.40, 0.70, 0.60));
@@ -268,7 +265,7 @@ ${HEAT_VERTEX}
 ${BEND}
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
-varying float vOpen;   // しわの奥ほど 0
+varying float vOpen;   // しわの奥や、強く引き伸ばされた所ほど 0
 #endif
 void main() {
   heat();
@@ -295,13 +292,14 @@ void main() {
   float f = 1.0 - ndv;
   float rim = pow(f, 3.4), wide = pow(f, 1.6);
 #ifdef SKINNED
-  float crease = vOpen * smoothstep(-0.35, -0.05, dot(n, v));   // しわの奥や、裏返った所の縁の光は、まぶしい線になるので弱める
+  float facing = dot(n, v);
+  float crease = vOpen * smoothstep(-0.35, -0.05, facing);   // しわの奥や、裏返った所の光は、まぶしい線になるので弱める
   rim *= 0.2 + 0.8 * crease; wide *= 0.35 + 0.65 * crease;
   // 手前や奥へのびる腕や脚は、面の全体が縁のように光ってしまう。縁までの、画面の上での遠さ（m）を見積もり、遠ければ弱める
-  float flat_ = dot(n, v), px = max(abs(dFdx(vP.x / vP.z)), 1e-6) * -vP.z;
-  float fall = -dot(vec2(dFdx(flat_), dFdy(flat_)), normalize(n.xy + 1e-5)) / px;
-  float near = 1.0 - smoothstep(0.015, 0.06, max(flat_, 0.0) / max(fall, 1e-3));
-  rim *= 0.35 + 0.65 * near; wide *= 0.35 + 0.65 * near;
+  float pixel = max(abs(dFdx(vP.x / vP.z)), 1e-6) * -vP.z;   // 1画素の大きさ（m）
+  float slope = -dot(vec2(dFdx(facing), dFdy(facing)), normalize(n.xy + 1e-5)) / pixel;   // 縁へ向かって 1m 進むと、facing がどれだけ減るか
+  float close = 1.0 - smoothstep(0.015, 0.06, max(facing, 0.0) / max(slope, 1e-3));
+  rim *= 0.35 + 0.65 * close; wide *= 0.35 + 0.65 * close;
 #endif
   // スタジオの細長い照明が映り込んだような、やわらかい光沢
   vec3 r = reflect(-v, n);
@@ -309,6 +307,9 @@ void main() {
   float boxR = smoothstep(0.66, 0.80, r.x) * (1.0 - smoothstep(0.86, 0.98, r.x)) * smoothstep(-0.60, 0.10, r.y);
   float top = smoothstep(0.70, 0.97, r.y);
   float gloss = boxL * 0.17 + boxR * 0.13 + top * 0.20;
+#ifdef SKINNED
+  gloss *= crease;
+#endif
   vec3 c = mix(vec3(0.07, 0.30, 0.82), vec3(0.70, 0.92, 1.00), smoothstep(0.05, 0.85, rim + wide * 0.35));
   float a = 0.11 + wide * 0.36 + rim * 0.85;
   float puls = 1.0 + vPulse * 0.13 * sin(uTime * 2.4);

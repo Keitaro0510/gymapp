@@ -9,17 +9,19 @@ import type { JointName, RigFrame, Vec3 } from '../forms/skeleton.ts';
 
 const CENTER = CENTER_JOINTS.length;
 /**
- * 片側の関節。sh・elb・hip・kne の 1〜3 は、両どなりの骨の間を4つに分けた所。tw1〜3 は前腕のひねりの 1/4・2/4・3/4、wr1 はひねりだけ、wr2 は手首の曲げの半分。
+ * 片側の関節。sh・elb・hip・kne の 1〜3 は、両どなりの骨の間を4つに分けた所。scp は、腕と一緒に半分だけ回る肩甲骨の内側のへり。tw1〜3 は前腕のひねりの 1/4・2/4・3/4、wr1 はひねりだけ、wr2 は手首の曲げの半分。
  * 指は、人差し指 idx・中指 mid・薬指 rng・小指 lit・親指 thu の、付け根 A・真ん中 B・先 C
  */
 const SIDE = [
-  'clav', 'sh1', 'sh2', 'sh3', 'arm', 'elb1', 'elb2', 'elb3', 'fore', 'tw1', 'tw2', 'tw3', 'wr1', 'wr2', 'hand',
+  'clav', 'scp', 'sh1', 'sh2', 'sh3', 'arm', 'elb1', 'elb2', 'elb3', 'fore', 'tw1', 'tw2', 'tw3', 'wr1', 'wr2', 'hand',
   'idxA', 'idxB', 'idxC', 'midA', 'midB', 'midC', 'rngA', 'rngB', 'rngC', 'litA', 'litB', 'litC', 'thuA', 'thuB', 'thuC',
   'hip1', 'hip2', 'hip3', 'thigh', 'kne1', 'kne2', 'kne3', 'shin', 'foot', 'toes',
 ] as const;
 type Side = typeof SIDE[number];
 /** 頂点の持つ番号の並び。体のデータは右半身だけなので、中央 → 右 → 左 */
 export const BONES: readonly string[] = [...CENTER_JOINTS, ...SIDE.map(s => `${s}R`), ...SIDE.map(s => `${s}L`)];
+/** scp の、腕の付け根からの場所（左手の側。W）。腕を真上に上げたときの形が、お手本（tools/avatar/soft.py）にいちばん近くなる所 */
+const SCAPULA: Vec3 = [-0.12, 0, -0.06];
 /** 右の番号 → 左の番号（真ん中の関節は同じ） */
 export const mirrorBone = (i: number): number => (i < CENTER ? i : i + SIDE.length);
 
@@ -49,6 +51,7 @@ const digits = new Map<string, Vec3>([...FINGERS.flatMap(f => f.at.map((at, i) =
 export const BONE_REST: readonly Vec3[] = BONES.map((bone, i) => {
   if (i < CENTER) return restOf(bone as JointName);
   const name = bone.slice(0, -1) as Side, side = bone.slice(-1), at = digits.get(name);
+  if (name === 'scp') { const [x, y, z] = restOf(`arm${side}` as JointName); return [x + (side === 'R' ? -SCAPULA[0] : SCAPULA[0]), y + SCAPULA[1], z + SCAPULA[2]]; }
   return at ? [side === 'R' ? -at[0] : at[0], at[1], at[2]] : restOf(`${PIVOT[name] ?? name}${side}` as JointName);
 });
 
@@ -95,7 +98,7 @@ const sides = (['R', 'L'] as const).map(s => {
     axis: unit(sub(restOf(`hand${s}`), restOf(`fore${s}`))),
     j: { clav: j('clav'), arm: j('arm'), fore: j('fore'), twist: j('twist'), hand: j('hand'), thigh: j('thigh'), shin: j('shin'), fingA: j('fingA'), fingB: j('fingB'), thumb: j('thumb') },
     mine: (q: Q): Q => (s === 'R' ? flip(q) : q),
-    sh: [b('sh1'), b('sh2'), b('sh3')], elb: [b('elb1'), b('elb2'), b('elb3')], tw: [b('tw1'), b('tw2'), b('tw3'), b('wr1')], wr2: b('wr2'), hip: [b('hip1'), b('hip2'), b('hip3')], kne: [b('kne1'), b('kne2'), b('kne3')],
+    clav: b('clav'), scp: b('scp'), sh: [b('sh1'), b('sh2'), b('sh3')], elb: [b('elb1'), b('elb2'), b('elb3')], tw: [b('tw1'), b('tw2'), b('tw3'), b('wr1')], wr2: b('wr2'), hip: [b('hip1'), b('hip2'), b('hip3')], kne: [b('kne1'), b('kne2'), b('kne3')],
     fingers: FINGERS.map(f => ({ ...f, bones: [b(`${f.name}A`), b(`${f.name}B`), b(`${f.name}C`)] })), wrist: b('hand'), thumb: b('thuA'),
   };
 });
@@ -113,12 +116,13 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
     out.set(r, o); out.set(move, o + 4); out[o + 7] = 0;
   };
   for (const { from, to } of plain) put(to, turn(from), place(from));
-  for (const { j, up, axis, sh, elb, tw, wr2, hip, kne, fingers, wrist, thumb, mine } of sides) {
+  for (const { j, up, axis, clav: root, scp, sh, elb, tw, wr2, hip, kne, fingers, wrist, thumb, mine } of sides) {
     const clav = turn(j.clav), arm = turn(j.arm), fore = turn(j.fore), hand = turn(j.hand), pelvis = turn(PELVIS), thigh = turn(j.thigh), shin = turn(j.shin);
     const between = (bones: readonly number[], a: Q, rel: Q, from: number): void => bones.forEach((bone, i) => put(bone, mul(a, part(rel, (i + 1) / 4)), place(from)));
     let rel = mul(inv(clav), arm);
     if (rel[3] + rel[0] * up[0] + rel[2] * up[2] < 0) rel = [-rel[0], -rel[1], -rel[2], -rel[3]];
     between(sh, clav, rel, j.arm);
+    put(scp, mul(clav, part(rel, 0.5)), add(place(j.clav), rot(clav, sub(BONE_REST[scp]!, BONE_REST[root]!))));
     between(elb, arm, near(mul(inv(arm), fore)), j.fore);
     between(hip, pelvis, near(mul(inv(pelvis), thigh)), j.thigh);
     between(kne, thigh, near(mul(inv(thigh), shin)), j.shin);
@@ -152,7 +156,7 @@ export const GRAD = 160;
  * わきや股のように大きく伸びる所では、法線を骨と一緒に回すだけだと、面の向きとずれて不自然に光る。
  * そこで、面に沿った2つの向き（接線）が、重みの変わり方（_grt・_grb）も入れてどう動くかを計算し、その2つから法線を作る。
  * 深いしわの奥は、面がつぶれたり裏返ったりして向きが乱れるので、骨と一緒に回した法線を少し混ぜる。
- * open は、面の広さが休めの姿勢の何倍か（1 まで）。しわの奥ほど 0 に近い
+ * open は、面のつぶれぐあい。休めの姿勢のままなら 1、しわの奥や、片方へだけ強く引き伸ばされた所ほど 0 に近い
  */
 export const SKIN_GLSL = /* glsl */`
 uniform vec4 uBone[${BONES.length * 2}];
@@ -176,7 +180,7 @@ void bend(inout vec3 p, inout vec3 n) {
   vec4 gt = _grt * abs(_grt) * ${GRAD.toFixed(1)}, gb = _grb * abs(_grb) * ${GRAD.toFixed(1)};
   for (int i = 0; i < 4; i++) { vec3 d = x[i] - at; tt += gt[i] * d; bb += gb[i] * d; }
   vec3 c = cross(tt, bb);
-  open = min(length(c), 1.0);
+  open = length(c) / max(1.0, max(dot(tt, tt), dot(bb, bb)));
   p = at; n = normalize(c + 0.35 * nn);
 }
 `;
