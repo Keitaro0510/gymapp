@@ -13,9 +13,20 @@ import { Replay, type Look } from './replay.tsx';
 import { makeStory, SHOTS, sideOf, spotOf, YEAR_COVER, type Shot, type Side, type Story } from './scenes.ts';
 import { BODY, project, Stage } from './stage.ts';
 
+/**
+ * 中身が同じなら、前のものを使い続ける。
+ * 同期が終わるたびに記録は作り直される（アプリに戻ったとき・電波がもどったとき）ので、そのまま渡すと、早送りが最初からやり直しになる
+ */
+function useSame<T>(value: T): T {
+  const [kept, setKept] = useState(value);
+  if (kept === value || JSON.stringify(kept) === JSON.stringify(value)) return kept;
+  setKept(value);
+  return value;
+}
+
 export function RecapPage({ period, start }: { period: 'month' | 'year'; start: string }) {
   const { workouts, partsByName } = useAppState(), today = useNow();
-  const story = useMemo(() => makeStory(workouts, partsByName, period, start, today), [workouts, partsByName, period, start, today]);
+  const story = useSame(useMemo(() => makeStory(workouts, partsByName, period, start, today), [workouts, partsByName, period, start, today]));
   if (!story) {
     return (
       <SubPage title="ふり返り" onClose={closeOverlay}>

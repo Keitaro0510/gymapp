@@ -9,6 +9,12 @@ const scene = page => page.locator('.recap-scene[data-on]');
 const dots = page => page.locator('.recap-dots');
 const next = page => page.getByRole('button', { name: '次へ' }).click();
 const openMonth = async page => { await open(page, { tab: 'calendar' }); await page.getByRole('button', { name: /11月のふり返り/ }).click(); await expect(scene(page)).toHaveAttribute('aria-label', '11月のふり返り'); };
+/** 動き終わってからの場所。めくっている途中に測ると、もうそこにない所を触ってしまう */
+const settled = async locator => {
+  let last = null;
+  await expect.poll(async () => { const box = await locator.boundingBox(), same = JSON.stringify(box) === JSON.stringify(last); last = box; return same; }, { intervals: [120] }).toBe(true);
+  return last;
+};
 const expectNoJunk = async page => expect(await stage(page).innerText()).not.toMatch(/NaN|Infinity|undefined|null|\[object/);
 
 /** 別の日に開く。端末の時計・偽のサーバー・ログインの期限をそろえる */
@@ -85,7 +91,7 @@ test('指でめくれる。端では止まり、画面の右を押しても進�
 test('早送りの波形をなぞると、その週の体になる。ページはめくれない', async ({ page }) => {
   await openMonth(page);
   for (let i = 0; i < 5; i++) { await next(page); await expect(dots(page)).toContainText(`6枚のうち${i + 2}枚目`); }
-  const wave = page.getByRole('slider', { name: '週' }), box = await wave.boundingBox(), y = box.y + box.height / 2;
+  const wave = page.getByRole('slider', { name: '週' }), box = await settled(wave), y = box.y + box.height / 2;
   await drag(page, [[box.x + 8, y], [box.x + box.width * .5, y]], { hold: 200 });
   await expect(dots(page)).toContainText('6枚のうち6枚目');
   const last = Number(await wave.getAttribute('aria-valuemax'));
@@ -93,12 +99,47 @@ test('早送りの波形をなぞると、その週の体になる。ページ�
   await expect(wave).toHaveAttribute('aria-valuetext', /\d+月\d+日の週、\d+日目まで/);
   await expect(page.getByRole('button', { name: 'もう一度' })).toBeVisible({ timeout: 15_000 }); // 離すと、続きが進む
   // 終わったあとになぞっても、ボタンは残る
-  const after = await wave.boundingBox();
+  const after = await settled(wave); // ボタンが出ると、波形は少し上がる
   await drag(page, [[after.x + after.width * .3, after.y + 30], [after.x + after.width * .4, after.y + 30]]);
   await expect(page.getByRole('button', { name: 'もう一度' })).toBeVisible();
   await expect(dots(page)).toContainText('6枚のうち6枚目');
   await page.getByRole('button', { name: 'もう一度' }).click();
   await expect(scene(page)).toContainText('最初の記録');
+});
+
+test('早送りへめくると、下の段は、体といっしょに入ってくる（遠くから、遅れて飛んでこない）', async ({ page }) => {
+  await openMonth(page);
+  for (let i = 0; i < 4; i++) { await next(page); await expect(dots(page)).toContainText(`6枚のうち${i + 2}枚目`); }
+  const seen = await page.evaluate(() => new Promise(done => {
+    const scene = document.querySelector('.recap-scene.replay'), foot = scene.querySelector('.replay-foot'), width = innerWidth, out = [], until = performance.now() + 2500;
+    const look = () => {
+      if (scene.style.visibility === 'visible') out.push({ d: Number(scene.style.getPropertyValue('--d')), x: foot.getBoundingClientRect().left / width });
+      if (performance.now() < until) requestAnimationFrame(look); else done(out);
+    };
+    look();
+    document.querySelector('.recap-next').click();
+  }));
+  expect(seen.length).toBeGreaterThan(2);
+  const rest = seen.at(-1);
+  expect(rest.d).toBeCloseTo(0, 2);
+  for (const { d, x } of seen) expect(Math.abs(x - rest.x - d * .62), `めくりの残り ${d} のとき、右に ${x - rest.x}`).toBeLessThan(.02);
+});
+
+test('早送りの途中で同期が終わっても、最初にもどらない', async ({ page }) => {
+  await openMonth(page);
+  for (let i = 0; i < 5; i++) { await next(page); await expect(dots(page)).toContainText(`6枚のうち${i + 2}枚目`); }
+  const wave = page.getByRole('slider', { name: '週' });
+  await expect.poll(async () => Number(await wave.getAttribute('aria-valuenow'))).toBeGreaterThan(2);
+  await wave.evaluate(el => {
+    window.weeks = [Number(el.getAttribute('aria-valuenow'))];
+    new MutationObserver(() => window.weeks.push(Number(el.getAttribute('aria-valuenow')))).observe(el, { attributeFilter: ['aria-valuenow'] });
+  });
+  const synced = page.waitForResponse(r => r.url().includes('/rest/v1/gym_sets'));
+  await page.evaluate(() => { window.dispatchEvent(new Event('online')); }); // 電波がもどると、サーバーから読み直す
+  await synced;
+  await expect(page.getByRole('button', { name: 'もう一度' })).toBeVisible({ timeout: 15_000 });
+  const weeks = await page.evaluate(() => window.weeks);
+  expect(weeks, '週は、進むだけ').toEqual([...weeks].sort((a, b) => a - b));
 });
 
 test('体の部位を押すと、その部位の割合になる', async ({ page }) => {

@@ -54,9 +54,9 @@
   .recap-scene { position: absolute; inset: 0; z-index: 5; padding: calc(var(--safe-t) + 76px) 24px calc(var(--safe-b) + 30px); pointer-events: none; text-shadow: 0 0 18px rgb(4 18 46 / .45); }
   .recap-scene button { pointer-events: auto; text-shadow: none; }
   /* 1枚の中でも、大きな数字ほど速く動く（奥行きが出る） */
-  .recap-scene > * { transform: translateX(calc(var(--d, 0) * 62cqw)); }
-  .recap-scene > .recap-hero { transform: translateX(calc(var(--d, 0) * 116cqw)); }
-  .recap-scene > .recap-name { transform: translateX(calc(var(--d, 0) * 88cqw)); }
+  .recap-scene > * { translate: calc(var(--d, 0) * 62cqw) 0; }
+  .recap-scene > .recap-hero { translate: calc(var(--d, 0) * 116cqw) 0; }
+  .recap-scene > .recap-name { translate: calc(var(--d, 0) * 88cqw) 0; }
   .recap-scene.low, .recap-scene.cover { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; }
 
   .recap-cap { font-size: 16px; color: var(--color-ice); }
@@ -91,7 +91,7 @@
   @container (max-height: 700px) { .recap-scene.days .recap-notes li + li { display: none; } }
 
   .recap-drops { position: absolute; inset: 0; }
-  .recap-scene > .recap-drops { transform: none; }
+  .recap-scene > .recap-drops { translate: none; }
   .recap-drops i { position: absolute; top: 0; width: 5px; height: 15px; margin: -15px 0 0 -2.5px; border-radius: 60% 60% 50% 50% / 90% 90% 26% 26%; background: linear-gradient(rgb(220 238 255 / .1), #e6f3ff); opacity: 0; }
   .recap-drops s { position: absolute; width: 74px; height: 17px; border-radius: 50%; border: 1.5px solid #d9ecff; opacity: 0; transform: translate(-50%, -50%); }
 
@@ -122,8 +122,8 @@
 
   .recap-scene.replay { display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: calc(var(--safe-b) + 22px); }
   /* 終わると、2つのボタンの分だけ上がる */
-  .replay-foot { transform: translateX(calc(var(--d, 0) * 62cqw)) translateY(58px); transition: transform .6s var(--ease-out); }
-  .replay-foot[data-end] { transform: translateX(calc(var(--d, 0) * 62cqw)); }
+  .replay-foot { transform: translateY(58px); transition: transform .6s var(--ease-out); }
+  .replay-foot[data-end] { transform: none; }
   .replay-say { font-size: clamp(20px, 6cqw, 25px); font-weight: 600; opacity: 0; transition: opacity .45s; }
   .replay-say[data-on] { opacity: 1; }
   .replay-sums { display: flex; justify-content: space-between; align-items: baseline; margin-top: 2px; }
