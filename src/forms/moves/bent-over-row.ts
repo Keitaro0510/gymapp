@@ -11,6 +11,7 @@ const grip = (bar: Vec3, u: number) => hold(bar, { width: 0.53, elbow: [0.4, 0.6
 const low = reachTo(body, [0, 0.95, 0.155], [0, -1, 0], bar => grip(bar, 0), 8, blades(0)), top = torso(body).at(SPOT.barOnBelly, 'spine2');
 
 export const at: Motion = u => {
-  const bar = mix(low, top, u);
+  // 腕が伸びた所は、バーが少し上がるだけで肘が大きく曲がる。ゆっくり上げ始めて、肘が急に動き出さないようにする
+  const bar = mix(low, top, (u * (1 + u)) / 2);
   return { ...body, blades: blades(u), arms: grip(bar, u), gear: [barbell(bar)] };
 };
