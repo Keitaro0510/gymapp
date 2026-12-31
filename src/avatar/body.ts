@@ -324,6 +324,7 @@ varying float vEnd;
 varying float vOpen;   // 縁の光の強さ。しわの奥や、強く引き伸ばされた所と、データ（_wgt.w）で消してある所は 0
 varying float vFront;   // 肩の前（三角筋の前の、真ん中のあたり）は 1
 varying float vMatte;   // 映りこみを消す度合い（顔。目のくぼみや頬で割れて、傷やしみに見える）
+varying float vFace;    // 内側では縁とみなさない度合い（顔と、あごの角）
 #endif
 void main() {
   heat();
@@ -331,6 +332,7 @@ void main() {
   bend(at, nor); warm(at);
 #ifdef SKINNED
   vOpen = smoothstep(0.1, 0.65, open) * _wgt.w; vMatte = _reg.w / 255.0;
+  vFace = max(vMatte, 1.0 - smoothstep(0.026, 0.046, distance(vec3(-abs(position.x), position.yz), vec3(-0.067, 1.482, 0.104))));
   vFront = 1.0 - smoothstep(0.05, 0.09, distance(vec3(-abs(position.x), position.yz), vec3(-0.155, 1.306, 0.106)));
 #endif
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
@@ -347,7 +349,7 @@ ${EDGE}
 varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
-varying float vOpen; varying float vFront; varying float vMatte;
+varying float vOpen; varying float vFront; varying float vMatte; varying float vFace;
 #endif
 void main() {
   vec3 n = normalize(vN), v = normalize(-vP);
@@ -358,9 +360,9 @@ void main() {
   float facing = dot(n, v), s2 = facing * abs(facing), step1 = length(vec2(dFdx(s2), dFdy(s2)));   // step1: 1画素で s がどれだけ変わるか
   rim = band(s2, 0.6 * step1, 3.4); wide = band(s2, 0.6 * step1, 1.6);
   float in1 = inner(0.58, 0.88), end1 = smoothstep(0.5, 0.9, vEnd);
-  float face = vMatte * inner(0.5, 0.64);   // 顔の内側。鼻のわきは面が急に曲がるので、縁とみなすと傷に見える
+  float face = vFace * inner(0.5, 0.64);   // 顔の内側。鼻のわきや、あごの角は面が急に曲がるので、縁とみなすと傷に見える
   rim = max(rim, 0.62 * (1.0 - face) * (1.0 - smoothstep(0.7, 2.3, s2 / max(step1, 1e-5))));   // 輪郭の線は、細い手足でも2画素ぶんの太さを保つ（1画素だと、画素の境をまたぐたびに途切れて見える）
-  rim *= 1.0 - (0.55 + 0.25 * end1) * in1; wide *= 1.0 - (0.35 + 0.35 * end1) * in1;   // 縁の光は、いちばん外の輪郭に。内側の重なりは、弱く
+  rim *= (1.0 - (0.55 + 0.25 * end1) * in1) * (1.0 - 0.6 * face); wide *= 1.0 - (0.35 + 0.35 * end1) * in1;   // 縁の光は、いちばん外の輪郭に。内側の重なりは、弱く
   float crease = vOpen * smoothstep(-0.35, -0.05, facing + fwidth(facing));   // しわの奥や、裏返った所の光は、まぶしい線になるので弱める
   rim *= 0.2 + 0.8 * crease; wide *= 0.35 + 0.65 * crease;
   // 手前や奥へのびる腕や脚は、面の全体が縁のように光ってしまう。縁までの、画面の上での遠さ（m）を見積もり、遠ければ弱める。
