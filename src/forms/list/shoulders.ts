@@ -31,7 +31,7 @@ export const SHOULDERS: readonly FormSource[] = [
   },
   {
     id: 'lateral-raise', label: 'ダンベルサイドレイズ', aliases: ['サイドレイズ', 'ラテラルレイズ', 'ダンベルラテラルレイズ', 'スタンディングサイドレイズ', 'サイドレイズ（ダンベル）', 'ラテラルレイズ（ダンベル）', 'サイドラテラルレイズ', 'ダンベルサイドラテラルレイズ'],
-    view: { yaw: 25, pitch: 8, zoom: 1 }, tempo: { out: 1.2, hold: 0.4, back: 1.8, rest: 0.4, work: 'out' },
+    view: { yaw: 5, pitch: 8, zoom: 1 }, tempo: { out: 1.2, hold: 0.4, back: 1.8, rest: 0.4, work: 'out' },
     light: { upper_back: { spot: 'trapUpper' } },
     cues: ['肘から、横へ持ち上げる', '真横より、少し前へ', '肩の高さで止める'],
     mistakes: ['肩をすくめる', '体を振って、反動で上げる'],
@@ -65,7 +65,7 @@ export const SHOULDERS: readonly FormSource[] = [
   {
     id: 'dumbbell-rear-raise', label: 'ダンベルリアレイズ',
     aliases: ['リアレイズ', 'リアラテラルレイズ', 'リアサイドレイズ', 'ダンベルリアラテラルレイズ', 'リアデルトレイズ', 'ベントオーバーリアレイズ', 'ベントオーバーラテラルレイズ', 'ベントオーバーリアラテラルレイズ', 'ベントオーバーサイドレイズ', 'ダンベルリバースフライ', 'リアデルトフライ（ダンベル）', 'リアデルトダンベルフライ', 'リアレイズ（ダンベル）', 'リアラテラルレイズ（ダンベル）'],
-    view: { yaw: 130, pitch: 18, zoom: 1 }, tempo: { out: 1.4, hold: 0.4, back: 2.2, rest: 0.4, work: 'out' },
+    view: { yaw: 28, pitch: 32, zoom: 0.98 }, tempo: { out: 1.4, hold: 0.4, back: 2.2, rest: 0.4, work: 'out' },
     light: { upper_back: { spot: 'trapMiddle' } },
     cues: ['背中を平らに、床とほぼ平行に倒す', '肘から、真横へ開く', '肩の高さで止め、ゆっくり下ろす'],
     mistakes: ['体を起こして、反動で上げる', '肘を後ろへ引いて、ロウになる'],

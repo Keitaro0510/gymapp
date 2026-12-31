@@ -4,7 +4,7 @@ import type { FormSource } from '../types.ts';
 export const LEGS: readonly FormSource[] = [
   {
     id: 'squat', label: 'バーベルスクワット', aliases: ['スクワット', 'バックスクワット', 'バーベルバックスクワット', 'ハイバースクワット', 'スクワット（バーベル）', 'バックスクワット（バーベル）', 'パラレルスクワット'],
-    view: { yaw: 50, pitch: 8, zoom: 1 }, tempo: { out: 2.2, hold: 0.3, back: 1.4, rest: 0.7, work: 'back' },
+    view: { yaw: 34, pitch: 3, zoom: 1 }, tempo: { out: 2.2, hold: 0.3, back: 1.4, rest: 0.7, work: 'back' },
     cues: ['足の真ん中に体重を乗せる', 'つま先と同じ向きに膝を出す', '胸を張ったまま、しゃがむ'],
     mistakes: ['膝が内側に入る', '腰が丸まる'],
     load: () => import('../moves/squat.ts'),
@@ -18,7 +18,7 @@ export const LEGS: readonly FormSource[] = [
   },
   {
     id: 'bulgarian-split-squat', label: 'ブルガリアンスクワット', aliases: ['ブルガリアンスプリットスクワット', 'ダンベルブルガリアンスクワット', 'ブルガリアンスクワット（ダンベル）', 'ブルガリアンスクワット（自重）', 'ブルガリアン', 'ブルガリアスクワット', 'ブルガリアンスプリットスクワット（ダンベル）'],
-    view: { yaw: 55, pitch: 8, zoom: 1 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
+    view: { yaw: -38, pitch: 7, zoom: 0.92 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
     light: { quads: { sides: [1, 0.3] }, glutes: { sides: [1.5, 0.3] }, hamstrings: { sides: [1, 0.2] } },
     cues: ['前の足に体重を乗せて、真下へ', '後ろの膝を、床のすぐ上まで下ろす', '前足のかかとで、床を押して立つ'],
     mistakes: ['前の膝が内側に入る', '足の幅が狭く、ふらつく'],

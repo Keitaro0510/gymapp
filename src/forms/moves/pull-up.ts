@@ -12,7 +12,8 @@ const shape = (u: number) => ({ lean: mix(-2, -8, u), spine: mix(-1, -11, u), ne
 const hang = (u: number) => torso(fromHands(arms(u), [0, -1, 0], shape(u), 7, blades(u))).at(SPOT.shoulders)[1];
 /** 上がりぐあい。肘は伸びた所からは少し上がるだけで大きく曲がるので、ゆっくり動き出す */
 const rise = (u: number) => { const v = Math.max(0, (u - PULL) / (1 - PULL)); return (1.12 * v ** 3) / (v * v + 0.12); };
-const legs = { L: { thigh: aim(1), bend: 88, toward: [-0.3, 0, -1], ankle: -25 }, R: { thigh: aim(-1), bend: 73, toward: [0.3, 0, -1], ankle: -25 } } as const;
+/** 膝は軽く曲げて、左の足首を右の後ろで軽く組む。深く曲げると、斜め後ろからは、すねが真横へ折れて見える */
+const legs = { L: { thigh: aim(5), bend: 33, toward: [-0.65, 0, -1], ankle: -25, out: 30 }, R: { thigh: aim(8), bend: 24, toward: [1, 0, -1], ankle: -25, out: 30 } } as const;
 
 export const at: Motion = u => ({
   ...shouldersAt([0, mix(hang(u), Y - 0.06, rise(u)), keys(u, [[0, 0], [0.2, -0.004], [0.5, -0.09], [0.78, -0.158], [1, -0.13]])], shape(u)),

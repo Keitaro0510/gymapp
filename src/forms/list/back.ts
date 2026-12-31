@@ -20,7 +20,7 @@ export const BACK: readonly FormSource[] = [
   },
   {
     id: 'standing-cable-row', label: 'スタンディングケーブルロウ', aliases: ['スタンディングロウ', 'ケーブルスタンディングロウ', '立位ケーブルロウ', '立ってケーブルロウ', 'スタンディングケーブルローイング'],
-    view: { yaw: 118, pitch: 8, zoom: 1 }, tempo: { out: 1.4, hold: 0.5, back: 1.8, rest: 0.3, work: 'out' },
+    view: { yaw: 146, pitch: 10, zoom: 1 }, tempo: { out: 1.4, hold: 0.5, back: 1.8, rest: 0.3, work: 'out' },
     light: { upper_back: { spot: 'trapMiddle' } },
     cues: ['お尻を少し引き、かかとで踏んばる', '肘を、脇腹に沿って後ろへ引く', '胸を張り、おへその上へ引く'],
     mistakes: ['体を後ろへ倒して引く', '肩をすくめて引く'],
@@ -28,7 +28,7 @@ export const BACK: readonly FormSource[] = [
   },
   {
     id: 'pull-up', label: '懸垂', aliases: ['チンニング', 'プルアップ', '順手懸垂', '自重懸垂', 'けんすい', 'ワイドグリップチンニング', 'ワイドチンニング', '懸垂（順手）', '懸垂（自重）', '懸垂（ワイド）', '加重懸垂', '懸垂（加重）', '加重チンニング', 'ワイドグリップ懸垂', 'ワイド懸垂'],
-    view: { yaw: 150, pitch: 3, zoom: 1 }, tempo: { out: 2, hold: 0.4, back: 2.4, rest: 0.5, work: 'out' },
+    view: { yaw: 158, pitch: 3, zoom: 1.06 }, tempo: { out: 2, hold: 0.4, back: 2.4, rest: 0.5, work: 'out' },
     light: { upper_back: { spot: 'trapMiddle' } },
     cues: ['肩を下げてから、引き始める', '肘を、脇腹へ引き下ろす', 'あごが、棒を越えるまで上がる'],
     mistakes: ['脚を振って、反動で上がる', '下で、腕を伸ばしきらない'],
