@@ -76,7 +76,8 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
       if (shownAt && (round === 0 || performance.now() - shownAt > 5000)) { setPhase('wait'); setRound(round + 1); } else setPhase('lost');
     };
     const start = async () => {
-      const load = Promise.all([loadMove(info.id), import('./player.ts')]);
+      // 大きい道具（three）は、先にそれだけを読む。Safari は、中の部品を一度読めないと、つながったあとも、その親を読み直せない（「もう一度」が効かなくなる）
+      const load = Promise.all([loadMove(info.id), import('three').then(() => import('./player.ts'))]);
       load.catch(() => { /* 下の await で受ける */ });
       await wait(round ? RETRY_AFTER : START_AFTER);
       const [move, { createPlayer }] = await load;

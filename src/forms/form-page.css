@@ -7,7 +7,7 @@
   .form-stage { position: relative; flex: none; display: flex; flex-direction: column; height: 61%; }
   .form-stage > * { position: relative; }
   /* 体のうしろの光。力を出すときに、少し明るくなる */
-  .form-light { position: absolute; inset: 4% -20% 0; pointer-events: none; opacity: .65; will-change: opacity; background: radial-gradient(46% 46% at 50% 50%, rgb(58 136 255 / .6), transparent); }
+  .form-light { position: absolute; inset: 4% 0 0; pointer-events: none; opacity: .65; will-change: opacity; background: radial-gradient(64% 46% at 50% 50%, rgb(58 136 255 / .6), transparent); }
   .form-canvas { position: absolute; inset: 0; opacity: 0; mask-image: linear-gradient(#000 86%, transparent); -webkit-mask-image: linear-gradient(#000 86%, transparent); }
   .live .form-canvas { opacity: 1; transition: opacity .5s; }
 
