@@ -22,7 +22,7 @@ PALM = 'FJ3361 FJ3367 FJ3374 FJ3382 FJ3383 FJ3388 FJ3389 FJ3390 FJ3352 FJ3354 FJ
 FINGERS = dict(idx='FJ3193', mid='FJ3196', rng='FJ3197', lit='FJ3194')   # 指の先の骨
 TOES = 'FJ3310 FJ3319 FJ3320 FJ3321 FJ3324'.split()
 PATELLA = 'FJ3381'
-GRAD = 60.0   # _GRT・_GRB の1あたりの、重みの変わり方（1m あたり）。src/avatar/skin.ts と同じ
+GRAD = 160.0   # _GRT・_GRB が 1 のときの、重みの変わり方（1m あたり）。src/avatar/skin.ts と同じ
 lo = np.array([-346., -262., -92.]); h = 2.0   # 体の中の場（中が正）の、原点と升目（mm）
 def ss(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def unit(a): return a / np.linalg.norm(a)
@@ -162,19 +162,21 @@ class Weights:
         q = np.floor(w * 255).astype(int); rem = 255 - q.sum(1); fr = np.argsort(-(w * 255 - q), 1)
         for k in range(4): m = rem > k; q[np.where(m)[0], fr[m, k]] += 1
         return np.where(q > 0, o, 0).astype(np.uint8), q.astype(np.uint8)
-    def slopes(self, v, n, j):
-        """面に沿った2つの向きの、重みの変わり方（1m あたり ÷ GRAD を int8 に）。向きの決め方は src/avatar/skin.ts の bend と同じ"""
-        x, y, z = (n[:, 0], n[:, 2], -n[:, 1]); s = np.where(z >= 0, 1.0, -1.0); k = -1 / (s + z); m = x * y * k   # W の向き
-        out = []
-        for t in (np.stack([1 + s * x * x * k, s * m, -s * x], 1), np.stack([m, s + y * y * k, -y], 1)):
-            t = np.stack([t[:, 0], -t[:, 2], t[:, 1]], 1); e = 2.5
-            d = np.take_along_axis(self(v + e * t) - self(v - e * t), j.astype(int), 1) / (2 * e)
-            out.append(np.round(np.clip(d * 1000 / GRAD, -1, 1) * 127).astype(np.int8))
-        return out
-    def write(self, D, name, V, N):
+    def slopes(self, V, N, F, j, q):
+        """面に沿った2つの向きの、重みの変わり方（1m あたり）。となりの頂点との差から、最小2乗で。int8 には、平方根（÷ GRAD）で入れる。向きの決め方は src/avatar/skin.ts の bend と同じ"""
+        x, y, z = (N[:, 0], N[:, 2], -N[:, 1]); s = np.where(z >= 0, 1.0, -1.0); k = -1 / (s + z); m = x * y * k   # W の向き
+        T = [np.stack([t[:, 0], -t[:, 2], t[:, 1]], 1) for t in (np.stack([1 + s * x * x * k, s * m, -s * x], 1), np.stack([m, s + y * y * k, -y], 1))]
+        W = np.zeros((len(V), self.n)); np.add.at(W, (np.arange(len(V))[:, None], j.astype(int)), q / 255)
+        e = np.unique(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]], F[:, [1, 0]], F[:, [2, 1]], F[:, [0, 2]]]), axis=0); a, b = e.T
+        d = (V[b] - V[a]) / 1000; w = 1 / ((d ** 2).sum(1) + 1e-9); u = [(d * t[a]).sum(1) for t in T]; add = lambda v: np.bincount(a, w * v, len(V))
+        A, B, C = add(u[0] * u[0]) + 0.02, add(u[0] * u[1]), add(u[1] * u[1]) + 0.02; det = A * C - B * B
+        dW = W[b[:, None], j[a].astype(int)] - W[a[:, None], j[a].astype(int)]; r = [np.stack([add(k * dW[:, i]) for i in range(4)], 1) for k in u]
+        g = (C[:, None] * r[0] - B[:, None] * r[1]) / det[:, None], (A[:, None] * r[1] - B[:, None] * r[0]) / det[:, None]
+        return [np.round(np.sign(v) * np.sqrt(np.clip(np.abs(v) / GRAD, 0, 1)) * 127).astype(np.int8) for v in g]
+    def write(self, D, name, V, N, F):
         """メッシュ1つの、法線・番号・重み・重みの変わり方を、pack.mjs が読む形で書き出す"""
         N = np.array(N, float); f = np.abs(N[:, 1]) < 0.004; N[f, 1] = np.where(N[f, 1] > 0, 0.004, -0.004); N /= np.linalg.norm(N, axis=1, keepdims=True)   # 接線の決め方が変わる境（W の z=0）に、ちょうど乗らないように
-        j, q = self.top4(V); a, b = self.slopes(V, N, j)
+        j, q = self.top4(V); a, b = self.slopes(V, N, F, j, q)
         for x, ext in ((N.astype(np.float32), 'nrm'), (j, 'jnt'), (q, 'wts'), (a, 'grt'), (b, 'grb')): x.tofile('%s/%s.%s' % (D, name, ext))
 
 if __name__ == '__main__':
@@ -182,4 +184,4 @@ if __name__ == '__main__':
     if len(sys.argv) < 5: solve(OBJ, np.load(D + '/form.npz')['F'], D + '/field.npz')
     else:
         w = Weights(OBJ, D)
-        for m in ('muscles', 'core', 'skin'): z = np.load('%s/%s.npz' % (sys.argv[4], m)); w.write(sys.argv[4], m, z['V'].astype(float), z['N'].astype(float)); print(m, len(z['V']))
+        for m in ('muscles', 'core', 'skin'): z = np.load('%s/%s.npz' % (sys.argv[4], m)); w.write(sys.argv[4], m, z['V'].astype(float), z['N'].astype(float), z['F'].astype(int)); print(m, len(z['V']))

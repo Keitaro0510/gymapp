@@ -183,6 +183,11 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
   vN = normalMatrix * nor; vP = mv.xyz;
   gl_Position = projectionMatrix * mv;
+#if defined(SKINNED) && !defined(FIBER)
+  // 首から下の芯は、奥行きだけ 14mm 奥にあることにする。大きく曲げた所で、芯が筋肉の上にまだらに出ないように
+  vec4 back = projectionMatrix * vec4(mv.xyz * (1.0 + 0.014 * smoothstep(1.42, 1.36, position.y) / length(mv.xyz)), 1.0);
+  gl_Position.z = back.z / back.w * gl_Position.w;
+#endif
 }`;
 
 // 筋肉と芯
@@ -290,7 +295,8 @@ void main() {
   float f = 1.0 - ndv;
   float rim = pow(f, 3.4), wide = pow(f, 1.6);
 #ifdef SKINNED
-  rim *= 0.25 + 0.75 * vOpen; wide *= 0.4 + 0.6 * vOpen;   // しわの奥の縁の光は、まぶしい線になるので弱める
+  float crease = vOpen * smoothstep(-0.35, -0.05, dot(n, v));   // しわの奥や、裏返った所の縁の光は、まぶしい線になるので弱める
+  rim *= 0.2 + 0.8 * crease; wide *= 0.35 + 0.65 * crease;
 #endif
   // スタジオの細長い照明が映り込んだような、やわらかい光沢
   vec3 r = reflect(-v, n);

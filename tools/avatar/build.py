@@ -258,23 +258,14 @@ def visible(m, off=1.6):
         hit = scene.intersects_any(c[idx] + n[idx] * off, np.broadcast_to(d, (len(idx), 3)))
         vis[idx[~hit]] += 1
     return vis
-# フォーム用の体は、姿勢ごとに見える面が変わるので、代表の姿勢と腕の向きの全部で曲げて数える（見る高さは、画面で回せる範囲）
-if FORM:
-    MOVES = [matrices(t) for t in json.load(open(FORM + '/poses.json'))['poses'].values()]; UP = dirs_n(46); UP = UP[(UP[:, 2] > -0.14) & (UP[:, 2] < 0.92)]
-    LEFT = np.r_[np.arange(6), np.arange(6, W.n) + (W.n - 6) // 2]   # 右の関節の番号 → 左の番号（真ん中の6つは同じ）
-def posed(m, M, j, w):   # 姿勢 M に曲げた、右半身と左半身（mm。z が上）
-    v = np.asarray(m.vertices); out = []
-    for x, k, f in ((v, j, m.faces), (v * [-1, 1, 1], LEFT[j], m.faces[:, ::-1])):
-        x = np.c_[x[:, 0], x[:, 2], -x[:, 1], np.full(len(x), 1000.)] / 1000; y = 1000 * sum(w[:, i:i + 1] * np.einsum('nij,nj->ni', M[k[:, i]], x) for i in range(4)); out.append(trimesh.Trimesh(np.c_[y[:, 0], -y[:, 2], y[:, 1]], f, process=False))
-    return out
-def seen(ms, others=(), off=1.6):   # メッシュごとの、面の見えた回数（フォーム用は 3 まで）。others は、かくすだけの相手
+# フォーム用の体は、どの姿勢でも穴があかないように、「皮ふの外まで、ほかの筋肉にさえぎられずに出られる面」を残す。
+# 腕と胴のように、立ち姿では向かい合っている所も残り、大きな筋肉の真下にある面（曲げたときに突き出る）は捨てられる
+def seen(ms, others=(), off=1.6):   # メッシュごとの、面の見えた回数。others は、さえぎるだけの相手
     if not FORM: return [visible(m, off) for m in ms]
-    m = trimesh.util.concatenate(list(ms) + list(others)); j, w = W.top4(m.vertices); w = w / 255; nf = sum(len(q.faces) for q in ms); vis = np.zeros(nf, int)
-    for k, M in enumerate(MOVES):
-        both = posed(m, M, j, w); sc = RayMeshIntersector(trimesh.util.concatenate(both)); a = 2.4 * k; U = UP @ [[np.cos(a), np.sin(a), 0], [-np.sin(a), np.cos(a), 0], [0, 0, 1]]
-        for q in both:
-            left = np.where(vis < 3)[0]; c = q.triangles_center[left]; n = q.face_normals[left]
-            for d in U: i = np.where(n @ d > 0.05)[0]; vis[left[i[~sc.intersects_any(c[i] + n[i] * off, np.broadcast_to(d, (len(i), 3)))]]] += 1
+    m = trimesh.util.concatenate(list(ms) + list(others)); nf = sum(len(q.faces) for q in ms); c = m.triangles_center[:nf]; n = m.face_normals[:nf]; vis = np.zeros(nf, int)
+    walls = trimesh.util.concatenate([m, mirrored(m), skin, mirrored(skin)]); sc = RayMeshIntersector(walls); inner = 2 * len(m.faces)
+    for d in dirs_n(90):
+        i = np.where(n @ d > 0.35)[0]; hit = sc.intersects_first(c[i] + n[i] * off, np.broadcast_to(d, (len(i), 3))); vis[i[(hit < 0) | (hit >= inner)]] += 1
     log('seen', nf, int((vis >= 2).sum())); return np.split(vis, np.cumsum([len(q.faces) for q in ms])[:-1])
 def smooth_border(m, it=12):   # 開いた縁のぎざぎざを、縁に沿ってならす
     e = np.sort(m.edges, 1); u, c = np.unique(e, axis=0, return_counts=True); be = u[c == 1]
@@ -475,18 +466,21 @@ def ao(v, n, scene, nd=96, far=70.0):
         occl = np.zeros(len(idx)); dd = np.linalg.norm(loc - o[ir], axis=1); occl[ir] = np.clip(1 - dd / far, 0, 1) ** 0.7
         acc[idx] += c[idx] * (1 - occl); tot[idx] += c[idx]
     return acc / np.maximum(tot, 1e-6)
-if FORM:   # くぼみの暗さは、姿勢ごとの平均（立ち姿だけで焼くと、腕を上げたわきや、曲げた股に、黒いしみが残る）
-    from trimesh import Trimesh
-    decs_w = W.top4(decs.vertices)
-    def shade(V, N, F):
-        m = Trimesh(V, F, process=False); m1 = Trimesh(V + N, F, process=False); j, w = W.top4(V); out = []
-        for M in MOVES[:24:2]:
-            sc = RayMeshIntersector(trimesh.util.concatenate(posed(decs, M, decs_w[0], decs_w[1] / 255)))
-            v = posed(m, M, j, w / 255)[0].vertices; n = posed(m1, M, j, w / 255)[0].vertices - v; out.append(ao(v, n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9), sc))
+if FORM:   # くぼみの暗さは、代表の姿勢の平均（立ち姿だけで焼くと、腕を上げたわきや、曲げた股に、黒いしみが残る）
+    MOVES = [matrices(t) for k, t in json.load(open(FORM + '/poses.json'))['poses'].items() if not k.startswith('arm')]
+    LEFT = np.r_[np.arange(6), np.arange(6, W.n) + (W.n - 6) // 2]   # 右の関節の番号 → 左の番号（真ん中の6つは同じ）
+    def bend(v, M, j, w):   # 右半身の点（mm）を、姿勢 M の場所へ（mm。z が上）
+        x = np.c_[v[:, 0], v[:, 2], -v[:, 1], np.full(len(v), 1000.)]; y = sum(w[:, i:i + 1] / 255 * np.einsum('nij,nj->ni', M[j[:, i]], x) for i in range(4)); return np.c_[y[:, 0], -y[:, 2], y[:, 1]]
+    J_, B_ = W.top4(decs.vertices)
+    def shade(V, N):
+        j, w = W.top4(V); out = []
+        for M in MOVES[::2]:
+            a, b = bend(decs.vertices, M, J_, B_), bend(decs.vertices * [-1, 1, 1], M, LEFT[J_], B_); sc = RayMeshIntersector(trimesh.Trimesh(np.vstack([a, b]), np.vstack([decs.faces, decs.faces[:, ::-1] + len(a)]), process=False))
+            v = bend(V, M, j, w); n = bend(V + N, M, j, w) - v; out.append(ao(v, n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9), sc))
         return np.mean(out, 0)
 else:
     ao_scene = RayMeshIntersector(trimesh.util.concatenate([decs, mirrored(decs)]))
-    def shade(V, N, F): return ao(V, N, ao_scene)
+    def shade(V, N): return ao(V, N, ao_scene)
 def pack(name, V, N, F, r1, r2, mid, w1, w2, meat, aov, s, t):
     bad = np.isnan(N).any(1); N = N.copy(); N[bad] = [0, -1, 0]
     V = V.astype(np.float32); N = N.astype(np.float32)
@@ -495,7 +489,7 @@ def pack(name, V, N, F, r1, r2, mid, w1, w2, meat, aov, s, t):
     C = np.stack([np.round(np.clip(s, -8000, 8000) * 4), np.round(np.clip(t, 0, 1) * 32767)], 1).astype(np.int16)
     np.savez(os.path.join(OUT, name + '.npz'), V=V, N=N, F=F.astype(np.uint32), A=A, B=B, C=C)
     V.tofile(OUT + '/%s.pos' % name); N.tofile(OUT + '/%s.nrm' % name); F.astype(np.uint32).tofile(OUT + '/%s.idx' % name); A.tofile(OUT + '/%s.reg' % name); B.tofile(OUT + '/%s.wgt' % name); C.tofile(OUT + '/%s.fib' % name)
-    if FORM: W.write(OUT, name, V.astype(float), N.astype(float))
+    if FORM: W.write(OUT, name, V.astype(float), N.astype(float), F)
     log(name, 'v', len(V), 'f', len(F))
 V, N, F, R, ID, S_, T_, ME, ED = [], [], [], [], [], [], [], [], []
 off = 0
@@ -505,13 +499,13 @@ for q in M:
 V, N, F = np.vstack(V), np.vstack(N), np.vstack(F); R, ID, S_, T_, ME, ED = map(np.concatenate, (R, ID, S_, T_, ME, ED))
 o, d = nearest2(V, None)
 same = (o[:, 0] == R); r2 = np.where(same, o[:, 1], o[:, 0]); d2 = np.where(same, d[:, 1], d[:, 0])
-aom = shade(V, N, F); log('ao muscles')
+aom = shade(V, N); log('ao muscles')
 pack('muscles', V, N, F, np.where(R == NONE, 0, R), r2, ID, np.where(R == NONE, 0, (0.30 + 0.70 * ME) * (0.45 + 0.55 * ED)), np.exp(-(d2 / 9.0) ** 2) * 0.30, ME, aom, S_, T_)
 def finen(m, fine, sig):
     v = np.asarray(m.vertices); a = vnormals(m); b = fine(v, sig); b[(a * b).sum(1) < 0.2] = 0; n = a * 0.25 + b; n[np.abs(v[:, 0]) < 0.01, 0] = 0; return n / np.linalg.norm(n, axis=1, keepdims=True)
 V, N = np.asarray(core_d.vertices), finen(core_d, fine_core, 4.0)
 o, d = nearest2(V, None); z = np.zeros(len(V))
-pack('core', V, N, core_d.faces, o[:, 0], o[:, 1], z, np.exp(-(d[:, 0] / 13.0) ** 2) * 0.8, np.exp(-(d[:, 1] / 13.0) ** 2) * 0.5, z, shade(V, N, core_d.faces), z, z)
+pack('core', V, N, core_d.faces, o[:, 0], o[:, 1], z, np.exp(-(d[:, 0] / 13.0) ** 2) * 0.8, np.exp(-(d[:, 1] / 13.0) ** 2) * 0.5, z, shade(V, N), z, z)
 V, N = np.asarray(sk_d.vertices), fine_skin(np.asarray(sk_d.vertices), 3.5)
 N[np.abs(V[:, 0]) < 0.01, 0] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
 o, d = nearest2(V, None); z = np.zeros(len(V))

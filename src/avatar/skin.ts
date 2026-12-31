@@ -144,8 +144,8 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
   }
 }
 
-/** _GRT・_GRB の1あたりの、重みの変わり方（1m あたり）。tools/avatar/weights.py の GRAD と同じ */
-export const GRAD = 60;
+/** _GRT・_GRB が 1 のときの、重みの変わり方（1m あたり。値は平方根で入っている）。tools/avatar/weights.py の GRAD と同じ */
+export const GRAD = 160;
 
 /**
  * 頂点シェーダーの、曲げる部分。bend(点, 法線) を呼ぶと、休めの姿勢の点が、いまの形の W の点になる。
@@ -173,7 +173,8 @@ void bend(inout vec3 p, inout vec3 n) {
     x[i] = spin(q, p) + uBone[j + 1].xyz;
     at += w * x[i]; tt += w * spin(q, t); bb += w * spin(q, b); nn += w * spin(q, n);
   }
-  for (int i = 0; i < 4; i++) { vec3 d = (x[i] - at) * ${GRAD.toFixed(1)}; tt += _grt[i] * d; bb += _grb[i] * d; }
+  vec4 gt = _grt * abs(_grt) * ${GRAD.toFixed(1)}, gb = _grb * abs(_grb) * ${GRAD.toFixed(1)};
+  for (int i = 0; i < 4; i++) { vec3 d = x[i] - at; tt += gt[i] * d; bb += gb[i] * d; }
   vec3 c = cross(tt, bb);
   open = min(length(c), 1.0);
   p = at; n = normalize(c + 0.35 * nn);
