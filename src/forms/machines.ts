@@ -70,9 +70,9 @@ const axlePost = (knee: Vec3): Gear => gear('軸の柱', [
   strut([-0.3, 0.03, knee[2] - 0.16], [-0.3, knee[1], knee[2]], 0.055), strut([0, 0.03, knee[2] - 0.16], [-0.33, 0.03, knee[2] - 0.16], 0.055), rod([-0.31, knee[1], knee[2]], [-0.255, knee[1], knee[2]], 0.03, 'steel', { ghost: true }),
 ]);
 
-/** レッグエクステンション。角度は膝の曲げ */
-export function legExtension({ from = 95, to = 6 }: Range = {}): Machine {
-  const chair = bench({ back: 78, tilt: 1, height: 0.52, depth: 0.36, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 6 });
+/** レッグエクステンション。角度は膝の曲げ。座面の前を少し上げて、上げ切った所で、太ももとすねが水平に近くなるようにする */
+export function legExtension({ from = 95, to = -1 }: Range = {}): Machine {
+  const chair = bench({ back: 78, tilt: 7, height: 0.52, depth: 0.33, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 6 });
   const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, true), side = sideGrips(body, 0.52, 25), still = [chair, frame(chair), side.gear, axlePost(knee)];
   return {
     chair,
