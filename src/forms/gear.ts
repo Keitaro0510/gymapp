@@ -4,19 +4,19 @@
 import type { Quat, Vec3 } from './skeleton.ts';
 import { add, addScaled, cross, dist, dot, flip, len, lerp, norm, qAxis, qFlip, qFrame, qMul, qRot, scale, sub, DEG, IDENTITY } from './math.ts';
 
-/** 見た目。steel = 明るい金属（握る所）、dark = 暗い金属（枠・重り）、plate = 丸い重り（体の手前に重なった所だけ、透けて輪だけになる）、pad = クッション、cable = 細いひも */
+/** 見た目。steel = 明るい金属（握る所）、dark = 暗い金属（枠・重り）、plate = 丸い重り（veil を書かなくても、体の手前でガラスになる）、pad = クッション、cable = 細いひも */
 export type Look = 'steel' | 'dark' | 'plate' | 'pad' | 'cable';
 
 interface PartBase {
   look: Look;
   /** 握ってよい所（checkMove が、手が離れていないかを見る） */
   hold?: boolean;
-  /** 体との当たりを確かめない（奥にある柱など）。体の手前に来たら、透けて見える */
+  /** 体との当たりを確かめない（奥にある柱など） */
   ghost?: boolean;
-  /** 当たりは確かめるが、体の手前に来たら透ける（足の板など） */
+  /** 幅が広く、体を隠すもの（背もたれ・足の板・重りの板）。体の手前に重なる向きから見ると、向こうの見えるガラスになる。細い棒や枠には書かない（透かすと、体の中を通って見える） */
   veil?: boolean;
-  /** 体の手前で透ける度合い（0〜1）。省くと、ghost と veil は、ほとんど見えなくなるまで透ける。書いた部品は、腕や手の手前では透けない。0 は床に敷くもので、影も落とさない */
-  fade?: number;
+  /** 床に敷くもの。影を落とさない */
+  flat?: boolean;
 }
 /** 棒・円柱・円板: 両端の真ん中と、半径。round = 両端を半球にする（折れ線のつなぎ目） */
 export interface Rod extends PartBase { shape: 'rod'; from: Vec3; to: Vec3; r: number; round?: boolean }
@@ -33,8 +33,8 @@ export interface Gear {
 }
 
 type Extra = Omit<Partial<PartBase>, 'look'>;
-/** つなぎ: 手に持つ物が何につながっているかが、どの向きからも見える濃さを残す。WIRE = 細いもの（ケーブル・取っ手の針金）、LEVER = 太いもの（体が見えるように、もっと透ける） */
-const WIRE: Extra = { ghost: true, fade: 0.15 }, LEVER: Extra = { ghost: true, fade: 0.55 };
+/** GHOST = 奥の柱や、手に持つ物のつなぎ（ケーブル・レバー）。WIDE = その中で、幅の広いもの（重りの板・柱の台） */
+const GHOST: Extra = { ghost: true }, WIDE: Extra = { ghost: true, veil: true };
 export const rod = (from: Vec3, to: Vec3, r: number, look: Look = 'dark', extra: Extra & { round?: boolean } = {}): Rod => ({ shape: 'rod', from, to, r, look, ...extra });
 export const box = (at: Vec3, size: Vec3, look: Look = 'dark', q?: Quat, extra: Extra = {}): Box => ({ shape: 'box', at, size, look, ...(q ? { q } : {}), ...extra });
 /** 折れ線の棒（EZバー・曲がった取っ手） */
@@ -126,7 +126,7 @@ export const cableBar = (at: Vec3, length = 0.5): Gear => gear('ケーブルの�
 /** ラットプルダウンの長いバー（長さ 1.2m。両端が下に曲がる）。at は真ん中 */
 export const latBar = (at: Vec3): Gear => put(LAT_BAR, at);
 /** ケーブルの先の金具（輪と留め具） */
-function eye(from: Vec3, to: Vec3): Rod[] { return [rod(from, to, 0.008, 'dark', WIRE), rod(lerp(from, to, 0.55), to, 0.014, 'steel', WIRE)]; }
+function eye(from: Vec3, to: Vec3): Rod[] { return [rod(from, to, 0.008, 'dark', GHOST), rod(lerp(from, to, 0.55), to, 0.014, 'steel', GHOST)]; }
 const LAT_BAR = gear('ラットバー', [
   ...bent([[-0.6, -0.055, 0], [-0.46, 0, 0], [0.46, 0, 0], [0.6, -0.055, 0]], 0.014, 'steel', { hold: true }),
   ...mirrorParts([rod([0.59, -0.051, 0], [0.607, -0.0578, 0], 0.02, 'dark')]), ...eye([0, 0.012, 0], [0, 0.06, 0]),
@@ -135,7 +135,7 @@ const LAT_BAR = gear('ラットバー', [
 export const closeGrip = (at: Vec3, pull: Vec3 = [0, 0, 1], width = 0.13): Gear => gear('取っ手', once(`取っ手${width}`, () => {
   const w = width / 2;
   return [
-    ...mirrorParts([rod([w, -0.058, 0], [w, 0.058, 0], 0.0145, 'steel', { hold: true }), ...bent([[w, 0.062, 0], [w, 0.066, 0.02], [0.012, 0.012, 0.125]], 0.007, 'dark', WIRE), ...bent([[w, -0.062, 0], [w, -0.066, 0.02], [0.012, -0.012, 0.125]], 0.007, 'dark', WIRE)]),
+    ...mirrorParts([rod([w, -0.058, 0], [w, 0.058, 0], 0.0145, 'steel', { hold: true }), ...bent([[w, 0.062, 0], [w, 0.066, 0.02], [0.012, 0.012, 0.125]], 0.007, 'dark', GHOST), ...bent([[w, -0.062, 0], [w, -0.066, 0.02], [0.012, -0.012, 0.125]], 0.007, 'dark', GHOST)]),
     ...eye([0, 0, 0.118], [0, 0, 0.165]),
   ];
 }), at, qFrame([0, 0, 1], [0, 1, 0], pull, [0, 1, 0]));
@@ -143,7 +143,7 @@ export const closeGrip = (at: Vec3, pull: Vec3 = [0, 0, 1], width = 0.13): Gear 
 export const handle = (at: Vec3, thumb: Vec3, pull: Vec3, name = '取っ手'): Gear => ({ ...HANDLE, name, at, q: qFrame([1, 0, 0], [0, 0, 1], thumb, pull) });
 const HANDLE = gear('取っ手', [
   rod([-0.058, 0, 0], [0.058, 0, 0], 0.0155, 'steel', { hold: true }),
-  ...mirrorParts([rod([0.057, 0, 0], [0.066, 0, 0], 0.02, 'dark'), ...bent([[0.062, 0, 0.004], [0.06, 0, 0.03], [0.008, 0, 0.125]], 0.0055, 'dark', WIRE)]), ...eye([0, 0, 0.118], [0, 0, 0.165]),
+  ...mirrorParts([rod([0.057, 0, 0], [0.066, 0, 0], 0.02, 'dark'), ...bent([[0.062, 0, 0.004], [0.06, 0, 0.03], [0.008, 0, 0.125]], 0.0055, 'dark', GHOST)]), ...eye([0, 0, 0.118], [0, 0, 0.165]),
 ]);
 /** ロープを握る手: 握りの中心と、親指の向き */
 interface RopeHand { readonly grip: Vec3; readonly thumb: Vec3 }
@@ -165,10 +165,10 @@ export function rope(knot: Vec3, hands: Readonly<Record<'L' | 'R', RopeHand>>): 
     const turn = addScaled(from, t, -0.01 - 0.045 * Math.max(0, rise)), start = addScaled(turn, norm(sub(knot, turn)), 0.02), mid = lerp(lerp(start, turn, 0.5), lerp(turn, from, 0.5), 0.5);
     return [...bent([knot, start, mid, from], 0.0135, 'dark'), rod(from, to, 0.0145, 'dark', { hold: true }), rod(addScaled(to, t, -0.004), addScaled(to, t, 0.03), 0.025, 'dark')];
   };
-  return gear('ロープ', [rod(addScaled(knot, [0, 1, 0], -0.012), addScaled(knot, [0, 1, 0], 0.012), 0.014, 'steel', WIRE), ...strand(hands.L), ...strand(hands.R)]);
+  return gear('ロープ', [rod(addScaled(knot, [0, 1, 0], -0.012), addScaled(knot, [0, 1, 0], 0.012), 0.014, 'steel', GHOST), ...strand(hands.L), ...strand(hands.R)]);
 }
 /** ケーブル（細いひも） */
-export const cable = (from: Vec3, to: Vec3): Gear => gear('ケーブル', [rod(from, to, 0.0035, 'cable', WIRE)]);
+export const cable = (from: Vec3, to: Vec3): Gear => gear('ケーブル', [rod(from, to, 0.0035, 'cable', GHOST)]);
 
 /** 腹筋のローラー。at は輪の真ん中（床の上なら y = WHEEL_R） */
 export const WHEEL_R = 0.095;
@@ -238,12 +238,11 @@ export function bench(opt: BenchOptions = {}): Bench {
     ...gear(name, once(key, () => {
       // 寝かせたベンチでは、お尻が角のすぐ上に来る。合わせ目のすき間の上に座らないように、座面を後ろへのばし、背もたれは少し上から始める
       const low = back < 60 && !opt.bare, seatFrom = low ? -0.045 : 0.02, seatTo = depth + 0.02, backFrom = low ? 0.055 : 0.03;
-      // 背もたれは、後ろへ回して体の手前に来たら透ける（透けないと、背中も、背中の光も見えない）
-      const see: Extra = { veil: true };
-      const parts = [...cushion(addScaled(hinge, up, length / 2 + backFrom), w, length, qAxis([1, 0, 0], back)).map(p => ({ ...p, ...see })), ...cushion(addScaled(hinge, fw, (seatFrom + seatTo) / 2), w + 0.04, seatTo - seatFrom, qAxis([1, 0, 0], -tilt))];
+      // 背もたれは、後ろへ回して体の手前に来たら、ガラスになる（ならないと、背中も、背中の光も見えない）
+      const parts = [...cushion(addScaled(hinge, up, length / 2 + backFrom), w, length, qAxis([1, 0, 0], back)).map(p => ({ ...p, veil: true })), ...cushion(addScaled(hinge, fw, (seatFrom + seatTo) / 2), w + 0.04, seatTo - seatFrom, qAxis([1, 0, 0], -tilt))];
       if (opt.bare) return parts;
       const knee: Vec3 = [0, height - PAD - 0.06, z + 0.06], rest = addScaled(addScaled(hinge, up, length * 0.52), nb, -PAD - BOARD - 0.03), rear: Vec3 = [0, 0.03, Math.min(rest[2], hinge[2] - 0.35)], front: Vec3 = [0, 0.03, z + 0.1]; // 前の床の棒は、手前に引いた足のかかとより後ろ
-      return [...parts, strut(front, [0, 0.03, rear[2] - 0.02], 0.06, {}), strut(front, knee, 0.06, {}), strut(knee, addScaled(addScaled(hinge, up, 0.06), nb, -PAD - 0.04), 0.05, {}), strut(rear, rest, 0.05, see), strut(addScaled(rest, up, -0.26), addScaled(rest, up, 0.2), 0.045, see), foot(front[2], 0.32), foot(rear[2], 0.52)];
+      return [...parts, strut(front, [0, 0.03, rear[2] - 0.02], 0.06, {}), strut(front, knee, 0.06, {}), strut(knee, addScaled(addScaled(hinge, up, 0.06), nb, -PAD - 0.04), 0.05, {}), strut(rear, rest, 0.05, {}), strut(addScaled(rest, up, -0.26), addScaled(rest, up, 0.2), 0.045, {}), foot(front[2], 0.32), foot(rear[2], 0.52)];
     })),
     back: { point: hinge, normal: nb, along: up, gear: name }, seat: { point: hinge, normal: ns, along: fw, gear: name },
   };
@@ -268,7 +267,7 @@ export const calfBlock = (height = 0.12, rail = 1.12, edge = 0): Gear & { top: S
 });
 /** 床に敷くマット（4つに折れる、厚さ 1.5cm のもの）。上の面を床（y=0）にそろえる: 体も影も、マットの上に乗って見える */
 export const mat = (z = 0, length = 1.9): Gear => gear('マット', once(`マット${length}`, () =>
-  [-1.5, -0.5, 0.5, 1.5].map(i => box([0, -0.008, (i * length) / 4], [0.7, 0.015, length / 4 - 0.004], 'pad', undefined, { ghost: true, fade: 0 }))), [0, 0, z]);
+  [-1.5, -0.5, 0.5, 1.5].map(i => box([0, -0.008, (i * length) / 4], [0.7, 0.015, length / 4 - 0.004], 'pad', undefined, { ghost: true, flat: true }))), [0, 0, z]);
 
 // ---------- マシンの部品（寸法を変えて組み合わせる。組み立てたマシンは machines.ts） ----------
 
@@ -284,7 +283,7 @@ export const pad = (at: Vec3, normal: Vec3, long: Vec3 = [0, 1, 0], size: Vec3 =
 });
 /** マシンの動く腕: 回る軸 pivot から、通る点（曲がった腕なら途中の点も）を結ぶ棒。軸には短い円柱が付く。回すときは turned を使う */
 export const lever = (points: readonly Vec3[], axis: Vec3 = [1, 0, 0], r = 0.022, name = 'マシンの腕'): Gear =>
-  gear(name, [rod(addScaled(points[0]!, norm(axis), -0.03), addScaled(points[0]!, norm(axis), 0.03), 0.05, 'dark', { ghost: true }), rod(addScaled(points[0]!, norm(axis), -0.036), addScaled(points[0]!, norm(axis), 0.036), 0.02, 'steel', { ghost: true }), ...bent(points, r, 'dark', LEVER)]);
+  gear(name, [rod(addScaled(points[0]!, norm(axis), -0.03), addScaled(points[0]!, norm(axis), 0.03), 0.05, 'dark', { ghost: true }), rod(addScaled(points[0]!, norm(axis), -0.036), addScaled(points[0]!, norm(axis), 0.036), 0.02, 'steel', { ghost: true }), ...bent(points, r, 'dark', GHOST)]);
 /** マシンの握り（動く腕の先に付ける）。at は握りの中心、axis は握る棒の向き */
 export const grip = (at: Vec3, axis: Vec3, length = 0.14, name = '握り'): Gear => gear(name, once(`握り${length}`, () => [
   rod([-length / 2, 0, 0], [length / 2, 0, 0], 0.016, 'steel', { hold: true }), ...mirrorParts([rod([length / 2 - 0.004, 0, 0], [length / 2 + 0.008, 0, 0], 0.021, 'dark')]),
@@ -293,7 +292,7 @@ export const grip = (at: Vec3, axis: Vec3, length = 0.14, name = '握り'): Gear
 export const footPlate = (at: Vec3, up: Vec3, toe: Vec3, size: readonly [number, number] = [0.6, 0.45], name = '足の台'): Gear & { face: Surface } => ({
   ...gear(name, once(`足の台${size}`, () => [
     box([0, -0.015, 0], [size[0], 0.03, size[1]], 'dark', undefined, { veil: true }),
-    ...[-2, -1, 0, 1, 2].map(i => box([0, 0, i * size[1] * 0.18], [size[0] - 0.07, 0.004, 0.014], 'dark', undefined, { ghost: true })), // すべり止めの筋
+    ...[-2, -1, 0, 1, 2].map(i => box([0, 0, i * size[1] * 0.18], [size[0] - 0.07, 0.004, 0.014], 'dark', undefined, WIDE)), // すべり止めの筋
   ]), at, qFrame([0, 1, 0], [0, 0, 1], up, toe)), face: { point: at, normal: norm(up), along: norm(toe), gear: name },
 });
 /** 2本のレール（スレッドがすべる）。from → to を、左右 width だけ離して並べる */
@@ -303,13 +302,13 @@ export const beam = (from: Vec3, to: Vec3, thick = 0.07, name = '柱'): Gear => 
 /** 重りの束の、枠と、残る板。at は床の上の真ん中（板は左右に長い）。持ち上がる分は weight で描く */
 export const stack = (at: Vec3, height = 1.5, q: Quat = IDENTITY): Gear => gear('重り', once(`重り${height}`, () => [
   ...mirrorParts([strut([0.17, 0, 0], [0.17, height, 0], 0.045), rod([0.075, 0.05, 0], [0.075, height, 0], 0.008, 'steel', { ghost: true })]),
-  box([0, height, 0], [0.4, 0.05, 0.09], 'dark', undefined, { ghost: true }), box([0, 0.03, 0], [0.4, 0.06, 0.2], 'dark', undefined, { ghost: true }), ...slabs(0.075, 7),
+  box([0, height, 0], [0.4, 0.05, 0.09], 'dark', undefined, WIDE), box([0, 0.03, 0], [0.4, 0.06, 0.2], 'dark', undefined, WIDE), ...slabs(0.075, 7),
 ]), at, q);
 /** 始めの姿勢で、持ち上がる板が、残る板から浮いている高さ。下に着くと力が抜けるので、少し浮かせた所から始める */
 const FLOAT = 0.035;
 /** 重りの束の、持ち上がる板。lift は、始めの姿勢から持ち上がった高さ（m）。0 でも、下には着いていない */
 export const weight = (at: Vec3, lift: number, q: Quat = IDENTITY): Gear => gear('持ち上がる重り', WEIGHT, [at[0], at[1] + FLOAT + lift, at[2]], q);
-const slabs = (y: number, n: number): Part[] => Array.from({ length: n }, (_, i) => box([0, y + 0.016 + i * 0.034, 0], [0.27, 0.03, 0.12], 'dark', undefined, { ghost: true }));
+const slabs = (y: number, n: number): Part[] => Array.from({ length: n }, (_, i) => box([0, y + 0.016 + i * 0.034, 0], [0.27, 0.03, 0.12], 'dark', undefined, WIDE));
 const WEIGHT = [...slabs(0.075 + 7 * 0.034, 4), rod([0, 0.45, 0], [0, 0.6, 0], 0.01, 'steel', { ghost: true })];
 
 /** ケーブルの柱。pulley は滑車（ケーブルの出る所）。back は、滑車から見て柱のある方 */
@@ -317,8 +316,8 @@ export function cableTower(pulley: Vec3, back: Vec3 = [0, 0, 1], height = 2.25):
   const b = norm([back[0], 0, back[2]]);
   return gear('ケーブルの柱', once(`ケーブルの柱${[pulley[1], height]}`, () => [
     ...mirrorParts([strut([0.1, 0.04, 0.17], [0.1, height, 0.17], 0.05), rod([0.018, pulley[1] - 0.03, 0.02], [0.018, pulley[1] + 0.03, 0.17], 0.01, 'dark', { ghost: true })]),
-    ...wheel(pulley[1]), box([0, pulley[1], 0.14], [0.26, 0.16, 0.05], 'dark', undefined, { ghost: true }),
-    box([0, height, 0.26], [0.3, 0.06, 0.3], 'dark', undefined, { ghost: true }), box([0, 0.03, 0.26], [0.62, 0.06, 0.5], 'dark', undefined, { ghost: true }),
+    ...wheel(pulley[1]), box([0, pulley[1], 0.14], [0.26, 0.16, 0.05], 'dark', undefined, WIDE),
+    box([0, height, 0.26], [0.3, 0.06, 0.3], 'dark', undefined, WIDE), box([0, 0.03, 0.26], [0.62, 0.06, 0.5], 'dark', undefined, WIDE),
   ]), [pulley[0], 0, pulley[2]], qFrame([0, 0, 1], [0, 1, 0], b, [0, 1, 0]));
 }
 /** 滑車の輪（みぞの付いた円板） */
@@ -344,7 +343,7 @@ export function latMachine(opt: { seat: number; thigh: { y: number; z: number };
 export const smithRack = (z: number, { top, low }: { top: number; low: number }, height = 2.15): Gear => gear('スミスの柱', once(`スミスの柱${[top, low, height]}`, () => [...mirrorParts([
   rod([SMITH_X, 0.05, 0], [SMITH_X, height, 0], 0.016, 'steel', { ghost: true }), strut([SMITH_X, 0.05, -0.11], [SMITH_X, height, -0.11], 0.06),
   ...[-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map(i => top + 0.015 + i * 0.2).filter(y => y > 0.35 && y < height - 0.12).map(y => rod([SMITH_X - 0.025, y, -0.11], [SMITH_X - 0.075, y, -0.11], 0.011, 'steel', { ghost: true })), // フックを掛けるピン
-  box([SMITH_X, low - 0.0985, -0.02], [0.085, 0.045, 0.16], 'dark', undefined, { ghost: true }), box([SMITH_X, low - 0.07, 0.005], [0.075, 0.014, 0.09], 'pad', undefined, { ghost: true }), // セーフティ（受けと、上のゴム）。体の手前では、付いている柱といっしょに透ける
+  box([SMITH_X, low - 0.0985, -0.02], [0.085, 0.045, 0.16], 'dark', undefined, { ghost: true }), box([SMITH_X, low - 0.07, 0.005], [0.075, 0.014, 0.09], 'pad', undefined, { ghost: true }), // セーフティ（受けと、上のゴム）
   strut([SMITH_X, 0.03, -0.7], [SMITH_X, 0.03, 0.55], 0.06), box([SMITH_X, height, -0.055], [0.07, 0.06, 0.2], 'dark', undefined, { ghost: true }),
 ]), strut([-SMITH_X, height, -0.11], [SMITH_X, height, -0.11], 0.06), strut([-SMITH_X, 0.03, -0.67], [SMITH_X, 0.03, -0.67], 0.06)]), [0, 0, z]); // 後ろの床の棒は、立てた背もたれのベンチの後ろ脚より後ろ
 const SMITH_X = 0.62;
@@ -352,7 +351,7 @@ const SMITH_X = 0.62;
 export const smithBar = (at: Vec3): Gear => put(SMITH_BAR, at);
 const SMITH_BAR = gear('スミスのバー', [
   rod([-0.58, 0, 0], [0.58, 0, 0], 0.014, 'steel', { hold: true }),
-  ...mirrorParts([...bent([[SMITH_X - 0.05, 0.01, -0.006], [SMITH_X - 0.05, 0.05, -0.034], [SMITH_X - 0.05, 0.054, -0.064], [SMITH_X - 0.05, 0.032, -0.082]], 0.008, 'steel', WIRE), rod([SMITH_X, -0.06, 0], [SMITH_X, 0.06, 0], 0.03, 'dark'), rod([0.58, 0, 0], [0.69, 0, 0], 0.02, 'steel'), rod([0.69, 0, 0], [0.705, 0, 0], 0.036, 'dark'), rod([0.705, 0, 0], [1.05, 0, 0], 0.025, 'steel'), rod([0.707, 0, 0], [0.755, 0, 0], PLATE_R, 'plate')]),
+  ...mirrorParts([...bent([[SMITH_X - 0.05, 0.01, -0.006], [SMITH_X - 0.05, 0.05, -0.034], [SMITH_X - 0.05, 0.054, -0.064], [SMITH_X - 0.05, 0.032, -0.082]], 0.008, 'steel', GHOST), rod([SMITH_X, -0.06, 0], [SMITH_X, 0.06, 0], 0.03, 'dark'), rod([0.58, 0, 0], [0.69, 0, 0], 0.02, 'steel'), rod([0.69, 0, 0], [0.705, 0, 0], 0.036, 'dark'), rod([0.705, 0, 0], [1.05, 0, 0], 0.025, 'steel'), rod([0.707, 0, 0], [0.755, 0, 0], PLATE_R, 'plate')]),
 ]);
 
 /** 懸垂の棒（柱つき）。height は棒の高さ、z は前後の位置 */

@@ -1,14 +1,15 @@
 // 器具（src/forms/gear.ts）とマシン（machines.ts）の、形・寸法・握る所と、描く側（props.ts）が動かすだけで済むことのテスト
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { frameMove, viewAxes } from '../src/forms/camera.ts';
 import { checkMove } from '../src/forms/check.ts';
 import {
   EZ_GRIP, PLATE_R, abWheel, barbell, bench, cableBar, cableTower, calfBlock, closeGrip, crossBench, dipBars, distanceTo, dumbbell, ezBar, footPlate, grip, handle, joined, latBar, latMachine, lever, mat, mirrored, pad, placed, pullUpBar, put,
   roller, rope, smithBar, smithRack, stack, step, turned, weight,
 } from '../src/forms/gear.ts';
 import { cableStation, chestPress, lateralRaise, legCurl, legExtension, legPress, pecDeck, rowSeat } from '../src/forms/machines.ts';
-import { add, dist, dot, flip, lerp, norm, qAxis, qRot, sub, IDENTITY } from '../src/forms/math.ts';
+import { add, addScaled, dist, dot, flip, lerp, norm, qAxis, qRot, sub, IDENTITY } from '../src/forms/math.ts';
 import { FORM_LIST, loadMove } from '../src/forms/index.ts';
 import { poseAt } from '../src/forms/motion.ts';
 import { createProps } from '../src/forms/props.ts';
@@ -213,11 +214,28 @@ test('描く側: 円い重りは1枚ずつのメッシュで、メッシュの�
   props.dispose();
 });
 
-test('描く側: 体の手前の器具を透かす骨は、つま先の先まで届く（足の板で、指だけが隠れない）', () => {
-  const props = createProps(), { rig, gear } = poseAt(legPress().at, 0.5), ends = [];
-  props.update(gear, rig.frame); props.object.traverse(o => { if (o.isMesh && !ends.length) ends.push(...o.material.uniforms.uBones.value.map(v => [v.x, v.y, v.z])); });
-  for (const s of [1, -1]) { const tip = rig.at(s > 0 ? 'toesL' : 'toesR', [s * 0.115, 0.018, 0.168]); assert.ok(Math.min(...ends.map(p => dist(p, tip))) < 0.015); }
+/** 種目を、向き yaw から見たときに、幅の広い器具がガラスになる度合い（0 = 黒いまま、1 = ガラス） */
+const glassAt = async (id, yaw) => {
+  const { at } = await loadMove(id), props = createProps(), spot = frameMove(at, { yaw, pitch: 10, zoom: 1 }, 0.95), camera = new PerspectiveCamera(), looks = [];
+  camera.position.set(...addScaled(spot.target, viewAxes(yaw, 10).toCamera, spot.distance)); camera.updateMatrixWorld();
+  for (const u of [0, 0.2, 0.5, 0.8, 1]) {
+    const { rig, gear } = poseAt(at, u); props.update(gear, rig.frame, at);
+    props.object.traverse(m => { if (m.isMesh && m.material.transparent) { m.onBeforeRender(null, null, camera); looks.push(m.material.uniforms.uVeil.value); } });
+  }
   props.dispose();
+  assert.ok(looks.length && looks.every(x => x === looks[0]), `${id}: 左右の円板か、動きの途中で、見え方が違う`);
+  return looks[0];
+};
+test('描く側: 重りの円板は、体を隠す向きでは両側とも全体がガラスになり、隠さない向きでは黒いまま。動いている間は変わらない', async () => {
+  for (const id of ['squat', 'overhead-press', 'barbell-curl']) assert.equal(await glassAt(id, 20), 0, id); // 斜め前から
+  for (const id of ['squat', 'hip-thrust', 'bench-press']) assert.ok(await glassAt(id, 80) > 0.9, id); // 横から
+  const turning = await Promise.all(Array.from({ length: 15 }, (_, i) => glassAt('squat', 30 + i * 2)));
+  assert.ok(turning.every((x, i) => !i || Math.abs(x - turning[i - 1]) < 0.4), `回すと、とびとびに変わる: ${turning}`);
+});
+test('描く側: 透けるのは、幅の広いものだけ（棒・枠・柱・レバーは、体の手前でも透けない）', () => {
+  const see = gears => { const props = createProps(), { frame } = poseAt(legExtension().at, 0).rig; props.update(gears, frame); const out = []; props.object.traverse(m => { if (m.isMesh) out.push(m.material.transparent); }); props.dispose(); return out; };
+  assert.ok(see([lever([[0, 0, 0], [0, 1, 0]]), dipBars(), pullUpBar(), smithRack(0, { top: 1.6, low: 1 }), latBar([0, 1, 0]), roller([0, 1, 0])]).every(x => !x));
+  assert.ok(see([bench({ back: 80 })]).includes(true));
 });
 
 test('描く側: 種目を何度替えても、柱はまとまったまま（部品ごとに分けるのは、続けて形の変わる器具だけ）', () => {

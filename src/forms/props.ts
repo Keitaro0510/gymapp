@@ -1,35 +1,40 @@
 // 器具を描く（three を使う）。形は gear.ts のデータ（棒と箱）から作るので、ここに種目ごとの形は書かない。
 // 青いガラスの体より目立たないように、暗い金属と、角に走る薄い水色の光だけで描く。
 // 1つの器具の中で、見た目の同じ部品は1つのメッシュにまとめる（描く回数を減らす）
-import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3, Vector4 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, MathUtils, Matrix4, Mesh, PerspectiveCamera, Quaternion, Ray, ShaderMaterial, Vector3 } from 'three';
+import { placed } from './gear.ts';
 import type { Gear, Look, Part, Rod } from './gear.ts';
+import { poseAt } from './motion.ts';
+import type { Motion } from './motion.ts';
 import { jointIndex } from './rig.ts';
 import type { JointName, RigFrame, Vec3 } from './skeleton.ts';
 
 export interface PropsView {
   readonly object: Group;
-  /** 器具を、この形・この場所にする（毎フレーム呼んでよい。形が同じなら、動かすだけ）。frame = 体の形（rig.frame）。重りや柱は、この体の手前に重なった所だけ透ける */
-  update(gear: readonly Gear[], frame: RigFrame): void;
+  /**
+   * 器具を、この形・この場所にする（毎フレーム呼んでよい。形が同じなら、動かすだけ）。frame = 体の形（rig.frame）。at = 種目の動き。
+   * 幅の広いもの（重りの円板・背もたれなど）は、動きの始めから終わりまでに一度でも体の手前に重なる向きから見ると、みんないっしょに、向こうの見えるガラスになる。
+   * 動いている間は変わらない。向きを変えると、なめらかに変わる（at を渡さないと、いまの姿勢だけで決める）
+   */
+  update(gear: readonly Gear[], frame: RigFrame, at?: Motion): void;
   dispose(): void;
 }
 
-// deep = 影の色、lit = 光の当たる面の色（光の量。体と同じく、あとで画面の値に直す）、edge = 角の光、rim = 輪郭の光、gloss = 映り込み、fill = 面の濃さ、
-// veil = 体の手前に来たときに透ける度合い（柱などの ghost は GHOST_VEIL）
-interface Finish { deep: Vec3; lit: Vec3; edge: number; rim: number; gloss: number; fill: number; veil: number }
+// deep = 影の色、lit = 光の当たる面の色（光の量。体と同じく、あとで画面の値に直す）、edge = 角の光、rim = 輪郭の光、gloss = 映り込み、fill = 面の濃さ
+interface Finish { deep: Vec3; lit: Vec3; edge: number; rim: number; gloss: number; fill: number }
 const FINISH: Record<Look, Finish> = {
-  steel: { deep: [0.012, 0.036, 0.110], lit: [0.110, 0.240, 0.520], edge: 0.35, rim: 0.30, gloss: 0.95, fill: 1, veil: 0 },
-  dark: { deep: [0.0015, 0.007, 0.034], lit: [0.008, 0.040, 0.150], edge: 0.42, rim: 0.30, gloss: 0.22, fill: 1, veil: 0 },
-  plate: { deep: [0.0010, 0.005, 0.026], lit: [0.006, 0.030, 0.120], edge: 0.62, rim: 0.20, gloss: 0.12, fill: 0.72, veil: 0.88 },
-  pad: { deep: [0.003, 0.014, 0.070], lit: [0.012, 0.056, 0.235], edge: 0.10, rim: 0.26, gloss: 0.10, fill: 1, veil: 0 },
-  cable: { deep: [0.060, 0.170, 0.420], lit: [0.200, 0.430, 0.800], edge: 0, rim: 0.20, gloss: 0.10, fill: 1, veil: 0 },
+  steel: { deep: [0.012, 0.036, 0.110], lit: [0.110, 0.240, 0.520], edge: 0.35, rim: 0.30, gloss: 0.95, fill: 1 },
+  dark: { deep: [0.0015, 0.007, 0.034], lit: [0.008, 0.040, 0.150], edge: 0.42, rim: 0.30, gloss: 0.22, fill: 1 },
+  plate: { deep: [0.0010, 0.005, 0.026], lit: [0.006, 0.030, 0.120], edge: 0.62, rim: 0.20, gloss: 0.12, fill: 0.72 },
+  pad: { deep: [0.003, 0.014, 0.070], lit: [0.012, 0.056, 0.235], edge: 0.10, rim: 0.26, gloss: 0.10, fill: 1 },
+  cable: { deep: [0.060, 0.170, 0.420], lit: [0.200, 0.430, 0.800], edge: 0, rim: 0.20, gloss: 0.10, fill: 1 },
 };
-const GHOST_VEIL = 0.93;
-/** 体のおもな骨の両端と、太さ（この幅に重なった器具を透かす）。tip = 先の関節から、さらに先の点まで（休めの姿勢の向き） */
-type Bone = readonly [from: JointName, to: JointName, r: number, tip?: Vec3];
+/** 体のおもな骨の両端と、しんの太さ（体の半分くらい。器具が、体の輪郭をかすめるだけでなく、体を隠すかを見る） */
+type Bone = readonly [from: JointName, to: JointName, r: number];
 const sides = (make: (s: 'L' | 'R') => readonly Bone[]): Bone[] => [...make('L'), ...make('R')];
-const ARMS = sides(s => [[`arm${s}`, `fore${s}`, 0.06], [`fore${s}`, `hand${s}`, 0.05]]);
-/** 腕は最後（度合い fade を書いた部品は、腕の手前では透かさないので、その前で数えるのをやめる） */
-const BONES: readonly Bone[] = [['pelvis', 'neck', 0.15], ['neck', 'head', 0.13], ...sides(s => [[`thigh${s}`, `shin${s}`, 0.09], [`shin${s}`, `foot${s}`, 0.07], [`foot${s}`, `toes${s}`, 0.06, [0, 0, 0.065]]]), ...ARMS];
+const BONES: readonly Bone[] = [['pelvis', 'neck', 0.075], ['neck', 'head', 0.065], ...sides(s => [
+  [`thigh${s}`, `shin${s}`, 0.045], [`shin${s}`, `foot${s}`, 0.035], [`foot${s}`, `toes${s}`, 0.03], [`arm${s}`, `fore${s}`, 0.03], [`fore${s}`, `hand${s}`, 0.025],
+])];
 const VERTEX = /* glsl */`
 attribute float edge;
 varying vec3 vN; varying vec3 vP; varying float vE; varying vec3 vAt;
@@ -40,22 +45,9 @@ void main() {
 }`;
 const FRAGMENT = /* glsl */`
 precision highp float;
-uniform vec3 uDeep; uniform vec3 uLit; uniform float uEdge; uniform float uRim; uniform float uGloss; uniform float uFill; uniform float uVeil; uniform float uKeep;
-uniform vec4 uBones[${BONES.length * 2}]; uniform int uCount; // 骨の両端（w = 太さ）と、見る骨の数
+uniform vec3 uDeep; uniform vec3 uLit; uniform float uEdge; uniform float uRim; uniform float uGloss; uniform float uFill;
+uniform vec3 uBody; uniform float uVeil; // 体の真ん中・ガラスになる度合い（0〜1）
 varying vec3 vN; varying vec3 vP; varying float vE; varying vec3 vAt;
-// カメラから見て、この点が、体の手前に重なっている度合い（0〜1）
-float overBody() {
-  vec3 ray = vAt - cameraPosition;
-  float far = length(ray), most = 0.0;
-  ray /= far;
-  for (int i = 0; i < uCount; i++) {
-    vec3 a = uBones[i * 2].xyz - cameraPosition, u = uBones[i * 2 + 1].xyz - uBones[i * 2].xyz;
-    float r = uBones[i * 2].w, b = dot(ray, u);
-    vec3 p = a + u * clamp((b * dot(ray, a) - dot(u, a)) / max(dot(u, u) - b * b, 0.00001), 0.0, 1.0); // 視線にいちばん近い、骨の上の点
-    most = max(most, (1.0 - smoothstep(r, r + 0.07, length(cross(ray, p)))) * smoothstep(-0.01, 0.03, dot(ray, p) - far));
-  }
-  return most;
-}
 void main() {
   // 角の印。形の縁では補間が 0〜1 をはみ出すので切り、1画素より細い角では、その分だけ弱める（どちらも、点々に見えるのを防ぐ）
   float e = clamp(vE, 0.0, 1.0) * min(1.0, 1.0 / max(fwidth(vE), 0.001));
@@ -66,14 +58,16 @@ void main() {
   vec3 r = reflect(-v, n);
   float strip = smoothstep(0.42, 0.62, -r.x) * (1.0 - smoothstep(0.70, 0.92, -r.x)) * smoothstep(-0.55, 0.25, r.y)
     + 0.7 * smoothstep(0.66, 0.80, r.x) * (1.0 - smoothstep(0.86, 0.98, r.x)) * smoothstep(-0.60, 0.10, r.y) + smoothstep(0.70, 0.97, r.y);
-  vec3 from = vAt - (uBones[0].xyz + uBones[1].xyz) * 0.5;
+  vec3 from = vAt - uBody;
   float near = exp(-dot(from, from) * 0.55); // 体の青い光が、近くの器具を照らす
   float line = (uEdge * e * (0.30 + 0.70 * d) + uRim * pow(f, 3.0)) * (0.45 + 0.55 * near);
   vec3 c = mix(uDeep, uLit, d * d * (0.40 + 0.75 * near)) + mix(vec3(0.05, 0.28, 1.0), vec3(0.42, 0.74, 1.0), clamp(line * 1.6, 0.0, 1.0)) * line + vec3(0.40, 0.70, 1.0) * strip * uGloss * 0.30;
   float a = clamp(uFill + line * 1.7 * (1.0 - uFill), 0.0, 1.0);
-  // 体の手前に重なる所だけ、面を透かす（角の線は uKeep だけ残す）
-  if (uVeil > 0.0) a *= 1.0 - uVeil * (1.0 - uKeep * e) * overBody();
-  gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)) * a, a); // 乗算済みアルファ（体と同じ）
+  // ガラス: 面は薄い青、角の線と映り込みは残す
+  a = mix(a, clamp(0.30 + line * 1.7, 0.0, 1.0), uVeil);
+  c = mix(c, vec3(0.020, 0.085, 0.300), 0.5 * uVeil * (1.0 - clamp(line * 2.0, 0.0, 1.0)));
+  vec3 shine = vec3(0.40, 0.70, 1.0) * (strip + pow(f, 3.0)) * 0.125 * uVeil * (1.0 - a);
+  gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)) * a + shine, a); // 乗算済みアルファ（体と同じ）
 }`;
 
 // ---------- 形（点・法線・角の印） ----------
@@ -156,10 +150,44 @@ function merge(parts: readonly Part[]): BufferGeometry {
   return shape(at, normal, edge, index);
 }
 
+// ---------- 体の手前に重なるか ----------
+
+/** 幅が広く、体の手前に来ると体を隠すもの。細い棒や枠は入れない（透かすと、体の中を通って見える） */
+const wide = (p: Part): boolean => p.look === 'plate' || !!p.veil;
+/** 幅の広い部品の、面の上の点 */
+function pointsOn(p: Part): Vector3[] {
+  const m = matrixOf(p), at = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z).applyMatrix4(m);
+  if (p.shape === 'rod') return [at(0, 0, 0), ...[0.5, 0.5, 0.9, 0.9].flatMap((r, i) => [0, 1, 2, 3, 4, 5].map(k => { const a = (k + i / 2) * Math.PI / 3; return at(r * p.r * Math.cos(a), 0, r * p.r * Math.sin(a)); }))];
+  const [xs, ys, zs] = p.size.map(l => (l < 0.15 ? [0] : [-0.35 * l, 0, 0.35 * l])) as [number[], number[], number[]];
+  return xs.flatMap(x => ys.flatMap(y => zs.map(z => at(x, y, z))));
+}
+/** 1つの姿勢の、体の骨の線と、幅の広い部品ごとの点 */
+interface Pose { bones: { a: Vector3; b: Vector3; r: number }[]; parts: Vector3[][] }
+const poseOf = ({ p }: RigFrame, gear: readonly Gear[]): Pose => ({
+  bones: BONES.map(([from, to, r]) => ({ a: new Vector3().fromArray(p, jointIndex(from) * 3), b: new Vector3().fromArray(p, jointIndex(to) * 3), r })),
+  parts: gear.flatMap(g => placed(g).filter(wide).map(pointsOn)),
+});
+const ray = new Ray(), on = new Vector3();
+/** eye から見て、部品の面のうち、体を隠す割合の、いちばん大きいもの（0〜1。向きを変えると、なめらかに変わる） */
+function overlap(eye: Vector3, poses: readonly Pose[]): number {
+  let most = 0;
+  for (const { bones, parts } of poses) for (const points of parts) {
+    let sum = 0;
+    for (const p of points) {
+      const far = eye.distanceTo(p); let hit = 0;
+      ray.origin.copy(eye); ray.direction.copy(p).sub(eye).divideScalar(far);
+      for (const { a, b, r } of bones) hit = Math.max(hit, (1 - MathUtils.smoothstep(Math.sqrt(Math.max(0, ray.distanceSqToSegment(a, b, on))), r - 0.02, r + 0.02)) * MathUtils.smoothstep(on.distanceTo(eye) - far, -0.01, 0.03));
+      sum += hit;
+    }
+    most = Math.max(most, sum / Math.max(9, points.length)); // 小さい部品（すべり止めの筋など）は、軽く数える
+  }
+  return most;
+}
+
 // ---------- 描く ----------
 
 /** 形（大きさ・見た目）が同じかどうかの目印。棒の長さは変わってよい（ケーブル） */
-const seen = (p: Part): string => `${p.look}${p.fade ?? (p.ghost || p.veil ? '~' : '')}`; // ~ = 体の手前に来たら透ける、数字 = その度合い
+const seen = (p: Part): string => `${p.look}${wide(p) ? '~' : ''}${p.flat ? '_' : ''}`;
 const kind = (p: Part): string => (p.shape === 'box' ? `b${seen(p)}${p.size.join()}` : `r${seen(p)}${p.r}${!!p.round}`);
 const sameKinds = (a: readonly Part[], b: readonly Part[]): boolean => a.length === b.length && a.every((p, i) => kind(p) === kind(b[i]!));
 const near = (a: readonly number[] = [], b: readonly number[] = []): boolean => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]!) < 1e-5);
@@ -167,27 +195,27 @@ const near = (a: readonly number[] = [], b: readonly number[] = []): boolean => 
 const samePlace = (a: Part, b: Part): boolean => (a.shape === 'rod' && b.shape === 'rod' ? near(a.from, b.from) && near(a.to, b.to) : a.shape === 'box' && b.shape === 'box' && near(a.at, b.at) && near(a.q, b.q));
 
 export function createProps(): PropsView {
-  const object = new Group(), uBones = { value: BONES.flatMap(() => [new Vector4(), new Vector4()]) }, materials = new Map<string, ShaderMaterial>();
-  const at = new Vector3(), turn = new Quaternion();
-  const follow = ({ p, q }: RigFrame): void => BONES.forEach(([a, b, r, tip], i) => {
-    const m = jointIndex(a) * 3, n = jointIndex(b);
-    uBones.value[i * 2]!.set(p[m]!, p[m + 1]!, p[m + 2]!, r);
-    if (tip) at.set(...tip).applyQuaternion(turn.fromArray(q, n * 4)); else at.set(0, 0, 0);
-    uBones.value[i * 2 + 1]!.set(p[n * 3]! + at.x, p[n * 3 + 1]! + at.y, p[n * 3 + 2]! + at.z, 0);
-  });
+  const object = new Group(), materials = new Map<string, ShaderMaterial>(), uBody = { value: new Vector3() }, uVeil = { value: 0 }, solid = { value: 0 };
+  let poses: Pose[] = [], known: Motion | undefined;
+  const eye = new Vector3(NaN, 0, 0);
+  /** 体の手前にどれだけ重なるかを、見る所が変わったときだけ数え直す */
+  const lookFrom: Mesh['onBeforeRender'] = (_renderer, _scene, camera) => {
+    if (camera instanceof PerspectiveCamera && !eye.equals(on.setFromMatrixPosition(camera.matrixWorld))) uVeil.value = MathUtils.smoothstep(overlap(eye.copy(on), poses), 0.04, 0.34); // 床の影は、ほかのカメラで描く
+  };
   const material = (p: Part): ShaderMaterial => {
-    const key = seen(p), f = FINISH[p.look], glass = f.fill < 1, veil = p.fade ?? (p.ghost || p.veil ? GHOST_VEIL : f.veil);
+    const key = seen(p), f = FINISH[p.look], disc = p.look === 'plate';
     let m = materials.get(key);
     if (!m) materials.set(key, m = new ShaderMaterial({
-      vertexShader: VERTEX, fragmentShader: FRAGMENT, side: glass ? DoubleSide : FrontSide, transparent: glass || veil > 0, depthWrite: !glass, premultipliedAlpha: true,
-      uniforms: { uBones, uDeep: { value: f.deep }, uLit: { value: f.lit }, uEdge: { value: f.edge }, uRim: { value: f.rim }, uGloss: { value: f.gloss }, uFill: { value: f.fill }, uVeil: { value: veil }, uKeep: { value: glass ? 0.72 : 0 }, uCount: { value: BONES.length - (p.fade === undefined ? 0 : ARMS.length) } },
+      vertexShader: VERTEX, fragmentShader: FRAGMENT, side: disc ? DoubleSide : FrontSide, transparent: wide(p), depthWrite: !disc, premultipliedAlpha: true,
+      uniforms: { uBody, uVeil: wide(p) ? uVeil : solid, uDeep: { value: f.deep }, uLit: { value: f.lit }, uEdge: { value: f.edge }, uRim: { value: f.rim }, uGloss: { value: f.gloss }, uFill: { value: f.fill } },
     }));
     return m;
   };
   const meshOf = (g: BufferGeometry, p: Part): Mesh => {
     const look = material(p), m = new Mesh(g, look);
     m.frustumCulled = false; m.renderOrder = p.look === 'plate' ? 5 : look.transparent ? 4 : 0; // 透けるものは、体の皮ふのあとに描く
-    if (p.fade === 0) m.layers.set(1); // 床に敷くものは、影を落とさない
+    if (p.flat) m.layers.set(1); // 床に敷くものは、影を落とさない
+    if (look.transparent) m.onBeforeRender = lookFrom;
     return m;
   };
   /** changed = 部品どうしの位置が変わった（種目を替えたときなど）。loose = 続けて変わる器具（ケーブル・ロープ）。まとめずに、部品ごとに動かす */
@@ -214,8 +242,12 @@ export function createProps(): PropsView {
 
   return {
     object,
-    update(gear, frame) {
-      follow(frame);
+    update(gear, frame, at) {
+      uBody.value.fromArray(frame.p, jointIndex('pelvis') * 3).lerp(on.fromArray(frame.p, jointIndex('neck') * 3), 0.5);
+      if (!at || at !== known) {
+        poses = at ? [0, 0.25, 0.5, 0.75, 1].map(u => { const { rig, gear: g } = poseAt(at, u); return poseOf(rig.frame, g); }) : [poseOf(frame, gear)];
+        known = at; eye.x = NaN;
+      }
       items.splice(gear.length).forEach(clear);
       gear.forEach((g, i) => {
         let item = items[i];
