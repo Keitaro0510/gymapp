@@ -13,8 +13,9 @@ interface PartBase {
   hold?: boolean;
   /** 枠・柱・つなぎの腕など。手に持つ器具との当たりを確かめず、体を支える物に数えず、カメラも入れない（体の中を通る・床に沈むのは見る。クッションだけは、体との当たりも見ない） */
   ghost?: boolean;
-  /** 体の手前に来ると、体を隠すもの（背もたれ・足の板・重りの板・太い柱と枠）。その向きから見ると、みんないっしょに、向こうの見えるガラスになる。動く腕・レバー・握りには書かない（透かすと、体の中を通って見える） */
-  veil?: boolean;
+  /** 体の手前に来ると、体を隠すもの（背もたれ・足の板・重りの板・太い柱と枠）。その向きから見ると、みんないっしょに、向こうの見えるガラスになる。動く腕・レバー・握りには書かない（透かすと、体の中を通って見える）。
+   * 'with' = ほかのものがガラスになるときに、いっしょになるだけ（それが体を隠すかどうかは、数えない） */
+  veil?: boolean | 'with';
   /** 床に敷くもの。影を落とさない */
   flat?: boolean;
 }
@@ -243,7 +244,7 @@ export function bench(opt: BenchOptions = {}): Bench {
       const parts = [...cushion(addScaled(hinge, up, length / 2 + backFrom), w, length, qAxis([1, 0, 0], back)).map(p => ({ ...p, veil: true })), ...cushion(addScaled(hinge, fw, (seatFrom + seatTo) / 2), w + 0.04, seatTo - seatFrom, qAxis([1, 0, 0], -tilt))];
       if (opt.bare) return parts;
       const knee: Vec3 = [0, height - PAD - 0.06, z + 0.06], rest = addScaled(addScaled(hinge, up, length * 0.52), nb, -PAD - BOARD - 0.03), rear: Vec3 = [0, 0.03, Math.min(rest[2], hinge[2] - 0.35)], front: Vec3 = [0, 0.03, z + 0.1]; // 前の床の棒は、手前に引いた足のかかとより後ろ
-      return [...parts, strut(front, [0, 0.03, rear[2] - 0.02], 0.06, {}), strut(front, knee, 0.06, {}), strut(knee, addScaled(addScaled(hinge, up, 0.06), nb, -PAD - 0.04), 0.05, {}), strut(rear, rest, 0.05, { veil: true }), strut(addScaled(rest, up, -0.26), addScaled(rest, up, 0.2), 0.045, { veil: true }), foot(front[2], 0.32), foot(rear[2], 0.52)];
+      return [...parts, strut(front, [0, 0.03, rear[2] - 0.02], 0.06, {}), strut(front, knee, 0.06, {}), strut(knee, addScaled(addScaled(hinge, up, 0.06), nb, -PAD - 0.04), 0.05, { veil: 'with' }), strut(rear, rest, 0.05, { veil: true }), strut(addScaled(rest, up, -0.26), addScaled(rest, up, 0.2), 0.045, { veil: true }), foot(front[2], 0.32), foot(rear[2], 0.52)];
     })),
     back: { point: hinge, normal: nb, along: up, gear: name }, seat: { point: hinge, normal: ns, along: fw, gear: name },
   };
