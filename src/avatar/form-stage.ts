@@ -35,7 +35,7 @@ export interface FormStage {
   setLevels(levels: Partial<Record<Muscle, number>>): void;
   /** 部位の光を、部位のどこに・左右どちらに当てるか（src/forms/light.ts）。種目を替えたときに呼ぶ */
   aim(aims: Aims): void;
-  /** immediate でなければ、なめらかに動く。指で回した・寄せた・ずらした分は、ここで元に戻る */
+  /** immediate でなければ、なめらかに動く。指で回した・寄せた・ずらした分は、ここで元に戻る。体を2回続けて押すと、ここへもどる */
   setCamera(v: FormCamera, immediate?: boolean): void;
   /** 毎フレームの前に呼ぶ関数を1つ登録する（秒を渡す）。登録している間は描き続け、null で止まる */
   onFrame(fn: ((seconds: number) => void) | null): void;
@@ -76,6 +76,7 @@ const RAD = Math.PI / 180;
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const TURN = 0.45, TILT = 0.28;             // 1px なぞったときの角度（度）
 const PITCH = [1, 62] as const, ZOOM = [0.45, 1.3] as const;
+const TAP = { still: 10, long: 250, again: 320, near: 40 }; // 「押した」とみなす、指のずれ（px）と長さ（ms）。2回めまでの間（ms）と離れぐあい（px）
 
 function build(container: HTMLElement, options: FormStageOptions, parts: BodyParts, lost: () => void): FormStage {
   const table = boneTable(), bones = new DataTexture(table, table.length / 4, 1, RGBAFormat, FloatType), body = createBody(parts, bones), props = new Group();
@@ -152,10 +153,12 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   stage.scene.add(props, floor.sheets, sky, sun);
   stage.setBody(shown);
 
-  // ---- 指の操作: 横になぞると回り、縦で見下ろす角度、2本の指で寄る・ずらす ----
+  // ---- 指の操作: 横になぞると回り、縦で見下ろす角度、2本の指で寄る・ずらす。2回続けて押すと、初めの見え方にもどる ----
   const fingers = new Map<number, Point>();
   let last = 0;
   let parted = -Infinity;                   // 2本の指の、片方を離した時刻
+  let home: FormCamera | null = null;       // 初めの見え方（最後に setCamera で決めた所）
+  let press = { x: 0, y: 0, at: 0, still: false }, tapped = { x: 0, y: 0, at: -Infinity }; // いま押している指と、前に押して離した所
   /** 2本の指の間と、その真ん中（画面の真ん中から。縦の長さを 1 とする） */
   const pair = () => {
     const [a, b] = [...fingers.values()] as [Point, Point], r = stage.canvas.getBoundingClientRect();
@@ -164,6 +167,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   const down = (e: PointerEvent) => {
     if (fingers.size > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); spin = 0; last = e.timeStamp;
+    press = { x: e.clientX, y: e.clientY, at: e.timeStamp, still: fingers.size === 1 };
     if (fingers.size === 2) { zoom = zoomNow; pan.copy(panNow); }
     try { stage.canvas.setPointerCapture(e.pointerId); } catch { /* 指がもう離れている */ }
   };
@@ -172,6 +176,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
     if (!f) return;
     const dx = e.clientX - f.x, dy = e.clientY - f.y, before = fingers.size === 2 ? pair() : null;
     f.x = e.clientX; f.y = e.clientY;
+    if (Math.hypot(f.x - press.x, f.y - press.y) > TAP.still) press.still = false;
     if (before) {
       const after = pair(), was = zoom;
       if (before.gap > 0 && after.gap > 0) zoom = zoomNow = clamp((zoom * before.gap) / after.gap, ...ZOOM);
@@ -187,6 +192,10 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   const up = (e: PointerEvent) => {
     if (!fingers.delete(e.pointerId)) return;
     if (fingers.size) { parted = e.timeStamp; if (Math.abs(1 / zoom - 1) < 0.08) zoom = 1; } // だいたい元の大きさなら、ぴったり元へ
+    // 2回続けて押したら、初めの見え方へ。なぞった・長く押した・2本の指で触ったものは、数えない
+    const tap = e.type === 'pointerup' && press.still && e.timeStamp - press.at < TAP.long;
+    if (tap && home && press.at - tapped.at < TAP.again && Math.hypot(press.x - tapped.x, press.y - tapped.y) < TAP.near) { tapped.at = -Infinity; me.setCamera(home); return; }
+    tapped = { x: press.x, y: press.y, at: tap ? e.timeStamp : -Infinity };
     if (options.reducedMotion || fingers.size || e.timeStamp - last > 90) spin = 0; else spin = clamp(spin, -420, 420);
     stage.invalidate();
   };
@@ -194,7 +203,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 
-  return {
+  const me: FormStage = {
     props,
     setFrame(frame) {
       fillBones(frame, table); bones.needsUpdate = true; floor.follow(frame); stage.invalidate();
@@ -205,7 +214,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
     setCamera(v, immediate = false) {
       goal.pitch = clamp(v.pitch, ...PITCH); goal.distance = v.distance; goal.target.set(...v.target); zoom = 1; spin = 0;
       goal.yaw = v.yaw + 360 * Math.round((now.yaw - v.yaw) / 360); // 近い方へ回る
-      pan.set(0, 0); panTo.set(0, 0);
+      home = v; pan.set(0, 0); panTo.set(0, 0);
       if (immediate || options.reducedMotion) copyView();
       stage.invalidate();
     },
@@ -218,6 +227,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
       stage.dispose();
     },
   };
+  return me;
 }
 
 // ---------- 床（体と器具のやわらかい影と、ごく薄い光の輪） ----------
