@@ -39,6 +39,10 @@
 - https://www.nasm.org/resource-center/exercise-library/romanian-deadlift-barbell … 足は腰幅、手は肩幅より少し広く、腕は太もものすぐ外。肩甲骨を下げて寄せ、膝を少しゆるめたまま、お尻を後ろへ引いて、バーをすねの真ん中か、その少し上まで下ろす。間違いは、背中が丸まる・膝を曲げすぎてスクワットになる
 - https://journals.northumbria.ac.uk/index.php/gjsscmr/article/view/1595 … 床から引くデッドリフトとくらべた大学の計測。ルーマニアンのほうが、膝の曲がりが小さい（膝を 23度までにした。下ろす深さは、背中を保てる、すねの上のほうまで）
 
+### レッグエクステンション
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-4 … 指導者の資格試験の教材。背中を背もたれに付け、膝をマシンの軸に合わせ、太もも・すね・足は左右で平行、座面の横を握る。膝は伸ばすが固めない。間違いは、お尻が浮く・勢いをつける・重りを落とすように戻す
+- https://sportrxiv.org/index.php/server/preprint/download/407/853 … 股関節の角度を変えて10週間くらべた大学の研究（査読前の版）。背もたれを倒す（股関節の曲げ 40度）ほうが、立てる（90度）より、太もも前の真ん中の筋肉がよく育った。ふつうのマシンの形にそろえて、間の 67度にした。戻すのは2秒
+
 ## 肩
 
 ### ダンベルサイドレイズ
