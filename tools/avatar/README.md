@@ -43,7 +43,7 @@ node "$T/poses.mjs" "$W/poses.json"                                          # 1
 python -I "$T/carve.py" "$T" "$W/obj" "$W"                                   # 2. わきと股を開いた皮ふ（1分くらい）
 python -I "$T/weights.py" "$T" "$W/obj" "$W"                                 # 3. 体のどこが、どの骨に付くか（数秒）
 python -I "$T/soft.py" "$T" "$W/obj" "$W"                                    # 4. 肩のお手本と、それに合わせた重み（3〜4分）
-python -I "$T/build.py" "$T" "$W/obj" "$T/bones.txt" "$W/form-mesh" "$W"     # 5. 筋肉・芯・皮ふを作り直し、重みを付ける（3分くらい）
+python -I "$T/build.py" "$T" "$W/obj" "$T/bones.txt" "$W/form-mesh" "$W"     # 5. 筋肉・芯・皮ふを作り直し、重みを付ける（2分くらい）
 node "$N/pack.mjs" "$W/form-mesh" "$W/form-body.glb" --rig                   # 6. 量子化と圧縮
 cp "$W/form-body.glb" src/avatar/form-body.glb
 ```
@@ -96,7 +96,7 @@ node tools/avatar/still.mjs
 - `muscles`・`core`・`skin` の3つのメッシュ。どれも右半身だけ（左は表示するときに鏡で写す）
 - 単位は m。本人の左が +x、上が +y、前が +z
 - `_REG`: 部位1の番号・部位2の番号・筋肉の番号。番号は `src/muscles.ts` の `MUSCLES` の並び（0から13）
-- `_WGT`: 部位1の重み・部位2の重み・肉づき・くぼみの暗さ
+- `_WGT`: 部位1の重み・部位2の重み・肉づき・くぼみの暗さ（`form-body.glb` の皮ふでは、縁の光の強さ。股と、わきの前の端だけ 0）
 - `_FIB`: 筋の横方向の位置・縦方向の位置（筋肉だけ）
 - `form-body.glb` だけにあるもの（使うのは `src/avatar/skin.ts` の `bend`）:
   - `_JNT`: 付いている関節4つの番号。並びは `skin.ts` の `BONES`（真ん中・右・左の順。データは右半身だけなので、左の番号は出てこない）

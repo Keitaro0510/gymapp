@@ -265,14 +265,14 @@ ${HEAT_VERTEX}
 ${BEND}
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
-varying float vOpen;   // しわの奥や、強く引き伸ばされた所ほど 0
+varying float vOpen;   // 縁の光の強さ。しわの奥や、強く引き伸ばされた所と、データ（_wgt.w）で消してある所は 0
 #endif
 void main() {
   heat();
   vec3 at = position, nor = normal;
   bend(at, nor);
 #ifdef SKINNED
-  vOpen = smoothstep(0.1, 0.65, open);
+  vOpen = smoothstep(0.1, 0.65, open) * _wgt.w;
 #endif
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
   vN = normalMatrix * nor; vP = mv.xyz;

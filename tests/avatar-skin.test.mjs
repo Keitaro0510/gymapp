@@ -97,13 +97,14 @@ test('フォーム用の体のデータ: 1.2MB・15万三角形まで。骨の�
   for (const mesh of json.meshes) for (const n of ['POSITION', 'NORMAL', '_REG', '_WGT', '_JNT', '_BON', '_GRT', '_GRB']) assert.ok(n in mesh.primitives[0].attributes, `${mesh.name}: ${n}`);
 });
 
-test('フォーム用の体のデータ: 頂点は右半身と真ん中の関節にだけ付き、重みの合計は 1。おおわれた芯に印がある', async () => {
+test('フォーム用の体のデータ: 頂点は右半身と真ん中の関節にだけ付き、重みの合計は 1。おおわれた芯と、縁を光らせない皮ふに印がある', async () => {
   await MeshoptDecoder.ready;
   const used = new Set();
   for (const mesh of json.meshes) {
     const at = mesh.primitives[0].attributes, joints = values(at._JNT);
     values(at._BON).forEach((w, i) => { assert.equal(w[0] + w[1] + w[2] + w[3], 255, `${mesh.name} ${i}`); w.forEach((v, k) => { if (v) used.add(joints[i][k]); }); });
     if (mesh.name === 'core') { const cover = values(at._REG).map(r => r[2]); assert.ok(cover.includes(0) && cover.includes(255), '見えている芯と、おおわれた芯'); }
+    if (mesh.name === 'skin') { const rim = values(at._WGT).map(w => w[3]); assert.ok(rim.includes(0) && rim.filter(v => v === 255).length > rim.length * 0.95, '股とわきの端だけ、縁の光が 0'); }
   }
   assert.deepEqual([...used].sort((a, b) => a - b).map(i => BONES[i]), BONES.slice(0, mirrorBone(6)), '右半身の関節を、すべて使う');
 });
