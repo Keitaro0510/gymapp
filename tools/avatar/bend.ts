@@ -44,5 +44,6 @@ async function sheet(shots: Shot[], o: { width: number; height: number; columns:
 for (const name of ['rest', ...Object.keys(POSES)]) { const b = document.createElement('button'); b.textContent = name; b.onclick = () => show(name); bar.append(b); }
 function show(name: string): void { const f = frameOf(name); stage.setFrame(f); stage.setCamera({ yaw: 30, pitch: 10, distance: 5.9 * Math.max(1, box.clientHeight / box.clientWidth), target: middle(f) }); }
 stage.setLevels(LEVELS); show(query.get('pose') ?? 'squat');
-Object.assign(window, { sheet, show, events, frameOf, makeFrame, solve, POSES, LEVELS, get stage() { return stage; }, async restart() { stage.dispose(); stage = await open(); stage.setLevels(LEVELS); show('squat'); } });
+Object.assign(window, { sheet, show, events, frameOf, makeFrame, solve, POSES, LEVELS, async restart() { stage.dispose(); stage = await open(); stage.setLevels(LEVELS); show('squat'); } });
+Object.defineProperty(window, 'stage', { get: () => stage });
 document.body.dataset.ready = '1';

@@ -107,14 +107,14 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     if (!raf && active()) { last = performance.now(); raf = requestAnimationFrame(loop); }
   }
   function loop(now: number): void {
-    raf = 0;
-    if (!active()) return;
+    if (!active()) { raf = 0; return; }
     if (tuner && now - last < 200 && tuner.add(now - last)) resize();
     const seconds = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
     last = now;
     const forced = dirty; dirty = false;
     const busy = options.frame(seconds, now);
-    if (busy || forced) { draw(); raf ||= requestAnimationFrame(loop); }
+    raf = 0; // ここまで残しておくと、frame の中で invalidate() が呼ばれても時計（last）が進まず、次の1コマの時間が短く出ない
+    if (busy || forced || dirty) { raf = requestAnimationFrame(loop); draw(); }
   }
   function draw(): void {
     if (!body || disposed || isLost) return;
