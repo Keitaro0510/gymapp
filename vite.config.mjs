@@ -66,7 +66,7 @@ export default defineConfig({
     sourcemap: true, // エラーの場所を、元のコードに戻せるように（Service Worker は先読みしない）
     target: 'es2021',
     modulePreload: false, // Service Worker がビルドした全ファイルを先読みする
-    chunkSizeWarningLimit: 900, // 端末に入れておくので、分けても速くならない。大きくなりすぎたら気づけるように、少し上に置く（three は別に約 700KB）
+    chunkSizeWarningLimit: 1000, // 端末に入れておくので、分けても速くならない。大きくなりすぎたら気づけるように、少し上に置く（three は別に約 700KB）
     // 3D の体と静止画は、大きさによらずファイルのまま出す（Service Worker が別のキャッシュに入れる）
     assetsInlineLimit: file => (/\.(webp|glb)$/.test(file) ? false : undefined),
     rolldownOptions: {
@@ -84,8 +84,12 @@ export default defineConfig({
       },
     },
   },
-  // 開発サーバーが始めに調べる入口（書かないと、old/ や docs/ の HTML まで調べる）
-  optimizeDeps: { entries: ['index.html', 'parts.html', 'demo.html'] },
+  optimizeDeps: {
+    // 開発サーバーが始めに調べる入口（書かないと、old/ や docs/ の HTML まで調べる）
+    entries: ['index.html', 'parts.html', 'demo.html'],
+    // あとから読む 3D の道具も、始めに用意しておく。使うときに見つけると、用意をやり直して画面が読み込み直しになる（まっさらな CI で、画面のテストが落ちる）
+    include: ['three', 'three/examples/jsm/loaders/GLTFLoader.js', 'three/examples/jsm/libs/meshopt_decoder.module.js'],
+  },
   server: { host: '127.0.0.1', port, strictPort: true },
   preview: { host: '127.0.0.1', port, strictPort: true },
   plugins: [tailwindcss(), react(), checkChunks(), copyStaticFiles()],
