@@ -534,7 +534,12 @@ if FORM:   # 筋肉にすっかりおおわれている所ほど 255。曲げた
 pack('core', V, N, core_d.faces, o[:, 0], o[:, 1], cover, np.exp(-(d[:, 0] / 13.0) ** 2) * 0.8, np.exp(-(d[:, 1] / 13.0) ** 2) * 0.5, z, shade(V, N), z, z)
 V, N = np.asarray(sk_d.vertices), fine_skin(np.asarray(sk_d.vertices), 3.5)
 N[np.abs(V[:, 0]) < 0.01, 0] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
+rim = np.ones(len(V))   # 縁の光の強さ
+if FORM:   # 曲げると細かく折れて、白い点や、はしごのような印になる所（点 a から b まで、半径 r）は消す: 股の、下から前へ回りこむ面と、わきの切れ目の前の端
+    for a, b, r in (([0, -60, 742], [0, -175, 840], 42), ([-175, -131, 1263], [-165, -140, 1244], 24)):
+        a, b = np.array(a, float), np.array(b, float); t = np.clip((V - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)[:, None]
+        rim = np.minimum(rim, 1 - np.exp(-(np.linalg.norm(V - a - t * (b - a), axis=1) / r) ** 4))
 o, d = nearest2(V, None); z = np.zeros(len(V))
-pack('skin', V, N, sk_d.faces, o[:, 0], o[:, 1], z, np.exp(-(np.maximum(d[:, 0] - 5, 0) / 20.0) ** 2), np.exp(-(np.maximum(d[:, 1] - 5, 0) / 20.0) ** 2) * 0.7, z, np.ones(len(V)), z, z)
+pack('skin', V, N, sk_d.faces, o[:, 0], o[:, 1], z, np.exp(-(np.maximum(d[:, 0] - 5, 0) / 20.0) ** 2), np.exp(-(np.maximum(d[:, 1] - 5, 0) / 20.0) ** 2) * 0.7, z, rim, z, z)
 json.dump(dict(regions=REGIONS, muscles={q['id']: [q['k'], q['r']] for q in M}, center={REGIONS[r]: np.vstack([q['m'].vertices for q in M if q['r'] == r]).mean(0).round(1).tolist() for r in range(len(REGIONS))}), open(OUT + '/meta.json', 'w'))
 log('done')

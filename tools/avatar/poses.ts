@@ -33,8 +33,8 @@ export const POSES: Record<string, Pose> = {
   hinge: { hips: [0, 0.74, -0.24], lean: 68, spine: 6, neck: -22, arms: { grip: [0.3, 0.34, 0.08], thumb: [-1, 0, 0], elbow: [1, 0, -0.3] }, legs: { sole: [0.1, 0, 0.04] } },
   /** 片足を後ろに大きく開く（ランジ） */
   lunge: { hips: [0, 0.5, 0], lean: 6, arms: down, legs: { L: { sole: [0.1, 0, 0.42] }, R: { thigh: [-0.02, -1, -0.32], bend: 72, ankle: -8, toes: 40 } } },
-  /** 座って、膝を曲げきる（レッグカール） */
-  curlLeg: { hips: [0, 0.6, 0], arms: down, legs: { thigh: [0.06, -1, 0.02], bend: 125, ankle: 0 } },
+  /** 膝を曲げきり（レッグカールの終わり）、つま先を伸ばしきる（ブルガリアンスクワットの、甲を台にのせた足） */
+  curlLeg: { hips: [0, 0.6, 0], arms: down, legs: { thigh: [0.06, -1, 0.02], bend: 125, ankle: -58 } },
   /** 腹を縮める（クランチの上） */
   crunch: { hips: [0, 0.6, 0], lean: -72, spine: 58, neck: 22, arms: { upper: [0.5, 0.2, 1], bend: 138, toward: [-0.4, 1, 0], turn: 60, close: 0.4 }, legs: { thigh: [0.12, 0.66, 1], bend: 96 } },
   /** 肘を曲げて、体を引き上げる（懸垂・ラットプルダウンの引ききり） */

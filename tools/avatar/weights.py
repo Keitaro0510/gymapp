@@ -147,7 +147,7 @@ class Weights:
         P, K_, N_ = at['thighR'], at['shinR'], at['footR']; kn = hinge(P, K_, N_, 58 + 16 * np.clip((v[:, 1] - K_[1]) / 50, -1, 1))
         pat = ss(26, 8, self.patella.query(v)[0])[:, None]; kn = (kn * (1 - pat) + np.array([0, 0, 1.0, 0, 0]) * pat) * sL[:, 4:]
         for i, k in enumerate(('thigh', 'kne1', 'kne2', 'kne3')): W[:, R(k)] += kn[:, i]
-        f = ss(-34, 30, (v - N_) @ unit(np.array([0, -0.45, -0.9])))
+        d = v - N_; f = ss(-34, 30, -0.9 * d[:, 2] - np.where(d[:, 1] < 0, 0.45, -0.1) * d[:, 1])   # 前は甲の付け根、後ろはかかとの骨のすぐ上で分ける（かかとがすねに引かれると、つま先を伸ばしたとき、とがる）
         to = ss(-10, 13, np.interp(-v[:, 0], -self.toe[:, 0], self.toe[:, 1]) - v[:, 1]) * ss(20, 0, v[:, 2])
         for k, w in (('shin', 1 - f), ('foot', f * (1 - to)), ('toes', f * to)): W[:, R(k)] += kn[:, 4] * w
         W = np.clip(W, 0, None); return W / W.sum(1, keepdims=True)
