@@ -51,7 +51,7 @@ export const CHEST: readonly FormSource[] = [
   },
   {
     id: 'dumbbell-fly', label: 'ダンベルフライ', aliases: ['ダンベルチェストフライ', 'フラットダンベルフライ', 'フラットフライ', 'DBフライ', 'ダンベルフライズ', 'ライイングダンベルフライ', 'チェストフライ（ダンベル）'],
-    view: { yaw: 146, pitch: 13, zoom: 1 }, tempo: { out: 2.2, hold: 0.3, back: 1.5, rest: 0.5, work: 'back' },
+    view: { yaw: 154, pitch: 13, zoom: 1 }, tempo: { out: 2.2, hold: 0.3, back: 1.5, rest: 0.5, work: 'back' },
     cues: ['肘は軽く曲げて、角度を固める', '大きな弧を描いて、横へ開く', '腕が床と平行になったら戻す'],
     mistakes: ['肘を曲げ伸ばしして、プレスになる', '深く下ろしすぎる'],
     load: () => import('../moves/dumbbell-fly.ts'),
