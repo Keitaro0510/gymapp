@@ -84,7 +84,7 @@ export function legExtension({ from = 95, to = -1 }: Range = {}): Machine {
 }
 
 /** レッグカール（座って行う形）。角度は膝の曲げ。太ももは、上からパッドで押さえる */
-export function legCurl({ from = -1, to = 100 }: Range = {}): Machine {
+export function legCurl({ from = -1, to = 105 }: Range = {}): Machine {
   const chair = bench({ back: 74, tilt: 7, height: 0.58, depth: 0.3, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 8 });
   const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, false), side = sideGrips(body, 0.58, 28);
   const [, y, z] = addScaled(addScaled(body.hips, thigh, SIZE.thigh * 0.72), above(thigh), SKIN.thighFront + 0.05 - PRESS);
