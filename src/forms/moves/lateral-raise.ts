@@ -2,10 +2,10 @@
 import { aside, dumbbells, mix, stand } from '../motion.ts';
 import type { Motion } from '../motion.ts';
 
-const body = stand({ width: 0.28, out: 14, bend: 14, lean: 6, neck: -4 });
+const body = stand({ width: 0.28, out: 14, bend: 14, lean: 5, neck: -4 });
 
 export const at: Motion = u => ({
-  ...body, blades: { back: 4 },
-  arms: { upper: aside(mix(12, 86, u), 24), bend: 18, toward: [0, 0.2, 1], turn: 84 },
+  ...body, blades: { back: 4, up: -2 },
+  arms: { upper: aside(mix(11, 85, u), mix(-10, 16, u)), bend: 16, toward: [0, 0, 1], turn: 90 },
   gear: dumbbells,
 });

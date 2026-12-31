@@ -2,7 +2,7 @@
 import { aim, dumbbells, keys, mix, stand } from '../motion.ts';
 import type { Motion } from '../motion.ts';
 
-const body = stand({ width: 0.28, out: 14, bend: 10 });
+const body = stand({ width: 0.28, out: 14, bend: 10, lean: 3 });
 
 export const at: Motion = u => ({
   ...body, blades: { back: 8, up: -2 },
