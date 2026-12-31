@@ -2,7 +2,7 @@
 // 1つの形を、描く（props.ts）のと、体との当たりを確かめる（check.ts）のとの両方に使う。
 // 座標は W（床が y=0、体の左が＋x、前が＋z。単位 m）。寸法は本物に合わせる
 import type { Quat, Vec3 } from './skeleton.ts';
-import { add, addScaled, cross, dist, flip, len, lerp, norm, qAxis, qFlip, qFrame, qMul, qRot, scale, sub, DEG, IDENTITY } from './math.ts';
+import { add, addScaled, cross, dist, dot, flip, len, lerp, norm, qAxis, qFlip, qFrame, qMul, qRot, scale, sub, DEG, IDENTITY } from './math.ts';
 
 /** 見た目。steel = 明るい金属（握る所）、dark = 暗い金属（枠・重り）、plate = 丸い重り（体の手前に重なった所だけ、透けて輪だけになる）、pad = クッション、cable = 細いひも */
 export type Look = 'steel' | 'dark' | 'plate' | 'pad' | 'cable';
@@ -145,15 +145,25 @@ const HANDLE = gear('取っ手', [
   rod([-0.058, 0, 0], [0.058, 0, 0], 0.0155, 'steel', { hold: true }),
   ...mirrorParts([rod([0.057, 0, 0], [0.066, 0, 0], 0.02, 'dark'), ...bent([[0.062, 0, 0.004], [0.06, 0, 0.03], [0.008, 0, 0.125]], 0.0055, 'dark', WIRE)]), ...eye([0, 0, 0.118], [0, 0, 0.165]),
 ]);
+/** ロープを握る手: 握りの中心と、親指の向き */
+interface RopeHand { readonly grip: Vec3; readonly thumb: Vec3 }
+/** ロープが手に入る所（小指の側の、こぶしの端） */
+const ropeIn = ({ grip: h, thumb }: RopeHand): Vec3 => addScaled(h, norm(thumb), -0.05);
+/** ロープの結び目: 滑車から手までが、横から見て1本のまっすぐな線になる所。両手（左右対称。left = 左手）が開くほど、手に近づく。length は、ひもの長さ */
+export function ropeKnot(pulley: Vec3, left: RopeHand, length = 0.34): Vec3 {
+  const [x, y, z] = ropeIn(left), mid: Vec3 = [0, y, z];
+  return addScaled(mid, norm(sub(pulley, mid)), Math.sqrt(length ** 2 - x ** 2));
+}
 /**
- * ロープ（フェイスプル・プレスダウン）。knot はケーブルとつながる所、hands は両手の握りと親指の向き（解いた手 rig.arm を、そのまま渡せる）。
- * ひもは、小指の側から手に入り、親指の側に端の玉が出る。手の前で、握りの向きに曲がる
+ * ロープ（フェイスプル・プレスダウン）。knot はケーブルとつながる所（ropeKnot）、hands は両手の握りと親指の向き（解いた手 rig.arm を、そのまま渡せる）。
+ * ひもは、小指の側から手に入り、親指の側に端の玉が出る。引っぱられているので、結び目から手までまっすぐで、手のすぐ前だけで握りの向きに曲がる
  */
-export function rope(knot: Vec3, hands: Readonly<Record<'L' | 'R', { readonly grip: Vec3; readonly thumb: Vec3 }>>): Gear {
-  const strand = ({ grip: h, thumb }: { readonly grip: Vec3; readonly thumb: Vec3 }): Part[] => {
-    const t = norm(thumb), from = addScaled(h, t, -0.05), to = addScaled(h, t, 0.055), turn = addScaled(from, t, -Math.min(0.045, dist(knot, from) * 0.4));
-    const at = (k: number): Vec3 => lerp(lerp(knot, turn, k), lerp(turn, from, k), k);
-    return [...bent([0, 0.45, 0.7, 0.87, 1].map(at), 0.0135, 'dark'), rod(from, to, 0.0145, 'dark', { hold: true }), rod(addScaled(to, t, -0.004), addScaled(to, t, 0.03), 0.025, 'dark')];
+export function rope(knot: Vec3, hands: Readonly<Record<'L' | 'R', RopeHand>>): Gear {
+  const strand = (hand: RopeHand): Part[] => {
+    // turn = 曲がる角。結び目が親指の側にあるときは、小指に食い込まないように、こぶしの端より外で曲げる
+    const t = norm(hand.thumb), from = ropeIn(hand), to = addScaled(hand.grip, t, 0.055), rise = dot(norm(sub(knot, from)), t);
+    const turn = addScaled(from, t, -0.01 - 0.045 * Math.max(0, rise)), start = addScaled(turn, norm(sub(knot, turn)), 0.02), mid = lerp(lerp(start, turn, 0.5), lerp(turn, from, 0.5), 0.5);
+    return [...bent([knot, start, mid, from], 0.0135, 'dark'), rod(from, to, 0.0145, 'dark', { hold: true }), rod(addScaled(to, t, -0.004), addScaled(to, t, 0.03), 0.025, 'dark')];
   };
   return gear('ロープ', [rod(addScaled(knot, [0, 1, 0], -0.012), addScaled(knot, [0, 1, 0], 0.012), 0.014, 'steel', WIRE), ...strand(hands.L), ...strand(hands.R)]);
 }
