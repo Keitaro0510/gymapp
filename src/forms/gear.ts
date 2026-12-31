@@ -262,9 +262,9 @@ export const calfBlock = (height = 0.12, rail = 1.12, edge = 0): Gear & { top: S
     ...mirrorParts([strut([0.31, 0.03, 0.42], [0.31, rail + 0.03, 0.42], 0.05), strut([0.31, 0.03, 0.02], [0.31, 0.03, 0.62], 0.05)]), strut([-0.31, 0.03, 0.6], [0.31, 0.03, 0.6], 0.05),
   ]), [0, 0, edge]), top: { point: [0, height, edge + 0.16], normal: [0, 1, 0], along: [0, 0, 1], gear: 'カーフレイズの台' }, rail: [0, rail, edge + 0.42],
 });
-/** 床に敷くマット（4つに折れる、厚さ 1.5cm のもの） */
+/** 床に敷くマット（4つに折れる、厚さ 1.5cm のもの）。上の面を床（y=0）にそろえる: 体も影も、マットの上に乗って見える */
 export const mat = (z = 0, length = 1.9): Gear => gear('マット', once(`マット${length}`, () =>
-  [-1.5, -0.5, 0.5, 1.5].map(i => box([0, 0.0075, (i * length) / 4], [0.62, 0.015, length / 4 - 0.004], 'pad', undefined, { ghost: true }))), [0, 0, z]);
+  [-1.5, -0.5, 0.5, 1.5].map(i => box([0, -0.008, (i * length) / 4], [0.7, 0.015, length / 4 - 0.004], 'pad', undefined, { ghost: true, fade: 0 }))), [0, 0, z]);
 
 // ---------- マシンの部品（寸法を変えて組み合わせる。組み立てたマシンは machines.ts） ----------
 

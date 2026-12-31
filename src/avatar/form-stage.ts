@@ -117,7 +117,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
     ...body,
     get hottest() { return body.hottest; },
     glowOnly(on) {
-      body.glowOnly(on); floor.mesh.visible = !on;
+      body.glowOnly(on); floor.sheets.visible = !on;
       // 光のにじみのもとには、器具を黒で描く（体の前にある器具の所は、光らせない）。透ける器具は、うしろの光を消さない
       if (on) props.traverseVisible(o => { if (o instanceof Mesh) { const m = o.material as Material | Material[]; swapped.push([o, m]); o.material = (Array.isArray(m) ? m[0]! : m).transparent ? hidden : black; } });
       else for (const [o, m] of swapped.splice(0)) o.material = m;
@@ -127,7 +127,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   stage.canvas.style.touchAction = 'none';
   const sky = new HemisphereLight(0xbfdcff, 0x0b1f4d, 1.6), sun = new DirectionalLight(0xe6f1ff, 2.2);
   sun.position.set(-1.6, 2.8, 2.4);
-  stage.scene.add(props, floor.mesh, sky, sun);
+  stage.scene.add(props, floor.sheets, sky, sun);
   stage.setBody(shown);
 
   // ---- 指の操作: 横になぞると回り、縦で見下ろす角度、2本の指で寄る ----
@@ -183,7 +183,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
 }
 
 // ---------- 床（体と器具のやわらかい影と、ごく薄い光の輪） ----------
-interface Floor { readonly mesh: Mesh; follow(frame: RigFrame): void; shade(stage: Stage, props: Group): void; dispose(): void }
+interface Floor { readonly sheets: Group; follow(frame: RigFrame): void; shade(stage: Stage, props: Group): void; dispose(): void }
 
 const FLOOR = 3.2;        // 影を作る範囲の幅（m）
 const TEXELS = 128;
@@ -206,6 +206,9 @@ void main() {
 #endif
   vec4 w = modelMatrix * vec4(p, 1.0); vH = max(w.y, 0.0);
   gl_Position = projectionMatrix * viewMatrix * w;
+#ifndef SKINNED
+  if (w.y < -0.0002) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // 床より下のもの（マット）は、影を落とさない
+#endif
 }`,
     fragmentShader: 'varying float vH; void main() { gl_FragColor = vec4(0.62 * exp(-vH * 7.0) + 0.30 * exp(-vH * 1.5)); }',
   });
@@ -225,36 +228,36 @@ void main() { float s = 0.0, w = 0.0; for (int i = -5; i <= 5; i++) { float k = 
   const quad = new Mesh(new PlaneGeometry(2, 2), blur), quadScene = new Scene(), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   quad.frustumCulled = false; quadScene.add(quad);
 
-  const look = new ShaderMaterial({
-    uniforms: { uShade: { value: a.texture }, uCenter: { value: center } }, transparent: true, depthWrite: false,
-    blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
-    vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vW; uniform sampler2D uShade; uniform vec2 uCenter;
+  // 2枚に分けて塗る。光の輪は、不透明なもののうちでいちばん先に（床に敷いたマットの下になる）、影は、そのあとで（マットの上に落ちる）
+  const plane = new PlaneGeometry(FLOOR, FLOOR), sheets = new Group();
+  for (const [transparent, paint] of [[false, `
+  float ring = line(r, 0.62) * 0.34 + line(r, 0.98) * 0.20 + line(r, 1.36) * 0.10, pool = 0.16 * exp(-r * r * 1.5);
+  gl_FragColor = vec4(vec3(0.42, 0.68, 1.0) * ring + vec3(0.16, 0.42, 0.95) * pool, ring * 0.5 + pool * 0.4);`], [true, `
+  float dark = 0.78 * texture2D(uShade, p / ${FLOOR.toFixed(1)} + 0.5).a * (1.0 - smoothstep(1.2, 1.55, r)); // 影の絵は、横が x、縦が z
+  gl_FragColor = vec4(vec3(0.006, 0.020, 0.075) * dark, dark);`]] as const) {
+    const sheet = new Mesh(plane, new ShaderMaterial({
+      uniforms: { uShade: { value: a.texture }, uCenter: { value: center } }, transparent, depthWrite: false,
+      blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
+      vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vW; uniform sampler2D uShade; uniform vec2 uCenter;
 float line(float r, float at) { float w = max(fwidth(r), 0.0012); return 1.0 - smoothstep(0.0, w * 1.5, abs(r - at)); }
 void main() {
-  vec2 p = vW.xz - uCenter; float r = length(p);
-  vec2 uv = p / ${FLOOR.toFixed(1)} + 0.5;   // 影の絵は、横が x、縦が z
-  float shade = texture2D(uShade, uv).a * (1.0 - smoothstep(1.2, 1.55, r));
-  float ring = line(r, 0.62) * 0.34 + line(r, 0.98) * 0.20 + line(r, 1.36) * 0.10;
-  float pool = 0.16 * exp(-r * r * 1.5);
-  vec3 light = vec3(0.42, 0.68, 1.0) * ring + vec3(0.16, 0.42, 0.95) * pool;
-  float dark = 0.78 * shade;
-  gl_FragColor = vec4(light * (1.0 - dark) + vec3(0.006, 0.020, 0.075) * dark, clamp(dark + ring * 0.5 + pool * 0.4, 0.0, 1.0));
+  vec2 p = vW.xz - uCenter; float r = length(p);${paint}
 }`,
-  });
-  const mesh = new Mesh(new PlaneGeometry(FLOOR, FLOOR), look);
-  mesh.rotation.x = -Math.PI / 2; mesh.renderOrder = -1;
+    }));
+    sheet.rotation.x = -Math.PI / 2; sheet.renderOrder = -1; sheets.add(sheet);
+  }
 
   const targetXZ = new Vector2(); let placed = false;
   return {
-    mesh,
+    sheets,
     follow({ p }) {
       // 骨盤と頭と足首の真ん中（寝る種目では、体の真ん中が骨盤からずれる）
       targetXZ.set((p[0]! + p[15]!) / 2, (p[2]! + p[17]!) / 2);
       if (!placed) { center.copy(targetXZ); placed = true; } else if (center.distanceTo(targetXZ) > 0.28) center.lerp(targetXZ, 0.12);
     },
     shade({ renderer }, props) {
-      mesh.position.set(center.x, 0, center.y);
+      sheets.position.set(center.x, 0, center.y);
       view.position.set(center.x, -0.02, center.y); view.lookAt(center.x, 1, center.y);
       renderer.setRenderTarget(a); renderer.clear(); renderer.render(scene, view);
       const home = props.parent;
@@ -263,7 +266,7 @@ void main() {
       uTex.value = a.texture; uDir.value.set(step, 0); renderer.setRenderTarget(b); renderer.render(quadScene, flat);
       uTex.value = b.texture; uDir.value.set(0, step); renderer.setRenderTarget(a); renderer.render(quadScene, flat);
     },
-    dispose() { a.dispose(); b.dispose(); bodyShade.dispose(); propShade.dispose(); blur.dispose(); look.dispose(); quad.geometry.dispose(); mesh.geometry.dispose(); },
+    dispose() { a.dispose(); b.dispose(); bodyShade.dispose(); propShade.dispose(); blur.dispose(); quad.geometry.dispose(); plane.dispose(); for (const m of sheets.children) ((m as Mesh).material as Material).dispose(); },
   };
 }
 const propScene = new Scene();

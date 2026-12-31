@@ -136,6 +136,10 @@ test('ロープ: 滑車から手まで、横から見て1本のまっすぐな�
   }
 });
 
+test('マット: 上の面は、床とほぼ同じ高さ（体も影も、マットの上に乗って見える）。体の近くでも、透けない', () => {
+  for (const p of placed(mat())) { const top = p.at[1] + p.size[1] / 2; assert.ok(top < -0.0002 && top > -0.001, `上の面 ${top}`); assert.equal(p.fade, 0); }
+});
+
 // ---------- マシン ----------
 
 const MACHINES = { レッグエクステンション: legExtension(), レッグカール: legCurl(), レッグプレス: legPress(), チェストプレス: chestPress(), ペックデックフライ: pecDeck(), マシンラテラルレイズ: lateralRaise() };
