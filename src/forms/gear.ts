@@ -2,7 +2,7 @@
 // 1つの形を、描く（props.ts）のと、体との当たりを確かめる（check.ts）のとの両方に使う。
 // 座標は W（床が y=0、体の左が＋x、前が＋z。単位 m）。寸法は本物に合わせる
 import type { Quat, Vec3 } from './skeleton.ts';
-import { add, addScaled, cross, dist, len, lerp, norm, qAxis, qFrame, qMul, qRot, scale, sub, DEG, IDENTITY } from './math.ts';
+import { add, addScaled, cross, dist, flip, len, lerp, norm, qAxis, qFlip, qFrame, qMul, qRot, scale, sub, DEG, IDENTITY } from './math.ts';
 
 /** 見た目。steel = 明るい金属（握る所）、dark = 暗い金属（枠・重り）、plate = 半透明の丸い重り、pad = クッション、cable = 細いひも */
 export type Look = 'steel' | 'dark' | 'plate' | 'pad' | 'cable';
@@ -59,11 +59,13 @@ export function placed(g: Gear): Part[] {
   const q = g.q ?? IDENTITY, at = g.at ?? [0, 0, 0] as Vec3, move = (p: Vec3): Vec3 => add(at, qRot(q, p));
   return g.parts.map(p => (p.shape === 'rod' ? { ...p, from: move(p.from), to: move(p.to) } : { ...p, at: move(p.at), q: p.q ? qMul(q, p.q) : q }));
 }
+const flipPart = (p: Part): Part => (p.shape === 'rod' ? { ...p, from: flip(p.from), to: flip(p.to) } : { ...p, at: flip(p.at), ...(p.q ? { q: qFlip(p.q) } : {}) });
 /** 左右対称の部品を、左の分から作る */
-export const mirrorParts = (parts: readonly Part[]): Part[] => [...parts, ...parts.map(p => (p.shape === 'rod'
-  ? { ...p, from: flipX(p.from), to: flipX(p.to) }
-  : { ...p, at: flipX(p.at), ...(p.q ? { q: [p.q[0], -p.q[1], -p.q[2], p.q[3]] as const } : {}) }))];
-const flipX = (v: Vec3): Vec3 => [-v[0], v[1], v[2]];
+export const mirrorParts = (parts: readonly Part[]): Part[] => [...parts, ...parts.map(flipPart)];
+/** 左の器具から、右の器具を作る（マシンの右の腕） */
+export const mirrored = (g: Gear): Gear => gear(g.name, g.parts.map(flipPart), g.at && flip(g.at), g.q && qFlip(g.q));
+/** いくつかの器具を、いっしょに動く1つの器具にする（腕と、その先の握り・パッド） */
+export const joined = (name: string, ...gears: readonly Gear[]): Gear => gear(name, gears.flatMap(placed));
 
 // ---------- 手に持つもの ----------
 
@@ -231,6 +233,13 @@ export function crossBench(opt: Pick<BenchOptions, 'height' | 'width' | 'length'
 export const step = (at: Vec3, size: readonly [number, number] = [0.6, 0.35], name = '台'): Gear & { top: Surface } => ({
   ...gear(name, once(`台${[at[1], size]}`, () => [box([0, (at[1] - 0.012) / 2, 0], [size[0], at[1] - 0.012, size[1]], 'dark'), box([0, at[1] - 0.012, 0], [size[0] - 0.02, 0.024, size[1] - 0.02], 'pad')]), [at[0], 0, at[2]]),
   top: { point: at, normal: [0, 1, 0], along: [0, 0, 1], gear: name },
+});
+/** カーフレイズの台: つま先を乗せる台と、手を添える棒（台の前）。edge = 台の後ろの角の z（かかとは、その後ろに出る） */
+export const calfBlock = (height = 0.12, rail = 1.12, edge = 0): Gear & { top: Surface; rail: Vec3 } => ({
+  ...gear('カーフレイズの台', once(`カーフレイズの台${[height, rail]}`, () => [
+    box([0, height / 2, 0.16], [0.62, height, 0.32], 'dark'), box([0, height - 0.004, 0.09], [0.58, 0.012, 0.16], 'pad'), rod([-0.3, rail, 0.42], [0.3, rail, 0.42], 0.018, 'steel', { hold: true }),
+    ...mirrorParts([strut([0.31, 0.03, 0.42], [0.31, rail + 0.03, 0.42], 0.05), strut([0.31, 0.03, 0.02], [0.31, 0.03, 0.62], 0.05)]), strut([-0.31, 0.03, 0.6], [0.31, 0.03, 0.6], 0.05),
+  ]), [0, 0, edge]), top: { point: [0, height, edge + 0.16], normal: [0, 1, 0], along: [0, 0, 1], gear: 'カーフレイズの台' }, rail: [0, rail, edge + 0.42],
 });
 /** 床に敷くマット */
 export const mat = (z = 0, length = 1.9): Gear => gear('マット', once(`マット${length}`, () => [box([0, 0.006, 0], [0.62, 0.012, length], 'pad', undefined, { ghost: true })]), [0, 0, z]);

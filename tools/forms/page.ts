@@ -10,7 +10,7 @@ import { gearCells } from './gear-poses.ts';
 import { POSES } from './poses.ts';
 
 interface Cell { motion: Motion; u: number; yaw: number; pitch: number; zoom: number; title: string; levels: ReturnType<typeof glow>; /** カメラの場所（省くと、動きの全体が入る所） */ spot?: CameraSpot }
-export interface SheetOptions { ids: string[]; us: number[]; views: { yaw: number; pitch: number; label: string }[]; poses: boolean; gear?: boolean; blind: boolean; zoom: number; w: number; h: number; columns?: number }
+export interface SheetOptions { ids: string[]; us: number[]; views: { yaw: number; pitch: number; label: string }[]; poses: boolean; gear?: boolean | string; blind: boolean; zoom: number; w: number; h: number; columns?: number }
 
 async function cellsOf(o: SheetOptions): Promise<{ cells: Cell[]; columns: number }> {
   if (o.gear) return gearCells(o);

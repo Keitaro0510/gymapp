@@ -1,12 +1,16 @@
-// 器具を1つずつ並べて見るための中身（node tools/forms/sheet.mjs --gear）。
-// 大きいものは立った体を、小さいものは 30cm の印を、大きさの目安に添える
+// 器具を見るための中身（node tools/forms/sheet.mjs --gear）。
+// 棚（SHELF）: 器具を1つずつ。大きいものは立った体を、小さいものは 30cm の印を、大きさの目安に添える
+// 仮の姿勢（FITS。--gear=fit）: 体が器具に正しく触れているかを見る、始めと終わりの形。種目を書くときの出発点にする（細かいフォームは、種目ごとに詰める）
 import type { CameraSpot } from '../../src/forms/camera.ts';
 import { viewAxes } from '../../src/forms/camera.ts';
-import { abWheel, barbell, beam, bench, cable, cableBar, cableTower, closeGrip, dipBars, dumbbell, ezBar, footPlate, gear, grip, handle, latBar, latMachine, lever, mat, pad, placed, pullUpBar, rails, rod, roller, rope, smithBar, smithRack, stack, step } from '../../src/forms/gear.ts';
+import { BAR_PAD_R, abWheel, barbell, beam, bench, cable, cableBar, cableTower, calfBlock, closeGrip, crossBench, dipBars, dumbbell, ezBar, footPlate, gear, grip, handle, latBar, latMachine, lever, mat, pad, placed, pullUpBar, rails, rod, roller, rope, smithBar, smithRack, stack, step } from '../../src/forms/gear.ts';
 import type { Gear } from '../../src/forms/gear.ts';
-import { add, addScaled, dot, scale, DEG } from '../../src/forms/math.ts';
-import { armsDown, stand } from '../../src/forms/motion.ts';
+import { chestPress, cableStation, lateralRaise, legCurl, legExtension, legPress, pecDeck, rowSeat } from '../../src/forms/machines.ts';
+import { add, addScaled, dist, dot, lerp, norm, scale, sub, DEG } from '../../src/forms/math.ts';
+import { aim, armsDown, feet, find, hold, mix, pinTorso, reachTo, shouldersAt, sitOn, stand, torso, touchAt, SPOT } from '../../src/forms/motion.ts';
 import type { Motion, Scene } from '../../src/forms/motion.ts';
+import { armOf, legOf, SIZE } from '../../src/forms/rig.ts';
+import type { ArmReach, TorsoSpec } from '../../src/forms/rig.ts';
 import type { Vec3 } from '../../src/forms/skeleton.ts';
 
 interface Item { name: string; gear: readonly Gear[]; yaw?: number; pitch?: number; /** 目安の体を立たせる所（省くと、小さいもの = 30cm の印だけ） */ body?: readonly [number, number] }
@@ -27,6 +31,7 @@ export const SHELF: readonly Item[] = [
   { name: 'ベンチ（斜め30）', gear: [bench({ back: 30 })], body: BESIDE, yaw: 50 },
   { name: 'ベンチ（椅子80）', gear: [bench({ back: 80 })], body: BESIDE, yaw: 50 },
   { name: '台', gear: [step([0, 0.12, 0])], body: BESIDE },
+  { name: 'カーフレイズの台', gear: [calfBlock()], body: BESIDE, yaw: 40 },
   { name: 'マット', gear: [mat()], body: [0.7, -0.4] },
   { name: '丸いパッド', gear: [roller([0, 1, 0]), mark([0, 0.88, 0])] },
   { name: '平たいパッド', gear: [pad([0, 1, 0], [0, 0, 1]), mark([0, 0.78, 0])] },
@@ -39,6 +44,85 @@ export const SHELF: readonly Item[] = [
   { name: '懸垂の棒', gear: [pullUpBar()], body: [0, 0], yaw: 30 },
   { name: 'ディップの棒', gear: [dipBars()], body: [0, 0.55], yaw: 40 },
 ];
+
+// ---------- 仮の姿勢 ----------
+
+/** 前から水平に引く、狭い取っ手のケーブル（立って・座って） */
+function cableRow(body: TorsoSpec & Pick<Scene, 'legs'>, pulley: Vec3, still: readonly Gear[] = [], touch: Scene['touch'] = []): Motion {
+  const near = add(torso(body).at(SPOT.barOnBelly, 'spine2'), [0, 0, 0.05]), grips = (at: Vec3): ArmReach => hold(at, { width: 0.13, style: 'neutral', elbow: [0.2, -1, -0.6] });
+  const far = reachTo(body, near, sub(pulley, near), grips, 10), pull = (at: Vec3): Vec3 => norm(sub(pulley, at)), tie = (at: Vec3): Vec3 => addScaled(at, pull(at), 0.165), station = cableStation(pulley, tie(far));
+  return u => { const at = mix(far, near, u); return { ...body, arms: grips(at), touch, gear: [...still, closeGrip(at, pull(at)), ...station(tie(at))] }; };
+}
+/** スミスマシンのプレス。low = バーを下ろす所（休めの姿勢での、体の点） */
+function smithPress(back: number, low: Vec3, elbow: Vec3): Motion {
+  const seat = bench({ back }), body = sitOn(seat, { neck: back > 60 ? 0 : 6 }), down = torso(body).at(low), grips = (at: Vec3): ArmReach => hold(at, { width: 0.76, elbow, wrist: 12 }), up = reachTo(body, down, [0, 1, 0], grips, 10), rack = smithRack(down[2]);
+  return u => { const at = mix(up, down, u); return { ...body, legs: feet({ width: 0.5, z: 0.42, out: 18 }), arms: grips(at), touch: [{ part: 'hips', gear: seat.name }, { part: 'back', gear: seat.name }], gear: [seat, rack, smithBar(at)] }; };
+}
+function hipThrust(): Motion {
+  const seat = crossBench({ height: 0.4 }), body = (u: number): TorsoSpec => pinTorso({ lean: mix(-44, -88, u), spine: mix(8, 0, u), neck: mix(34, 14, u) }, SPOT.bladeTips, add(seat.edge, [0, -0.006, mix(0.004, -0.03, u)]));
+  const z = find(0.7, 1.3, s => 88 - legOf(body(1), feet({ z: s, width: 0.36 })).bend), hips: Vec3 = add(SPOT.barOnHips, [0, 0, BAR_PAD_R - 0.014]);
+  return u => { const t = body(u), bar = torso(t).at(hips, 'pelvis'); return { ...t, legs: feet({ z, width: 0.36, out: 15 }), arms: hold(bar, { width: 0.64, elbow: [1, 0.3, -1] }), touch: [{ part: 'back', gear: seat.name }, { part: 'hips', gear: 'バーベル' }], gear: [seat, barbell(bar, { pad: true })] }; };
+}
+function facePull(): Motion {
+  const pulley: Vec3 = [0, 1.72, 1.3], body = stand({ width: 0.34, bend: 14, lean: -4 }), side = (u: number): Vec3 => mix([0.05, 1.52, 0.6], [0.21, 1.6, 0.13], u);
+  const knot = (h: Vec3): Vec3 => { const m: Vec3 = [0, h[1], h[2]]; return addScaled(m, norm(sub(pulley, m)), Math.sqrt(0.3 ** 2 - h[0] ** 2)); }, station = cableStation(pulley, knot(side(0)));
+  return u => { const h = side(u), k = knot(h); return { ...body, arms: { grip: h, thumb: sub(h, k), elbow: mix([1, -0.6, -0.2], [1, 0, -0.5], u) }, gear: [rope(k, { L: h, R: [-h[0], h[1], h[2]] }), ...station(k)] }; };
+}
+function pressdown(): Motion {
+  const body = stand({ width: 0.3, bend: 14, lean: 10, neck: -4 }), { elbow } = armOf(body, { upper: aim(2, 4), bend: 0, toward: [0, 0, 1], turn: 90 }), pulley: Vec3 = [0, 2.08, elbow[2] + 0.42];
+  const bar = (u: number): Vec3 => addScaled([0, elbow[1], elbow[2]], aim(mix(108, 6, u)), SIZE.foreArm + 0.085), tie = (at: Vec3): Vec3 => add(at, [0, 0.05, 0]), station = cableStation(pulley, tie(bar(0)));
+  return u => { const at = bar(u); return { ...body, arms: hold(at, { width: 0.4, elbow: [0.1, -1, -0.5], wrist: -4 }), gear: [cableBar(at), ...station(tie(at))] }; };
+}
+function calfRaise(): Motion {
+  const block = calfBlock(), ball = 0.05;
+  return u => { const t = stand({ y: 0.12, z: -0.02, bend: 5, heel: mix(-14, 40, u), hips: ball - 0.02, width: 0.24, out: 8 }); return { ...t, arms: hold(block.rail, { width: 0.42, elbow: [0.4, -1, -0.4], wrist: 10 }), touch: [{ part: 'foot', gear: block.name }], gear: [block] }; };
+}
+function bulgarian(): Motion {
+  const rear = crossBench({ z: -0.62 }), top = rear.top.point;
+  return u => {
+    const hips: Vec3 = [0, mix(0.86, 0.53, u), mix(0.02, -0.06, u)];
+    return { hips, lean: mix(8, 24, u), neck: -6, legs: { L: { sole: [0.1, 0, 0.16], out: 6 }, R: { sole: [-0.11, top[1] + 0.062, top[2] - 0.03], up: [0, -1, 0], toe: [0, 0, -1], out: 0, knee: [0, -0.7, 1] } }, arms: armsDown({ out: 9, bend: 8 }), touch: [{ part: 'foot', gear: rear.name, side: 'R' }], gear: rig => [rear, dumbbell(rig.arm.L.grip, rig.arm.L.thumb, '左のダンベル'), dumbbell(rig.arm.R.grip, rig.arm.R.thumb, '右のダンベル')] };
+  };
+}
+function dumbbellRow(): Motion {
+  const flat = bench({ z: 0.33 }), top = flat.seat.point[1], hips: Vec3 = [0.06, top + SIZE.thigh + 0.055, -0.36], body: TorsoSpec = { hips, lean: 76, neck: -14 };
+  const hand: Vec3 = [-0.1, top + 0.002, 0.2];
+  return u => ({
+    ...body, legs: { L: { sole: [0.33, 0, -0.3], out: 12 }, R: { thigh: [-0.03, -1, 0.02], bend: 90, toward: [0, 0, -1], ankle: -50 } },
+    arms: { L: { grip: mix([0.24, 0.42, 0.16], [0.22, 0.83, -0.1], u), thumb: [0, 0, 1], elbow: [0.15, 1, -0.9] }, R: touchAt(hand, [0, -1, 0], [1, 0, 0.2], [-1, 0, -0.4]) },
+    touch: [{ part: 'hand', gear: flat.name, side: 'R' }, { part: 'knee', gear: flat.name, side: 'R' }], gear: rig => [flat, dumbbell(rig.arm.L.grip, rig.arm.L.thumb)],
+  });
+}
+/** ぶら下がる: 腕がほぼ伸びる所に、肩を置く */
+function hang(bar: Vec3, arms: ArmReach, shape: Omit<TorsoSpec, 'hips'>): (bend: number) => TorsoSpec {
+  const body = (d: number): TorsoSpec => shouldersAt(add(bar, [0, -d, -0.03]), shape);
+  return bend => body(find(0.05, 0.62, d => bend - armOf(body(d), arms).state.bend));
+}
+function pullUp(): Motion {
+  const bar: Vec3 = [0, 2.3, 0], frame = pullUpBar(), arms = hold(bar, { width: 0.58, elbow: [0.7, -1, 0] }), low = hang(bar, arms, { lean: -4 })(8), up = shouldersAt([0, 2.13, -0.17], { lean: -14, spine: -10 });
+  return u => ({ ...up, lean: mix(-4, -14, u), spine: mix(0, -10, u), neck: mix(-6, -8, u), hips: mix(low.hips, up.hips, u), arms, legs: { thigh: aim(4), bend: 55 }, gear: [frame] });
+}
+function legRaise(): Motion {
+  const bar: Vec3 = [0, 2.3, 0], frame = pullUpBar(), arms = hold(bar, { width: 0.5, elbow: [0.7, -1, 0] }), body = hang(bar, arms, { lean: -2 })(8);
+  return u => ({ ...body, neck: mix(0, 8, u), arms, legs: { thigh: aim(mix(4, 96, u)), bend: mix(10, 38, u) }, gear: [frame] });
+}
+function dips(): Motion {
+  const height = 1.3, width = 0.56, bars = dipBars(height, width), arms: ArmReach = { grip: [width / 2, height, 0], thumb: [0, 0, 1], elbow: [0.35, 0, -1], r: 0.018, wrist: 12 };
+  return u => ({ ...shouldersAt([0, height + mix(0.565, 0.24, u), mix(0.03, 0.13, u)], { lean: mix(10, 34, u), neck: mix(-4, -16, u) }), arms, legs: { thigh: aim(mix(2, 8, u)), bend: 70 }, gear: [bars] });
+}
+const ROW = rowSeat();
+export const FITS: Readonly<Record<string, Motion>> = {
+  レッグプレス: legPress().at, レッグエクステンション: legExtension().at, レッグカール: legCurl().at,
+  チェストプレス: chestPress().at, ペックデックフライ: pecDeck().at, マシンラテラルレイズ: lateralRaise().at,
+  シーテッドロウ: cableRow({ ...ROW.body, legs: ROW.legs }, ROW.pulley, ROW.gear, [{ part: 'hips', gear: 'シート' }, { part: 'foot', gear: '足の板' }]),
+  スタンディングケーブルロウ: cableRow(stand({ width: 0.36, bend: 20, lean: 8, neck: -4 }), [0, 1.02, 1.25]),
+  フェイスプル: facePull(), トライセプスプレスダウン: pressdown(),
+  スミスインクラインプレス: smithPress(30, SPOT.barOnCollar, [0.6, -1, 0]), スミスショルダープレス: smithPress(80, [0, 1.43, 0.17], [0.7, -1, 0.1]),
+  ヒップスラスト: hipThrust(), カーフレイズ: calfRaise(), ブルガリアンスクワット: bulgarian(), ワンハンドダンベルロウ: dumbbellRow(),
+  懸垂: pullUp(), レッグレイズ: legRaise(), チェストディップ: dips(),
+};
+
+// ---------- 並べる ----------
 
 /** 目安に立つ体（xz に。離れた所に立たせると、写らない） */
 const figure = ([x, z]: readonly [number, number]): Scene => {
@@ -57,8 +141,13 @@ function fit(item: Item, yaw: number, pitch: number, aspect: number): CameraSpot
 
 export interface GearCell { motion: Motion; u: number; yaw: number; pitch: number; zoom: number; title: string; levels: Record<string, number>; spot?: CameraSpot }
 /** 並べる中身。ids があれば、その名前のものだけ */
-export function gearCells(o: { ids: readonly string[]; w: number; h: number; columns?: number }): { cells: GearCell[]; columns: number } {
-  const items = SHELF.filter(i => !o.ids.length || o.ids.some(id => i.name.includes(id)));
+export function gearCells(o: { ids: readonly string[]; gear?: boolean | string; us: readonly number[]; views: readonly { yaw: number; pitch: number; label: string }[]; zoom: number; w: number; h: number; columns?: number }): { cells: GearCell[]; columns: number } {
+  const wanted = (name: string): boolean => !o.ids.length || o.ids.some(id => name.includes(id));
+  if (o.gear === 'fit') return {
+    columns: o.columns ?? o.views.length * o.us.length,
+    cells: Object.entries(FITS).filter(([name]) => wanted(name)).flatMap(([name, motion]) => o.views.flatMap(v => o.us.map(u => ({ motion, u, yaw: v.yaw, pitch: v.pitch, zoom: o.zoom, title: `${name}  ${u ? '終わり' : '始め'}`, levels: {} })))),
+  };
+  const items = SHELF.filter(i => wanted(i.name));
   return {
     columns: o.columns ?? 6,
     cells: items.map(i => {
