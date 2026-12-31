@@ -1,0 +1,61 @@
+/* フォームを見る画面。上の6割が、体が動く舞台（form-body.tsx）。下は、縦に送って読む所（form-page.tsx）。
+   .form-light・.part の光・.way は、form-body.tsx が毎コマ動かす（transform と opacity だけ） */
+@layer components {
+  .form-page .page-body { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ---------- 舞台 ---------- */
+  .form-stage { position: relative; flex: none; display: flex; flex-direction: column; height: 61%; }
+  .form-stage > * { position: relative; }
+  /* 体のうしろの光。力を出すときに、少し明るくなる */
+  .form-light { position: absolute; inset: 4% -20% 0; pointer-events: none; opacity: .65; will-change: opacity; background: radial-gradient(46% 46% at 50% 50%, rgb(58 136 255 / .6), transparent); }
+  .form-canvas { position: absolute; inset: 0; opacity: 0; mask-image: linear-gradient(#000 86%, transparent); -webkit-mask-image: linear-gradient(#000 86%, transparent); }
+  .live .form-canvas { opacity: 1; transition: opacity .5s; }
+
+  .form-head { flex: none; pointer-events: none; padding: calc(12px + var(--safe-t)) 20px 0 56px; }
+  .form-head .title { font-size: 23px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
+  .form-head .long { font-size: 19px; line-height: 1.55; }
+  .form-head .near { font-size: 13px; color: var(--color-ice); }
+  /* 主に使う部位。力を出すときに、体と一緒に光る */
+  .form-head .part { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; margin-left: 17px; font-size: 15px; font-weight: 600; }
+  .form-head .part > i { position: absolute; width: 9px; height: 9px; margin: 7px 0 0 -17px; border-radius: 50%; background: var(--color-hot); }
+  .form-head .part i i { position: absolute; inset: -8px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 120 60 / .95), transparent); opacity: .4; will-change: opacity; }
+  .form-head .part small { font-size: 13px; font-weight: 400; color: var(--color-mist); }
+
+  .form-room { flex: 1; min-height: 0; margin: 4px 0 6px; pointer-events: none; }
+  .form-still { position: absolute; inset: 0; opacity: .5; animation: form-wait 2.4s ease-in-out infinite alternate; }
+  .live .form-still { opacity: 0; visibility: hidden; animation: none; transition: opacity .35s .15s, visibility 0s .5s; }
+  .lost .form-still { opacity: 1; animation: none; }
+  @keyframes form-wait { from { opacity: .28; } to { opacity: .6; } }
+  .form-hint { position: absolute; bottom: 72px; right: 20px; pointer-events: none; display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--color-ice); transition: opacity .5s; }
+  .form-hint.gone { opacity: 0; }
+  .form-hint.late { animation: form-late .5s 1.4s both; }
+  @keyframes form-late { from { opacity: 0; } }
+
+  /* ---------- 操作 ---------- */
+  .form-ctrl { flex: none; display: flex; align-items: center; gap: 16px; height: 64px; padding: 0 20px; }
+  .form-play { flex: none; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; border: 1px solid var(--color-rim); background: radial-gradient(circle at 50% 20%, rgb(96 166 255 / .42), rgb(20 72 170 / .3)); }
+  .form-slow { flex: none; min-height: 44px; border: 1px solid var(--color-rim); border-radius: 22px; font-size: 15px; transition: background-color .2s, transform .18s var(--ease-out); }
+  /* 始め ―●― 終わり。なぞると、その姿勢で止まる */
+  .form-rail { position: relative; flex: 1; height: 60px; touch-action: none; cursor: pointer; }
+  .form-rail .line { position: absolute; left: 8px; right: 8px; top: 22px; height: 2px; border-radius: 1px; background: rgb(170 212 255 / .35); }
+  .form-rail .way { position: absolute; left: 8px; right: 8px; top: 23px; will-change: transform; }
+  .form-rail .way i { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: #e2f0ff; box-shadow: 0 0 0 5px rgb(120 184 255 / .22), 0 0 16px rgb(120 184 255 / .7); }
+  .form-rail span { position: absolute; bottom: 2px; left: 0; font-size: 13px; color: var(--color-ice); }
+  .form-rail span + span { left: auto; right: 0; }
+  .form-rail:has(:focus-visible) { outline: 2px solid var(--color-ice); border-radius: 12px; }
+  .form-lost { flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 64px; padding: 0 20px; font-size: 14px; color: var(--color-ice); }
+  .form-lost .btn { flex: none; }
+
+  /* ---------- 読む所 ---------- */
+  .form-text { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 18px 20px calc(28px + var(--safe-b)); mask-image: linear-gradient(transparent, #000 18px); -webkit-mask-image: linear-gradient(transparent, #000 18px); }
+  /* 1回くり返すごとに、光が次のコツへ移る */
+  .form-cues li { position: relative; display: flex; align-items: baseline; gap: 14px; padding: 5px 0; font-size: 17px; font-weight: 600; line-height: 1.45; }
+  .form-cues li::before { content: ""; position: absolute; inset: -14px 0 -14px -20px; background: radial-gradient(78% 50% at 0 50%, rgb(70 145 255 / .5), transparent); opacity: 0; transition: opacity .6s; }
+  .form-cues li > * { position: relative; }
+  .form-cues b { flex: none; width: 20px; font-size: 32px; color: var(--color-ice); opacity: .6; transition: opacity .6s; }
+  .form-cues .on::before, .form-cues .on b { opacity: 1; }
+  .form-bad li { display: flex; align-items: center; gap: 14px; margin-top: 6px; font-size: 15px; color: #d5e8ff; }
+  .form-bad svg { width: 20px; color: var(--color-warn); }
+  .form-memo { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 22px; text-align: left; font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; }
+  .form-memo:active { transform: none; opacity: .6; }
+}
