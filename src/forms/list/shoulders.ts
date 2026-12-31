@@ -56,7 +56,7 @@ export const SHOULDERS: readonly FormSource[] = [
   },
   {
     id: 'face-pull', label: 'フェイスプル', aliases: ['ケーブルフェイスプル', 'ロープフェイスプル', 'フェースプル', 'フェイスプル（ロープ）', 'フェイスプル（ケーブル）'],
-    view: { yaw: 132, pitch: 10, zoom: 1 }, tempo: { out: 1.4, hold: 0.5, back: 1.8, rest: 0.3, work: 'out' },
+    view: { yaw: 124, pitch: 17, zoom: 1 }, tempo: { out: 1.4, hold: 0.5, back: 1.8, rest: 0.3, work: 'out' },
     light: { upper_back: { spot: 'trapMiddle' } },
     cues: ['ロープの両端を、耳の横へ引く', '肘は、肩の高さに保つ', '引きながら、親指を後ろへ向ける'],
     mistakes: ['肘が下がって、ロウになる', '体を後ろへ倒して引く'],
