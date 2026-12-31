@@ -104,7 +104,7 @@ function OverlayPage({ overlay: o, close }: { overlay: Overlay; close(): void })
     case 'exercises': return <ExercisesPage />;
     case 'exercise': return <ExercisePage id={o.id} />;
     case 'recap': return <RecapPage period={o.period} start={o.start} />;
-    case 'menu': return <MenuSheet part={o.part} onClose={close} />;
+    case 'menu': return <MenuSheet part={o.part} lead={o.with} onClose={close} />;
     case 'muscle': return <MuscleSheet muscle={o.muscle} onClose={close} />;
     case 'form': return <FormPage ex={o.ex} />;
   }

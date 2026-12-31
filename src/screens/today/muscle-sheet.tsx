@@ -9,7 +9,7 @@ import { closeOverlay, openOverlay } from '../../navigation.ts';
 import { GhostButton, Icon, PrimaryButton, Row, Sheet, useAppState, Water } from '../../react/index.ts';
 import { daysBetween, formatDaysAgo } from '../../stats.ts';
 import './today.css';
-import { bodyLoad, muscleExercises, setsText, sheetPart, timeWord } from './view.ts';
+import { bodyLoad, muscleExercises, setsText, sheetMenu, timeWord } from './view.ts';
 
 const HOUR_MS = 3600e3;
 
@@ -61,10 +61,12 @@ export function MuscleSheet({ muscle, onClose }: { muscle: Muscle; onClose(): vo
   const load = useMemo(() => bodyLoad(workouts, partsByName, 'week', now).rows.find(r => r.muscle === muscle), [workouts, partsByName, now, muscle]);
   const list = useMemo(() => muscleExercises(workouts, exerciseInfos, partsByName, muscle), [workouts, exerciseInfos, partsByName, muscle]);
 
-  const part = sheetPart(muscle, list, partsByName), [stage, when] = restText(rest, now), sets = week?.sets ?? 0;
+  const menu = sheetMenu(muscle, list, partsByName), [stage, when] = restText(rest, now), sets = week?.sets ?? 0;
   const Button = rest.hoursLeft > 0 ? GhostButton : PrimaryButton;
   return (
-    <Sheet open onClose={onClose} title={MUSCLE_LABEL[muscle]} footer={<Button onClick={() => { closeOverlay(); openOverlay({ kind: 'menu', part }); }}>{PART_LABEL[part]}でメニューを組む</Button>}>
+    <Sheet open onClose={onClose} title={MUSCLE_LABEL[muscle]} footer={menu
+      ? <Button onClick={() => { closeOverlay(); openOverlay({ kind: 'menu', ...menu }); }}>{PART_LABEL[menu.part]}でメニューを組む</Button>
+      : <GhostButton onClick={() => openOverlay({ kind: 'exercises' })}>種目の一覧を開く</GhostButton>}>
       <div className="flex items-center gap-5">
         <Tank r={rest} now={now} />
         <div className="min-w-0">

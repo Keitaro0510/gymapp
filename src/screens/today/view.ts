@@ -105,10 +105,14 @@ export function muscleExercises(workouts: readonly Workout[], exercises: readonl
   }).sort((a, b) => Number(b.main) - Number(a.main) || (b.last?.date.getTime() ?? 0) - (a.last?.date.getTime() ?? 0));
 }
 
-/** シートの「〇〇でメニューを組む」の部位。脊柱起立筋は、標準の種目では補助でしか使わず、背中で組んでも1つも入らない。主の種目がなければ、使う種目の部位にする（デッドリフトなら脚） */
-export function sheetPart(muscle: Muscle, list: readonly MuscleExercise[], partsByName: PartsByName): MenuPart {
-  const [top] = list, helper = muscle === 'erector' && top && !top.main ? partsByName.get(top.name)?.primary : null;
-  return partOf(helper ?? muscle);
+/**
+ * シートの「〇〇でメニューを組む」の部位と、必ず入れる種目。脊柱起立筋は、標準の種目では補助でしか使わず、ふつうに組むと1つも入らない。
+ * 使う種目の部位で組み（デッドリフトなら脚）、その種目を入れる。使う種目がなければ null
+ */
+export function sheetMenu(muscle: Muscle, list: readonly MuscleExercise[], partsByName: PartsByName): { part: MenuPart; with?: string } | null {
+  if (muscle !== 'erector') return { part: partOf(muscle) };
+  const [top] = list, primary = top && partsByName.get(top.name)?.primary;
+  return primary ? { part: partOf(primary), with: top.name } : null;
 }
 
 // ---------- 今週 ----------

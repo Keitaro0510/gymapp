@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_PARTS, MUSCLES } from '../src/muscles.ts';
 import { STILL } from '../src/avatar/still/data.ts';
-import { facing, muscleExercises, sheetPart } from '../src/screens/today/view.ts';
+import { facing, muscleExercises, sheetMenu } from '../src/screens/today/view.ts';
 import { bodySide } from '../src/screens/log/log-core.ts';
 import { sideOf } from '../src/screens/recap/scenes.ts';
 import { buildMenu } from '../src/coach/menu.ts';
 import { coachMessage } from '../src/coach/message.ts';
-import { mainParts, partStatuses } from '../src/coach/parts.ts';
+import { mainParts, partOf, partStatuses } from '../src/coach/parts.ts';
 import { detectPlateau } from '../src/coach/plateau.ts';
 import { muscleRecovery } from '../src/coach/recovery.ts';
 import { localReview, weekFacts } from '../src/coach/week-review.ts';
@@ -92,11 +92,26 @@ test('横ばいのとき、脊柱起立筋には「週10セット以上」とす
   }
 });
 
-test('脊柱起立筋のシートの「メニューを組む」は、その筋肉を使う種目が入る部位で組む', () => {
-  const part = (exercises, muscle = 'erector') => sheetPart(muscle, muscleExercises([], exercises, partsOf(exercises), muscle), partsOf(exercises));
+test('脊柱起立筋のシートの「メニューを組む」は、その筋肉を使う種目の部位で組み、その種目を必ず入れる', () => {
+  const menu = (exercises, muscle = 'erector') => sheetMenu(muscle, muscleExercises([], exercises, partsOf(exercises), muscle), partsOf(exercises));
   const usual = known('ラットプルダウン', 'デッドリフト', 'レッグプレス', 'ダンベルカール');
-  assert.equal(part(usual), 'legs', '標準のデッドリフトは、主が臀部');
-  assert.equal(part([...usual, BACK_EXT]), 'back', '主の種目があれば、背中');
-  assert.equal(part(known('ラットプルダウン')), 'back');
-  assert.equal(part(usual, 'forearm'), 'arms', 'ほかの部位は、今までどおり');
+  assert.deepEqual(menu(usual), { part: 'legs', with: 'デッドリフト' }, '標準のデッドリフトは、主が臀部');
+  assert.deepEqual(menu([...usual, BACK_EXT]), { part: 'back', with: 'バックエクステンション' }, '主の種目があれば、背中');
+  assert.equal(menu(known('ラットプルダウン')), null, '使う種目が1つもなければ、組んでも入らないので、ボタンを出さない');
+  for (const { id } of MUSCLES) if (id !== 'erector') assert.deepEqual(menu(usual, id), { part: partOf(id) }, `${id}: ほかの部位は、今までどおり`);
+});
+
+test('必ず入れる種目: どの時間でも先頭に入り、残りはいつもどおり。外した・別の部位を選んだら入らない', () => {
+  const exercises = known('デッドリフト', 'バーベルスクワット', 'レッグプレス', 'レッグカール', 'カーフレイズ', 'ラットプルダウン', 'ベンチプレス', 'ダンベルカール');
+  const often = ['バーベルスクワット', 'レッグプレス', 'レッグカール'], log = [3, 10, 17, 24].map(d => daysAgo(d, often.flatMap(ex => times(3, ex)))).concat(daysAgo(40, times(3, 'デッドリフト', 100, 5)));
+  const build = rest => buildMenu(menuInput({ exercises, workouts: log, target: 'legs', ...rest })), names = m => m.items.map(i => i.ex);
+  for (const minutes of [30, 45, 60, 90]) {
+    const usual = build({ minutes }), menu = build({ minutes, with: 'デッドリフト' });
+    assert.ok(!names(usual).includes('デッドリフト'), `${minutes}分: いつもの組み方では入らない`);
+    assert.equal(names(menu)[0], 'デッドリフト'); assert.ok(menu.items[0].sets >= 2);
+    assert.equal(names(menu)[1], names(usual)[0], `${minutes}分: 次からは、いつもの順`);
+    assert.equal(new Set(names(menu)).size, menu.items.length); assert.ok(menu.estMinutes <= minutes, `${minutes}分: ${menu.estMinutes}`);
+    assert.deepEqual(build({ minutes, with: 'デッドリフト', exclude: ['デッドリフト'] }), usual, '外したら、いつもの組み方');
+    assert.deepEqual(build({ minutes, with: 'デッドリフト', target: 'chest' }), build({ minutes, target: 'chest' }), 'ほかの部位には入れない');
+  }
 });
