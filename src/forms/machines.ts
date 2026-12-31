@@ -137,7 +137,7 @@ const FEET = feet({ width: 0.36, z: 0.43, out: 14 });
 /** チェストプレス。角度は肘の曲げ（from = 握りが胸の横、to = 前へ伸ばした所）。width = 始めの握りの間隔。握りは、足もとの軸で回る腕の先に付き、前へ行くほど少し寄る */
 export function chestPress({ from = 126, to = 12, width = 0.56 }: Range & { width?: number } = {}): Machine {
   const chair = bench({ back: 80, height: 0.41, length: 0.8, width: 0.32, bare: true, name: SEAT }), body = sitOn(chair), chest = torso(body).at(SPOT.barOnChest);
-  const go = norm([-0.1, 0, 1]), axis = cross(Y, go), r = 0.98, lean = 15; // lean = 始めに、腕が後ろへ倒れている角度
+  const go = norm([-0.1, 0, 1]), axis = cross(Y, go), r = 0.9, lean = 15; // lean = 始めに、腕が後ろへ倒れている角度
   const start: Vec3 = [width / 2, chest[1], chest[2] + 0.05], pivot = add(start, qRot(qAxis(axis, -lean), [0, -r, 0])), at = (deg: number): Vec3 => add(pivot, qRot(qAxis(axis, deg), [0, r, 0]));
   const arms = (deg: number): ArmReach => ({ grip: at(deg), thumb: scale(axis, -1), elbow: [1, -0.75, -0.7], wrist: 12 });
   const turnFor = (bend: number): number => find(-lean - 6, 40, deg => bend - armOf(body, arms(deg)).state.bend), a = turnFor(from), b = turnFor(to);
