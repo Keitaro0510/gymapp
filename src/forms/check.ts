@@ -175,7 +175,7 @@ export function checkMove(move: Move): string[] {
   const held = checkHands(book, samples);
   checkFeet(book, samples);
   const standing = checkSupport(book, samples, hangs(samples, held));
-  samples.forEach((s, i) => { checkContact(book, s, i, held); if (standing) checkBalance(book, s, i); });
+  samples.forEach((s, i) => { checkContact(book, s, i, held); if (standing) checkBalance(book, s, i, held); });
   checkFlow(book, samples);
   return book.lines();
 }
@@ -234,10 +234,12 @@ function checkHands(book: Notebook, samples: readonly Sample[]): Held {
     return grips;
   };
   const held = { L: hand('L'), R: hand('R') }, used = new Set(SIDES.flatMap(s => held[s].map(g => g?.name)));
+  for (const s of SIDES) { const other = held[s === 'L' ? 'R' : 'L'][0]?.name; if (other && BOTH_HANDS.test(other) && !held[s].some(Boolean)) book.say(`${WHO[s].of}手が、「${other}」を握っていない`); }
   for (const name of new Set(samples[0]!.pieces.filter(p => p.part.hold).map(p => p.name))) if (!used.has(name) && !samples.some(s => SIDES.some(k => s.rig.arm[k].miss * 100 > LIMIT.miss))) book.say(`「${name}」の握る所を、だれも握っていない`);
   return held;
 }
-const FREE = /バーベル|EZバー|ダンベル/;
+/** 自由な重り（体が重さを支える）・両手で握るもの */
+const FREE = /バーベル|EZバー|ダンベル/, BOTH_HANDS = /バー|ロープ|ローラー/;
 /** 動かない棒を握って、体を支えているか（ぶら下がる・腕で支える） */
 function hangs(samples: readonly Sample[], held: Held): boolean {
   return SIDES.some(side => {
@@ -254,6 +256,19 @@ const FLOOR_PIECE: Piece = { name: '床', index: 0, part: { shape: 'box', at: [0
 /** 点 p にいちばん近い、床か器具の面 */
 const under = (pieces: readonly Piece[], p: Vec3): { piece: Piece; gap: number } =>
   [FLOOR_PIECE, ...pieces.filter(x => !x.part.ghost)].map(piece => ({ piece, gap: distanceTo(piece.part, p) * 100 })).reduce((a, b) => (b.gap < a.gap ? b : a));
+/** 物に入った点 p が、dir の方へ外に出るまでの長さ（cm）。いちばん近い面までだと、薄い板では、厚みの半分までしか出ない */
+function wayOut(pieces: readonly Piece[], p: Vec3, dir: Vec3): number {
+  let d = 0;
+  for (let k = 0; k < 4; k++) { // 台の上のゴムなど、重なった部品も続けて抜ける
+    const o = addScaled(p, dir, d), { piece: { part }, gap } = under(pieces, o);
+    if (gap > -0.01) break;
+    const q = part.shape === 'box' ? qInv(part.q ?? IDENTITY) : IDENTITY, n = qRot(q, dir), at = part.shape === 'box' ? qRot(q, sub(o, part.at)) : o;
+    d += part.shape === 'box' ? Math.min(...([0, 1, 2] as const).filter(i => Math.abs(n[i]) > 1e-6).map(i => ((Math.sign(n[i]) * part.size[i]) / 2 - at[i]) / n[i])) : -gap / 100;
+  }
+  return d * 100;
+}
+/** 置いた足が乗っている物の名前（checkFeet で見るので、ほかの確かめからは除く） */
+const underFoot = ({ rig, pieces }: Sample, side: SideName): string[] => { const l = rig.leg[side]; return l.plant ? ['床', ...[l.heel, l.tip].map(p => under(pieces, p).piece.name)] : []; };
 /** 部品と一緒に動く座標で見た、点 p の位置（動く台に乗った足のずれを見る） */
 const onPart = (part: Part, p: Vec3): Vec3 => (part.shape === 'box' ? qRot(qInv(part.q ?? IDENTITY), sub(p, part.at)) : sub(p, part.from));
 
@@ -267,11 +282,11 @@ function checkFeet(book: Notebook, samples: readonly Sample[]): void {
       if (!l.plant) return;
       const { pieces } = samples[i]!, bad = { float: [] as [string, number, string][], sink: [] as [string, number, string][], move: [] as [string, number, string][] };
       for (const end of ends) {
-        const name = end === 'tip' ? 'つま先' : 'かかと', base = under(samples[first]!.pieces, legs[first]![end]).piece, { piece, gap } = under(pieces, l[end]);
+        const name = end === 'tip' ? 'つま先' : 'かかと', up = norm(l.plant.up ?? [0, 1, 0]), base = under(samples[first]!.pieces, legs[first]![end]).piece, { piece, gap } = under(pieces, l[end]);
         // 足の甲を台に乗せた足（ブルガリアンスクワットの後ろの足）は、足の裏が宙を向く。台は甲の側にあるので、touch で見る
-        if (gap > LIMIT.foot && under(pieces, addScaled(l[end], norm(l.plant!.up ?? [0, 1, 0]), 0.06)).gap < gap - 3) continue;
+        if (gap > LIMIT.foot && under(pieces, addScaled(l[end], up, 0.06)).gap < gap - 3) continue;
         if (gap > LIMIT.foot) bad.float.push([name, gap, piece.name]);
-        else if (-gap > LIMIT.foot) bad.sink.push([name, -gap, piece.name]);
+        else if (-gap > LIMIT.foot) bad.sink.push([name, wayOut(pieces, l[end], up), piece.name]);
         else {
           const plate = l.plant!.moving && base !== FLOOR_PIECE ? pieces.find(p => p.name === base.name && p.index === base.index) : undefined;
           const spot = plate ? onPart(plate.part, l[end]) : l[end], moved = dist(spot, start.get(end) ?? spot) * 100;
@@ -303,9 +318,9 @@ function checkSupport(book: Notebook, samples: readonly Sample[], hanging: boole
       }
     }
   });
-  const named = new Set(touch.map(t => t.gear)), grips = new Set(pieces.filter(p => p.part.hold).map(p => p.name)), cushions = new Set(pieces.filter(p => p.part.look === 'pad' && !p.part.ghost && !grips.has(p.name)).map(p => p.name));
+  const named = new Set([...touch.map(t => t.gear), ...SIDES.flatMap(s => underFoot(samples[0]!, s))]), grips = new Set(pieces.filter(p => p.part.hold).map(p => p.name)), cushions = new Set(pieces.filter(p => p.part.look === 'pad' && !p.part.ghost && !grips.has(p.name)).map(p => p.name));
   for (const name of cushions) if (!named.has(name)) book.say(`「${name}」に体が触れるはずなのに、touch に書かれていない`);
-  if (touch.length || cushions.size || hanging) return false;
+  if (touch.length || [...cushions].some(name => !named.has(name)) || hanging) return false;
   const lying = angles.trunk.lean < -30, feet = SIDES.some(s => rig.leg[s].plant), leaning = SIDES.some(s => rig.arm[s].close < 0.5 && under(pieces, rig.arm[s].grip).gap < 3);
   if (lying) book.say('体があおむけに倒れているのに、touch（体を支える床・ベンチなど）が書かれていない');
   else if (!feet) book.say('体を支えるものがない（足を置く・動かない棒を握る・touch を書く、のどれか）');
@@ -321,13 +336,13 @@ const MASS: readonly (readonly [number, JointName, JointName, number])[] = SIDES
 const BODY = 68, DENSITY = { steel: 7800, dark: 7800, plate: 2600, pad: 0, cable: 0 } as const;
 
 /** 自由な重りを持って（または何も持たずに）立っているとき、重心が足の裏の上にあるか */
-function checkBalance(book: Notebook, { rig, pieces }: Sample, i: number): void {
+function checkBalance(book: Notebook, { rig, pieces }: Sample, i: number, held: Held): void {
   const feet = SIDES.filter(s => rig.leg[s].plant);
   if (!feet.length) return;
   let mass = 0.504, sum = add(scale(rig.at('spine2', [0, 1.17, 0.005]), 0.4346), scale(rig.at('head', [0, 1.6, 0.012]), 0.0694));
   for (const [m, a, b, t] of MASS) { mass += m; sum = addScaled(sum, lerp(rig.pos(a), rig.pos(b), t), m); }
   let load = 0;
-  for (const { name, part } of pieces) if (FREE.test(name) && part.shape === 'rod') {
+  for (const { name, part } of pieces) if (FREE.test(name) && part.shape === 'rod' && SIDES.some(s => held[s][i]?.name === name)) {
     const m = Math.PI * part.r ** 2 * dist(part.from, part.to) * DENSITY[part.look];
     load += m; mass += m / BODY; sum = addScaled(sum, lerp(part.from, part.to, 0.5), m / BODY);
   }
@@ -360,10 +375,8 @@ function probes({ from, to, r }: Rod): [Vec3, number][] {
   return [from, to].flatMap(p => [[p, 0] as [Vec3, number], ...Array.from({ length: 12 }, (_, i): [Vec3, number] => [add(p, add(scale(u, r * Math.cos(i * 30 * DEG)), scale(v, r * Math.sin(i * 30 * DEG)))), 0])]);
 }
 
-function checkContact(book: Notebook, { rig, scene, pieces, balls }: Sample, i: number, held: Held): void {
-  // 置いた足が乗っている物は、checkFeet で見る
-  const stands = { L: [] as string[], R: [] as string[] };
-  for (const s of SIDES) if (rig.leg[s].plant) stands[s] = ['床', ...[rig.leg[s].heel, rig.leg[s].tip].map(p => under(pieces, p).piece.name)];
+function checkContact(book: Notebook, sample: Sample, i: number, held: Held): void {
+  const { scene, pieces, balls } = sample, stands = { L: underFoot(sample, 'L'), R: underFoot(sample, 'R') };
   const rests = new Set((scene.touch ?? []).map(t => t.gear)), touches = new Set((scene.touch ?? []).map(t => t.part + t.gear));
   for (const piece of [FLOOR_PIECE, ...pieces]) {
     const { name, part } = piece, { c, r: far } = bound(part), label = gearLabel(piece);
@@ -372,7 +385,7 @@ function checkContact(book: Notebook, { rig, scene, pieces, balls }: Sample, i: 
       if (piece === FLOOR_PIECE ? p[1] > r : dist(p, c) > far + r) continue;
       if (ball.part === 'hand' && held[ball.side as SideName][i]?.name === name) continue;
       if (ball.part === 'foot' && stands[ball.side as SideName].includes(name)) continue;
-      const deep = (r - distanceTo(part, p)) * 100, resting = part.look === 'pad' && rests.has(name) && (TRUNK.has(ball.part) || isRoot(ball) || ball.part === 'thigh' || touches.has(ball.part + name));
+      const deep = (r - distanceTo(part, p)) * 100, resting = part.look === 'pad' && rests.has(name) && (TRUNK.has(ball.part) || isRoot(ball) || ball.part === 'thigh' || ball.part === 'knee' || touches.has(ball.part + name));
       if (deep <= 0) continue;
       const who = labelOf(ball), limit = resting ? LIMIT.pad : SOFT.has(ball.part) ? LIMIT.soft : LIMIT.hard;
       // 胴と、左右の手に持つ器具は、器具の側で言う（「お尻が、左右のダンベルに」）
