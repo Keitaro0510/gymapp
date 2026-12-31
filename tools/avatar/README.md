@@ -1,4 +1,4 @@
-# 3Dの体（src/avatar/body.glb）の作り方
+# 3Dの体（src/avatar/body.glb・form-body.glb）の作り方
 
 アプリの3Dの体は、公開されている人体のデータから、ここにあるスクリプトで作る。アプリの動作やビルドには要らない（作り直すときだけ使う）。
 
@@ -10,7 +10,7 @@
 
 ## 必要なもの
 
-- Python 3.12 と `numpy scipy trimesh pymeshlab scikit-image networkx shapely rtree embreex matplotlib`
+- Python 3.12 と `numpy scipy trimesh pymeshlab scikit-image networkx shapely rtree embreex matplotlib`（フォーム用の体には `vtk` も）
 - Node と `@gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer`（アプリの依存には足さない。別のフォルダに入れる）
 
 ## 手順
@@ -31,6 +31,47 @@ cp "$W/body.glb" src/avatar/body.glb
 | `build.py` | 本体。詰め物（芯）づくり、広背筋の形、腹の張り直し、見える面だけを残す、三角形を減らす、筋の流れ・くぼみの暗さ |
 | `pack.mjs` | 1つの GLB にまとめて圧縮する |
 | `preview.html` | アプリの画面なしで体だけを確かめるページ。`npx vite` で `/tools/avatar/preview.html` を開く（公開するファイルには入らない） |
+
+## フォーム用の体（src/avatar/form-body.glb）
+
+種目のフォームの画面では、同じ体を、骨で曲げて動かす。`body.glb` とは別のデータで、腕と胴の間・左右の太ももの間が開いている（もとの皮ふは、どちらも付け根よりずっと下までくっついていて、曲げると膜やひだになる）。
+
+上の手順の `build.py` までを済ませてから（`$W` に `vox.npz` と `skin.npz` が残る）、続ける。
+
+```sh
+node "$T/poses.mjs" "$W/poses.json"                                          # 1. 代表の姿勢と、関節の位置の表
+python -I "$T/carve.py" "$T" "$W/obj" "$W"                                   # 2. わきと股を開いた皮ふ（1分くらい）
+python -I "$T/weights.py" "$T" "$W/obj" "$W"                                 # 3. 体のどこが、どの骨に付くか（数秒）
+python -I "$T/soft.py" "$T" "$W/obj" "$W"                                    # 4. 肩のお手本と、それに合わせた重み（4分くらい）
+python -I "$T/build.py" "$T" "$W/obj" "$T/bones.txt" "$W/form-mesh" "$W"     # 5. 筋肉・芯・皮ふを作り直し、重みを付ける（3分くらい）
+node "$T/pack.mjs" "$W/form-mesh" "$W/form-body.glb" --rig                   # 6. 量子化と圧縮
+cp "$W/form-body.glb" src/avatar/form-body.glb
+```
+
+| ファイル | すること |
+|---|---|
+| `poses.ts` | 体の曲がりを確かめる代表の姿勢。足すときはここ |
+| `poses.mjs` | 代表の姿勢と、腕をいろいろな向きへ動かした姿勢を、関節ごとの回転と移動の表にする（計算は、アプリと同じ `src/forms/rig.ts` と `src/avatar/skin.ts`） |
+| `carve.py` | 皮ふに切れ目を入れる。わきは、腕の側の筋肉と胴の側の筋肉のちょうど真ん中、股は正中。ふちの段は、なめらかにならす |
+| `weights.py` | 頂点の重み（1つの頂点に関節4つまで）。胴・肩甲骨・腕・脚の境は、体の中を骨から熱が広がるように解いて決める。関節のまわりは、骨の軸に沿って分ける |
+| `soft.py` | 肩のまわりだけ、重みを計算で合わせる。体の中を「弾むが、体積は保つ」素材とみなして、姿勢ごとの形（お手本）を作り、それにいちばん近くなる重みを解く |
+| `build.py`（作業フォルダも渡す） | 「皮ふの外まで、ほかの筋肉にさえぎられずに出られる面」を残す（姿勢が変わっても穴があかない）。くぼみの暗さは、代表の姿勢の平均。筋肉におおわれている芯に、印を付ける |
+
+- **関節の位置・補助の関節（`src/avatar/skin.ts`）を変えたら**、1 から 6 まで。`poses.ts` に姿勢を足しただけなら、4 から（肩を大きく動かす姿勢でなければ、5 から）でよい
+- **重みの式（`weights.py`）だけを変えたら**、`python -I "$T/weights.py" "$T" "$W/obj" "$W" "$W/form-mesh"` で重みだけを付け直して、6 へ
+
+### 確かめ方
+
+```sh
+node tools/avatar/bend.mjs 出力.png                                              # 全部の姿勢 × 3つの向きを1枚に
+node tools/avatar/bend.mjs 出力.png '{"poses":["squat"],"yaws":[0,90,180]}'       # 姿勢と向きを選ぶ
+node tools/avatar/bend.mjs 出力.png '{"shots":[{"pose":"side","yaw":30,"distance":1.2,"target":[0.15,1.35,0]}],"width":600,"height":600,"columns":1}'   # 寄る
+```
+
+- `distance`（m）は小さいほど寄る。`"rod":[高さ, 前後]` で、太さ 28mm の棒を渡して、握りを見る
+- `npx vite` で `/tools/avatar/bend.html?pose=squat` を開くと、指で回して見られる
+- 直す前と後は、同じ指定の画像を並べて比べる。体の高さが 400〜500px（アプリの大きさ）で気にならなければよい
+- 数の決まり（大きさ・関節の番号・左右の対称・裏返らないこと）は `tests/avatar-skin.test.mjs`
 
 ## 静止画の体（src/avatar/still/）
 
@@ -57,3 +98,8 @@ node tools/avatar/still.mjs
 - `_REG`: 部位1の番号・部位2の番号・筋肉の番号。番号は `src/muscles.ts` の `MUSCLES` の並び（0から13）
 - `_WGT`: 部位1の重み・部位2の重み・肉づき・くぼみの暗さ
 - `_FIB`: 筋の横方向の位置・縦方向の位置（筋肉だけ）
+- `form-body.glb` だけにあるもの（使うのは `src/avatar/skin.ts` の `bend`）:
+  - `_JNT`: 付いている関節4つの番号。並びは `skin.ts` の `BONES`（真ん中・右・左の順。データは右半身だけなので、左の番号は出てこない）
+  - `_BON`: その重み4つ（合計1）
+  - `_GRT`・`_GRB`: 面に沿った2つの向きの、重みの変わり方。曲げたあとの面の向き（法線）を、正しく計算するため。値は平方根で入っていて、`2乗 × GRAD`（1m あたり）に戻す
+  - `core` の `_REG` の3つ目: 筋肉におおわれている度合い（0〜255）。おおわれている芯は、奥行きだけ奥に描く（大きく曲げた所で、筋肉の上に突き出ないように）

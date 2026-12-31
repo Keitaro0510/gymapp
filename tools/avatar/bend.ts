@@ -1,4 +1,5 @@
 // 確かめ用のページの中身。window.sheet() で、姿勢 × 向きを1枚に並べた絵を作る（bend.mjs が使う）
+import { CylinderGeometry, Mesh, MeshStandardMaterial } from 'three';
 import { createFormStage } from '../../src/avatar/form-stage.ts';
 import type { FormStage } from '../../src/avatar/form-stage.ts';
 import { makeFrame, restFrame, solve } from '../../src/forms/rig.ts';
@@ -18,9 +19,12 @@ function middle({ p }: RigFrame): Vec3 {
   const all = [...at, ...feet], mid = (k: number) => (Math.min(...all.map(a => a[k]!)) + Math.max(...all.map(a => a[k]!))) / 2;
   return [0, mid(1), mid(2)];
 }
+/** 握りを確かめるときの、太さ 28mm の棒 */
+const rod = new Mesh(new CylinderGeometry(0.014, 0.014, 1.6, 24), new MeshStandardMaterial({ color: 0xc9d6e8, metalness: 0.4, roughness: 0.4 }));
+rod.rotation.z = Math.PI / 2;
 const paint = () => new Promise<void>(done => requestAnimationFrame(() => done()));
 
-export interface Shot { pose: string; yaw: number; pitch?: number; distance?: number; target?: Vec3; frame?: RigFrame }
+export interface Shot { pose: string; yaw: number; pitch?: number; distance?: number; target?: Vec3; frame?: RigFrame; /** 左右に渡した棒の、高さ y と前後 z */ rod?: [number, number] }
 async function sheet(shots: Shot[], o: { width: number; height: number; columns: number; levels?: Partial<Record<Muscle, number>>; back?: string }): Promise<string> {
   box.style.cssText = `width:${o.width}px;height:${o.height}px`; stage.resize();
   const rows = Math.ceil(shots.length / o.columns), c = document.createElement('canvas'), g = c.getContext('2d')!;
@@ -28,6 +32,7 @@ async function sheet(shots: Shot[], o: { width: number; height: number; columns:
   stage.setLevels(o.levels ?? {}); g.font = '13px -apple-system'; g.fillStyle = '#cfe4ff';
   for (const [i, s] of shots.entries()) {
     const f = s.frame ?? frameOf(s.pose);
+    if (s.rod) { rod.position.set(0, ...s.rod); stage.props.add(rod); } else rod.removeFromParent();
     stage.setFrame(f); stage.setCamera({ yaw: s.yaw, pitch: s.pitch ?? 8, distance: (s.distance ?? 5.9) * Math.max(1, o.height / o.width), target: s.target ?? middle(f) }, true);
     await paint();
     const x = (i % o.columns) * o.width, y = Math.floor(i / o.columns) * o.height;

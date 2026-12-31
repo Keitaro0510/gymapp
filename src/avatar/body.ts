@@ -297,6 +297,11 @@ void main() {
 #ifdef SKINNED
   float crease = vOpen * smoothstep(-0.35, -0.05, dot(n, v));   // しわの奥や、裏返った所の縁の光は、まぶしい線になるので弱める
   rim *= 0.2 + 0.8 * crease; wide *= 0.35 + 0.65 * crease;
+  // 手前や奥へのびる腕や脚は、面の全体が縁のように光ってしまう。縁までの、画面の上での遠さ（m）を見積もり、遠ければ弱める
+  float flat_ = dot(n, v), px = max(abs(dFdx(vP.x / vP.z)), 1e-6) * -vP.z;
+  float fall = -dot(vec2(dFdx(flat_), dFdy(flat_)), normalize(n.xy + 1e-5)) / px;
+  float near = 1.0 - smoothstep(0.015, 0.06, max(flat_, 0.0) / max(fall, 1e-3));
+  rim *= 0.35 + 0.65 * near; wide *= 0.35 + 0.65 * near;
 #endif
   // スタジオの細長い照明が映り込んだような、やわらかい光沢
   vec3 r = reflect(-v, n);

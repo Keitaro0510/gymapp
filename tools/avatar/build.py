@@ -200,7 +200,7 @@ def resheet(m):
     w.remove_unreferenced_vertices(); return w
 parts['FJ1452'] = resheet(parts['FJ1452']); parts.pop('FJ1448', None); log('abs sheet', len(parts['FJ1452'].faces))
 if FORM:   # ここから先は、わきと股を開いた皮ふ（carve.py）で作る
-    from weights import Weights, matrices
+    from weights import Weights, graph, matrices
     z_ = np.load(FORM + '/form.npz'); skin = trimesh.Trimesh(z_['V'], z_['T'], process=False); Fskin = z_['F']; W = Weights(OBJ, FORM)
 else: np.savez(os.path.join(OUT, '..', 'skin.npz'), V=skin.vertices, T=skin.faces, LV=lat.vertices, LT=lat.faces)   # carve.py が使う
 
@@ -290,6 +290,24 @@ def cull(m, s, need, ring, frag, hole=30):   # s: 面の見えた回数
     cc = [c for c in trimesh.graph.connected_components(q.face_adjacency, nodes=np.arange(len(q.faces))) if len(c) >= frag and ar[c].sum() > max(70.0, 0.03 * tot)]
     if not cc: return None
     mk = np.zeros(len(q.faces), bool); mk[np.concatenate(cc)] = True; q.update_faces(mk); q.remove_unreferenced_vertices(); return q
+def trim(m, s, level=0.3):   # フォーム用の cull。s を面に沿ってならし、等高線で三角形を切る（面ごとに残すか決めると、縁が階段になり、曲げたときに目立つ）
+    f = m.faces; v = np.asarray(m.vertices); n = len(v); a = np.repeat(m.area_faces, 3); W_ = graph(*m.edges_unique.T, n); deg = np.asarray(W_.sum(1)).ravel()
+    x = np.bincount(f.ravel(), a * np.repeat(np.clip(s / 5, 0, 1), 3), n) / np.bincount(f.ravel(), a, n)
+    for _ in range(4): x = 0.5 * x + 0.5 * (W_ @ x) / deg
+    x -= level; _, g = sp.csgraph.connected_components(W_.multiply((x < 0)[:, None]).multiply((x < 0)[None]), directed=False)
+    x[(x < 0) & (np.bincount(g)[g] < 12)] = 1e-3   # 小さな穴は、ふさぐ
+    t = x[f] >= 0; k = t.sum(1); r = np.arange(len(f)); i = np.where(k == 1, t.argmax(1), (~t).argmax(1)); a, b, c = (f[r, (i + j) % 3] for j in range(3)); m1, m2 = k == 1, k == 2; cut = m1 | m2
+    e = np.sort(np.r_[np.c_[a, b][cut], np.c_[a, c][cut]], 1); e, inv = np.unique(e, axis=0, return_inverse=True); inv = inv.ravel() + n; ab, ac = -np.ones((2, len(f)), int); ab[cut], ac[cut] = np.split(inv, 2)
+    u = (x[e[:, 0]] / (x[e[:, 0]] - x[e[:, 1]]))[:, None]; v = np.vstack([v, v[e[:, 0]] * (1 - u) + v[e[:, 1]] * u])
+    q = trimesh.Trimesh(v, np.vstack([f[k == 3], np.c_[a, ab, ac][m1], np.c_[ab, b, c][m2], np.c_[ab, c, ac][m2]]), process=False)
+    if len(q.faces) == 0: return None
+    q.update_faces(q.nondegenerate_faces()); ar = q.area_faces; mk = np.zeros(len(q.faces), bool)
+    for c in trimesh.graph.connected_components(q.face_adjacency, nodes=np.arange(len(q.faces))): mk[c] = len(c) >= 6 and ar[c].sum() > max(70.0, 0.03 * ar.sum())
+    if not mk.any(): return None
+    q.update_faces(mk); q.remove_unreferenced_vertices(); return lift(smooth_border(q, 4))
+def lift(m, gap=1.2):   # 芯のすぐ下にもぐる頂点を、芯の上へ出す（ほとんど重なる2つの面がまざって、縁がぎざぎざに見えるのを防ぐ）
+    v = np.array(m.vertices); i = near_core.query(v)[1]; n = core_n[i]; h_ = ((v - core.vertices[i]) * n).sum(1); b = (h_ > -8) & (h_ < gap); v[b] += n[b] * (gap - h_[b])[:, None]; m.vertices = v; return m
+if FORM: near_core = cKDTree(core.vertices); core_n = np.asarray(core.vertex_normals)
 def snap(m):   # 正中の縁の頂点を、ぴったり x=0 にそろえる（左右の継ぎ目を消す）
     e = np.sort(m.edges, 1); u_, c_ = np.unique(e, axis=0, return_counts=True); b = np.unique(u_[c_ == 1]); v = np.array(m.vertices)
     b = b[np.abs(v[b, 0]) < 3.0]; v[b, 0] = 0; m.vertices = v; return m
@@ -299,7 +317,7 @@ class Fine:   # 細かい元メッシュの法線を、まわりの平均で写�
         d, i = self.t.query(v, k=k); w = np.exp(-(d / sig) ** 2)[..., None] + 1e-6; n = (self.n[i] * w).sum(1); return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9)
 
 # ---------- 簡略化してから、見えない面を捨てる ----------
-N_MUS, N_CORE, N_SKIN = 46000, 11500, 16500
+N_MUS, N_CORE, N_SKIN = 44000 if FORM else 46000, 11500, 16500
 fine = {}; vis_area = {}
 for k, m in full.items():
     m.merge_vertices(digits_vertex=2); m.update_faces(m.nondegenerate_faces()); m.remove_unreferenced_vertices()
@@ -321,8 +339,7 @@ def tuck(m):   # 簡略化で皮ふの外へ飛び出した頂点（とげ）を
 def run(scale):
     out = {}; ms = {k: decimate(full[k], max(120, full[k].area * wt[k] * scale), 1.0) for k in vis_area}
     for (k, q), s_ in zip(ms.items(), seen(ms.values(), [decimate(core, 12000)])):
-        q = cull(q, s_, 2, 1, 6)
-        if q is not None and FORM: smooth_border(q)   # 曲げると、筋肉の縁が見える
+        q = trim(q, s_) if FORM else cull(q, s_, 2, 1, 6)
         if q is not None and len(q.faces) > 12: out[k] = snap(tuck(q))
     return out
 scale = N_MUS / (sum(vis_area[k] * wt[k] for k in vis_area) * 1.35)
@@ -509,7 +526,7 @@ o, d = nearest2(V, None); z = np.zeros(len(V)); cover = z
 if FORM:   # 筋肉にすっかりおおわれている所ほど 255。曲げたときに筋肉の上へ突き出ないように、描くとき、奥行きを下げる（src/avatar/body.ts）
     sc = trimesh.util.concatenate([q['m'] for q in M]); sc = RayMeshIntersector(trimesh.util.concatenate([sc, mirrored(sc)])); out = np.zeros(len(V), bool)
     for d_ in dirs_n(90): i = np.where(N @ d_ > 0.3)[0]; out[i[~sc.intersects_any(V[i] + N[i] * 0.3, np.broadcast_to(d_, (len(i), 3)))]] = True
-    cover = 255 * smoothstep(4, 24, cKDTree(V[out]).query(V)[0])
+    cover = 255 * smoothstep(1, 12, cKDTree(V[out]).query(V)[0])
 pack('core', V, N, core_d.faces, o[:, 0], o[:, 1], cover, np.exp(-(d[:, 0] / 13.0) ** 2) * 0.8, np.exp(-(d[:, 1] / 13.0) ** 2) * 0.5, z, shade(V, N), z, z)
 V, N = np.asarray(sk_d.vertices), fine_skin(np.asarray(sk_d.vertices), 3.5)
 N[np.abs(V[:, 0]) < 0.01, 0] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)

@@ -41,8 +41,8 @@ const FINGERS: readonly { name: 'idx' | 'mid' | 'rng' | 'lit'; at: readonly [Vec
 ];
 /** 親指の、真ん中と先の関節。axis は曲げの軸（W。左手）、bend は fingB の曲げの何倍か。付け根は、RigFrame の thumb のまま */
 const THUMB: readonly { name: 'thuB' | 'thuC'; at: Vec3; axis: Vec3; bend: number }[] = [
-  { name: 'thuB', at: [0.3039, 0.8425, 0.0697], axis: [-0.918, -0.295, 0.263], bend: 0.51 },
-  { name: 'thuC', at: [0.3151, 0.819, 0.0828], axis: [0.351, -0.266, -0.898], bend: 0.58 },
+  { name: 'thuB', at: [0.3039, 0.8425, 0.0697], axis: [-0.919, -0.378, 0.115], bend: 0.57 },
+  { name: 'thuC', at: [0.3151, 0.819, 0.0828], axis: [0.7, -0.091, -0.708], bend: 0.76 },
 ];
 const digits = new Map<string, Vec3>([...FINGERS.flatMap(f => f.at.map((at, i) => [f.name + 'ABC'[i]!, at] as const)), ...THUMB.map(t => [t.name, t.at] as const)]);
 /** それぞれの関節の、休めの姿勢での位置（W） */
