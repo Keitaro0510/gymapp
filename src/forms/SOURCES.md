@@ -71,3 +71,7 @@
 ### レッグレイズ
 - https://health.clevelandclinic.org/how-to-do-leg-lifts/ … 大きな病院の解説。床にあおむけで、頭からお尻までを床に付け、腰にすき間を作らない。両脚をそろえてできるだけ伸ばし、体が L の字になるまで上げ、床の7〜10cm くらい上までゆっくり下ろす
 - https://smartlog.jp/73837 … 「レッグレイズ」は床にあおむけの形を指し、ぶら下がる形は「ハンギングレッグレイズ」と呼び分ける。手で体を支え、膝を少しだけ曲げて、脚を真上まで上げる
+
+### アブローラー
+- https://www.stmarys.ac.uk/document-library/pdfs/emg-of-trunk-exercises-and-implications.pdf … 腹の種目を比べた大学の研究（Youdas ら 2008）。四つんばいから、肘を伸ばしたまま、前腕が床に付きそうになるまで、まっすぐ前へ転がす。背骨と骨盤は、自然な形のまま
+- https://www.scielo.br/j/medical/a/BK4tJ3s4p95tKh86MKPTy4P/?lang=en … 大学の研究。膝を床に付け、腕を伸ばしたまま、腕と胴の角度 90度・150度などの形を比べた。遠くへ伸びるほどお腹の力が大きく、150度で最大

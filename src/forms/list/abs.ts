@@ -16,4 +16,11 @@ export const ABS: readonly FormSource[] = [
     mistakes: ['腰が床から浮いて、反る', '反動をつけて、振り上げる'],
     load: () => import('../moves/leg-raise.ts'),
   },
+  {
+    id: 'ab-wheel', label: 'アブローラー', aliases: ['腹筋ローラー', 'アブホイール', '膝コロ', 'アブローラー（膝つき）', 'アブローラー（膝コロ）', '腹筋ローラー（膝つき）', 'アブホイールロールアウト'],
+    view: { yaw: 65, pitch: 12, zoom: 1 }, tempo: { out: 2.2, hold: 0.3, back: 1.6, rest: 0.5, work: 'back' },
+    cues: ['お腹に力を入れ、背中を少し丸める', '腰を反らさず、行ける所まで', '腕ではなく、お腹で引き戻す'],
+    mistakes: ['腰が落ちて、反る', '戻るとき、お尻が先に引ける'],
+    load: () => import('../moves/ab-wheel.ts'),
+  },
 ];
