@@ -30,4 +30,11 @@ export const BACK: readonly FormSource[] = [
     mistakes: ['脚を振って、反動で上がる', '下で、腕を伸ばしきらない'],
     load: () => import('../moves/pull-up.ts'),
   },
+  {
+    id: 'bent-over-row', label: 'ベントオーバーロウ', aliases: ['ベントオーバーローイング', 'バーベルロウ', 'バーベルローイング', 'バーベルベントオーバーロウ', 'ベントロウ'],
+    view: { yaw: 62, pitch: 11, zoom: 1 }, tempo: { out: 1.3, hold: 0.4, back: 1.8, rest: 0.4, work: 'out' },
+    cues: ['背中を平らにし、胴を動かさない', '肘を、天井の方へ引き上げる', 'バーは、おへその上に当てる'],
+    mistakes: ['体を起こして、反動で引く', '背中が丸まる'],
+    load: () => import('../moves/bent-over-row.ts'),
+  },
 ];

@@ -28,6 +28,10 @@
 - https://www.acefitness.org/resources/everyone/exercise-library/191/pull-ups/ … 手のひらを前へ向け、親指も回して握る。脚を後ろで組み、お腹を締める。肩を下げてから、肘を体の横に沿って真下へ引き下ろす。あごが棒の高さに来るまで。体は振らず、腕が伸びきるまで戻る
 - https://www.nasm.org/resource-center/exercise-library/pull-up … 手は肩幅より少し広く。先に肩甲骨を下げ、寄せながら肘を下へ。あごが棒を越えるまで。間違いは、反動を使う・途中までしか動かない
 
+### ベントオーバーロウ
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-1 … 順手で、手は肩幅より広く。足は肩幅、膝は軽く曲げる。お尻から倒れて、背骨は自然なまま。胸の下〜おなかの上へ引く。胴の角度と膝の角度は、動く間変えない
+- https://www.unmc.edu/cfhl/_documents/barbell_row_transcript.txt … 胴を前へ 40〜60 度に倒し、背中は平ら。手は肩のすぐ外。肘を後ろへ引いて、おなかの上のほうに触れるまで。胸を上下させない。目は少し前の床。腕が伸びきるまで下ろす
+
 ## 脚
 
 ### バーベルスクワット
