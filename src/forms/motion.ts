@@ -5,10 +5,9 @@ import type { Muscle } from '../muscles.ts';
 import type { RigFrame, Vec3 } from './skeleton.ts';
 import type { FormInfo, FormTempo } from './types.ts';
 import type { BodyPart } from './shape.ts';
-import { handPoint } from './shape.ts';
 import { FLOOR, dumbbell } from './gear.ts';
 import type { Gear, Surface } from './gear.ts';
-import { add, addScaled, clamp, dot, lerp, norm, qAxis, qRot, scale, sub, DEG } from './math.ts';
+import { add, addScaled, clamp, dot, lerp, norm, scale, sub, DEG } from './math.ts';
 import { ankleOf, armOf, legLength, pinTorso, solve, torso, MAX_STRETCH, SIZE } from './rig.ts';
 import type { Arm, ArmReach, ArmState, ArmSwing, Blades, LegPlant, LegSwing, Pose, Rig, SideName, TorsoSpec } from './rig.ts';
 
@@ -98,14 +97,12 @@ function curve(u: number, p: readonly (readonly [number, number])[]): number {
   const m0 = limit(slope(i)), m1 = limit(slope(i + 1));
   return a * (1 + 2 * t) * (1 - t) ** 2 + m0 * w * t * (1 - t) ** 2 + b * t * t * (3 - 2 * t) + m1 * w * t * t * (t - 1);
 }
-/** 円の弧の上の点。center のまわりに、start を axis のまわりに deg 度回した所（axis の右ねじの向きが＋） */
-export const arc = (center: Vec3, start: Vec3, axis: Vec3, deg: number): Vec3 => add(center, qRot(qAxis(axis, deg), sub(start, center)));
-/** 横から見た角度で決めた向き（x = 0 の面）。0 = 真下、90 = 前、180 = 真上、−90 = 後ろ。out で外へ開く（度） */
+/** 横から見た角度で決めた、床に対する向き（x = 0 の面）。0 = 真下、90 = 前、180 = 真上、−90 = 後ろ。out で外へ開く（度） */
 export function aim(deg: number, out = 0): Vec3 {
   const c = Math.cos(out * DEG);
   return [Math.sin(out * DEG), -Math.cos(deg * DEG) * c, Math.sin(deg * DEG) * c];
 }
-/** 体の横へ上げた向き。deg = 上げた角度（0 = 真下、90 = 肩の高さ、180 = 真上）、front = 真横から前へ寄せる角度（肩甲骨の面は 20〜30） */
+/** 体の横へ上げた、床に対する向き。deg = 上げた角度（0 = 真下、90 = 床と平行、180 = 真上）、front = 真横から前へ寄せる角度（肩甲骨の面は 20〜30） */
 export function aside(deg: number, front = 0): Vec3 {
   const s = Math.sin(deg * DEG);
   return [s * Math.cos(front * DEG), -Math.cos(deg * DEG), s * Math.sin(front * DEG)];
@@ -133,8 +130,6 @@ export const SPOT = {
   barOnBelly: [0, 1.12, 0.152] as Vec3,
   /** 足の付け根の前（ヒップスラストのバー。骨盤に付く）の、バーの真ん中 */
   barOnHips: [0, 0.945, 0.128] as Vec3,
-  /** 額（スカルクラッシャー。頭に付く） */
-  forehead: [0, 1.66, 0.1] as Vec3,
   /** 肩甲骨の下の端のあたりの、背中の皮ふ（ヒップスラストで、ベンチの角に当たる所。胸に付く） */
   bladeTips: [0, 1.27, -0.114] as Vec3,
 } as const;
@@ -208,7 +203,7 @@ const shapeOf = (o: TorsoShape): TorsoShape => {
 /** 皮ふがクッションに沈む分 */
 const SINK = 0.006;
 /** 座ったときの、股関節から座面までの高さ（お尻の下の厚み。やわらかいクッションに、皮ふが 2〜3cm 沈む） */
-export const SEAT_HEIGHT = 0.12;
+const SEAT_HEIGHT = 0.12;
 const BUTT: Vec3 = [0, 0.905, -0.121], BLADE: Vec3 = [0, 1.345, -0.124], BELLY: Vec3 = [0, 0.96, 0.12], RIBS: Vec3 = [0, 1.275, 0.146];
 
 export interface LieOptions extends TorsoShape {
@@ -315,5 +310,3 @@ export const barOf = (t: TorsoSpec, swing: ArmSwing, blades: Blades = {}): Vec3 
 
 /** 両手のダンベル（解いた手の位置に、そのまま持たせる）。gear: rig => dumbbells(rig) のように使う */
 export const dumbbells = (rig: Rig): Gear[] => [dumbbell(rig.arm.L.grip, rig.arm.L.thumb, '左のダンベル'), dumbbell(rig.arm.R.grip, rig.arm.R.thumb, '右のダンベル')];
-/** 手のひらの座標（指の方 a・親指の側 c・手のひらの面の方 p）。手に付く器具の置き場所を決めるとき用 */
-export { handPoint };
