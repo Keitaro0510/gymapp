@@ -3,6 +3,7 @@
 //   node tools/forms/sheet.mjs bench-press                     # 3つの向き × u = 0, 0.5, 1
 //   node tools/forms/sheet.mjs squat --us=0,0.25,0.5,0.75,1    # 細かく
 //   node tools/forms/sheet.mjs squat --views=90,45/20          # 向き（yaw/pitch）を選ぶ
+//   node tools/forms/sheet.mjs squat --look=handL --zoom=4     # 手・足などを大きく（src/forms/skeleton.ts の関節の名前）
 //   node tools/forms/sheet.mjs squat --blind                   # 名前を伏せる
 //   node tools/forms/sheet.mjs --poses                         # 骨組みを確かめる姿勢
 //   --out=フォルダ（省くと、一時フォルダの forms-sheet）  --size=360x420（1こまの大きさ）  --zoom=1.5
@@ -25,7 +26,7 @@ try {
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/404/.test(m.text())) errors.push(m.text().slice(0, 300)); });
   await page.goto(tools.url('../forms/page.html'));
   await page.waitForFunction(() => 'renderSheet' in window, null, { timeout: 30_000 }).catch(e => { throw new Error([...errors, e.message].join('\n')); });
-  const png = await page.evaluate(o => window.renderSheet(o), { ids, us: (opt.us ?? '0,0.5,1').split(',').map(Number), views, poses: Boolean(opt.poses), blind: Boolean(opt.blind), zoom: Number(opt.zoom ?? 1), w, h, ...(opt.columns ? { columns: Number(opt.columns) } : {}) });
+  const png = await page.evaluate(o => window.renderSheet(o), { ids, us: (opt.us ?? '0,0.5,1').split(',').map(Number), views, poses: Boolean(opt.poses), blind: Boolean(opt.blind), zoom: Number(opt.zoom ?? 1), look: opt.look, w, h, ...(opt.columns ? { columns: Number(opt.columns) } : {}) });
   const file = join(out, `${opt.name ?? (opt.poses ? 'poses' : ids.join('_'))}.png`);
   writeFileSync(file, Buffer.from(png.split(',')[1], 'base64'));
   console.log(file);

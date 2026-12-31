@@ -5,10 +5,11 @@ import { loadMove } from '../../src/forms/index.ts';
 import { glow, poseAt } from '../../src/forms/motion.ts';
 import type { Motion } from '../../src/forms/motion.ts';
 import { createProps } from '../../src/forms/props.ts';
+import type { JointName } from '../../src/forms/skeleton.ts';
 import { POSES } from './poses.ts';
 
 interface Cell { motion: Motion; u: number; yaw: number; pitch: number; zoom: number; title: string; levels: ReturnType<typeof glow> }
-export interface SheetOptions { ids: string[]; us: number[]; views: { yaw: number; pitch: number; label: string }[]; poses: boolean; blind: boolean; zoom: number; w: number; h: number; columns?: number }
+export interface SheetOptions { ids: string[]; us: number[]; views: { yaw: number; pitch: number; label: string }[]; poses: boolean; blind: boolean; zoom: number; look?: JointName; w: number; h: number; columns?: number }
 
 async function cellsOf(o: SheetOptions): Promise<{ cells: Cell[]; columns: number }> {
   if (o.poses) {
@@ -19,8 +20,8 @@ async function cellsOf(o: SheetOptions): Promise<{ cells: Cell[]; columns: numbe
   for (const id of o.ids) {
     const { info, at } = await loadMove(id);
     for (const v of o.views) for (const u of o.us) {
-      const view = v.label === '見本の向き' ? info.view : v;
-      cells.push({ motion: at, u, yaw: view.yaw, pitch: view.pitch, zoom: o.zoom, title: o.blind ? `u=${u}` : `${info.label}  ${v.label}  u=${u}`, levels: glow(info, 1) });
+      const view = v.label === '見本の向き' ? info.view : { ...v, zoom: 1 };
+      cells.push({ motion: at, u, yaw: view.yaw, pitch: view.pitch, zoom: view.zoom * o.zoom, title: o.blind ? `u=${u}` : `${info.label}  ${v.label}  u=${u}`, levels: glow(info, 1) });
     }
   }
   return { cells, columns: o.columns ?? o.us.length };
@@ -38,7 +39,8 @@ async function render(o: SheetOptions): Promise<string> {
   for (const [i, cell] of cells.entries()) {
     const { rig, gear } = poseAt(cell.motion, cell.u), x = (i % columns) * o.w, row = Math.floor(i / columns), y = row * o.h;
     stage.setFrame(rig.frame); stage.setLevels(cell.levels); props.update(gear);
-    stage.setCamera(frameMove(cell.motion, cell, o.w / o.h), true);
+    const camera = frameMove(cell.motion, cell, o.w / o.h);
+    stage.setCamera(o.look ? { ...camera, target: rig.pos(o.look) } : camera, true);
     await new Promise(done => requestAnimationFrame(done)); // 体は、この前に描かれている（先に登録した順）
     g.fillStyle = (row + (i % columns)) % 2 ? '#0c2f70' : '#0a2960'; g.fillRect(x, y, o.w, o.h);
     g.drawImage(box.querySelector('canvas')!, x, y, o.w, o.h);

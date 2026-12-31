@@ -20,7 +20,7 @@ export const POSES: Record<string, () => Scene> = {
   '肘90・縦': arm([0.1, -1, 0], 90, [0, 0, 1], 90),
   '肘90・手のひら下': arm([0.1, -1, 0], 90, [0, 0, 1], 175),
   '握る（ダンベル）': () => ({ ...up, arms: armsDown({ out: 12 }), gear: dumbbells }),
-  '寝て腕を上へ': () => { const t = lieOn(flat, { neck: -4 }); return { ...t, legs: feet({ width: 0.56, z: 0.38, out: 25 }), arms: hold([0, t.hips[1] + 0.6, t.hips[2] - 0.47], { width: 0.72, elbow: [1, -0.4, 0.4], wrist: 15 }), gear: [flat, barbell([0, t.hips[1] + 0.6, t.hips[2] - 0.47])] }; },
+  '寝て腕を上へ': () => { const t = lieOn(flat.back, { neck: -4 }); return { ...t, legs: feet({ width: 0.56, z: 0.38, out: 25 }), arms: hold([0, t.hips[1] + 0.6, t.hips[2] - 0.47], { width: 0.72, elbow: [1, -0.4, 0.4], wrist: 15 }), gear: [flat, barbell([0, t.hips[1] + 0.6, t.hips[2] - 0.47])] }; },
   '深くしゃがむ': () => ({ ...stand({ width: 0.4, out: 28, bend: 120, lean: 38 }), arms: { upper: aim(80, 8), bend: 10, toward: [0, 1, 0], turn: 90, close: 0 } }),
   '前に倒れる': () => ({ ...stand({ width: 0.26, bend: 20, lean: 80 }), arms: { upper: [0.02, -1, 0], bend: 8, toward: [0, 0, 1], turn: 175, close: 0 } }),
 };
