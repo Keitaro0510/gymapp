@@ -12,7 +12,7 @@ export const BACK: readonly FormSource[] = [
   },
   {
     id: 'seated-row', label: 'シーテッドロウ', aliases: ['シーテッドケーブルロウ', 'シーテッドロウ（ケーブル）', 'シーテッドローイング', 'ケーブルロウ', 'ケーブルローイング', 'ロープーリーロウ', 'ロープーリー', 'シーテッドロウマシン', 'シーテッドロウ（マシン）'],
-    view: { yaw: 120, pitch: 8, zoom: 0.9 }, tempo: { out: 1.4, hold: 0.6, back: 2, rest: 0.3, work: 'out' },
+    view: { yaw: 145, pitch: 8, zoom: 0.95 }, tempo: { out: 1.4, hold: 0.6, back: 2, rest: 0.3, work: 'out' },
     light: { upper_back: { spot: 'trapMiddle' } },
     cues: ['肩甲骨を寄せながら、引き始める', '肘を、脇腹に沿って後ろへ引く', '胸を張り、おへその上へ引く'],
     mistakes: ['体を後ろへ倒して、反動で引く', '背中が丸まる'],
