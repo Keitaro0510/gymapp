@@ -9,7 +9,7 @@ import { weeklySets } from './weekly-sets.ts';
 
 export const MENU_PARTS: readonly { id: MenuPart; label: string; muscles: readonly Muscle[] }[] = [
   { id: 'chest', label: '胸', muscles: ['chest'] },
-  { id: 'back', label: '背中', muscles: ['lats', 'upper_back'] },
+  { id: 'back', label: '背中', muscles: ['lats', 'upper_back', 'erector'] },
   { id: 'legs', label: '脚', muscles: ['quads', 'hamstrings', 'glutes', 'calves'] },
   { id: 'shoulders', label: '肩', muscles: ['delt_front', 'delt_side', 'delt_rear'] },
   { id: 'arms', label: '腕', muscles: ['biceps', 'triceps', 'forearm'] },
@@ -18,8 +18,10 @@ export const MENU_PARTS: readonly { id: MenuPart; label: string; muscles: readon
 export const PART_LABEL = Object.fromEntries(MENU_PARTS.map(p => [p.id, p.label])) as Record<MenuPart, string>;
 
 /** 別の日のついでにやることが多い、小さい部位。カーフレイズだけの日を「脚をやった日」に数えない・腹だけの日をすすめない、のために分ける */
-const SIDE_MUSCLES: readonly Muscle[] = ['calves', 'forearm', 'abs'];
+const SIDE_MUSCLES: readonly Muscle[] = ['calves', 'forearm', 'abs', 'erector'];
 export const isSideMuscle = (m: Muscle): boolean => SIDE_MUSCLES.includes(m);
+/** 部位が休めたかを見るときに、数えない部位。デッドリフトのあと腰が回復中（72時間）でも、背中の日のすすめ方は変えない */
+const NOT_WAITED: readonly Muscle[] = ['erector'];
 
 // 部位の選び方のしきい値。目安で、根拠のある値ではない
 /** 直近この日数に1回もやっていない部位・種目は、「ふだんやっていない」とみなす */
@@ -74,11 +76,11 @@ export function partStatuses(workouts: readonly Workout[], partsByName: PartsByN
     }, null);
     const last = latest(muscles.filter(m => !isSideMuscle(m))) ?? latest(muscles);
     const days = last ? daysBetween(last, now) : null;
-    const used = days !== null && days <= RECENT_DAYS;
+    const used = days !== null && days <= RECENT_DAYS, waited = muscles.filter(m => !NOT_WAITED.includes(m));
     return {
       id,
-      rested: muscles.every(m => isRested(byMuscle.get(m))),
-      hoursLeft: Math.max(0, ...muscles.map(m => byMuscle.get(m)?.hoursLeft ?? 0)),
+      rested: waited.every(m => isRested(byMuscle.get(m))),
+      hoursLeft: Math.max(0, ...waited.map(m => byMuscle.get(m)?.hoursLeft ?? 0)),
       days,
       weekSets: Math.max(...muscles.map(m => week.get(m) ?? 0)),
       // 始めたばかりの人には、まだの部位を先に。続けている人には、ふだんやっている部位を先に

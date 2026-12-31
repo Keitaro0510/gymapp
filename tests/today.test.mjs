@@ -65,7 +65,7 @@ test('回復: 回復中の部位は残りの時間、そのほかは長くあい
     { muscle: 'lats', title: '広背筋 あと', value: '48', unit: '時間' }, { muscle: 'biceps', title: '上腕二頭筋 あと', value: '24', unit: '時間' },
     { muscle: 'abs', title: '腹', value: '9', unit: '日前' }, { muscle: 'chest', title: '胸', value: '6', unit: '日前' },
     { muscle: 'delt_front', title: '肩の前', value: '6', unit: '日前' }, { muscle: 'triceps', title: '上腕三頭筋', value: '6', unit: '日前' }]);
-  assert.equal(recoveryRows(rec, NOW).length, 14); // 記録のない部位も、一覧には出す
+  assert.equal(recoveryRows(rec, NOW).length, 15); // 記録のない部位も、一覧には出す
   assert.deepEqual(recoveryLabels(recoveryRows(muscleRecovery([], PARTS, NOW), NOW)), []);
 });
 

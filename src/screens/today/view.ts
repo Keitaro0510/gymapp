@@ -20,7 +20,7 @@ const SHORT: Partial<Record<Muscle, string>> = { delt_front: '肩の前', delt_s
 const shortName = (m: Muscle): string => SHORT[m] ?? MUSCLE_LABEL[m];
 
 /** 後ろから見たほうが、よく見える部位 */
-const BACK: readonly Muscle[] = ['delt_rear', 'lats', 'upper_back', 'triceps', 'glutes', 'hamstrings', 'calves'];
+const BACK: readonly Muscle[] = ['delt_rear', 'lats', 'upper_back', 'erector', 'triceps', 'glutes', 'hamstrings', 'calves'];
 
 /** 引き出し線の先に出すもの（大事な順）。AvatarView が、いまの向きから見えるものを3つまで選ぶ */
 export interface Label { muscle: Muscle; title: string; value: string; unit: string }
@@ -73,7 +73,7 @@ export interface RecoveryRow extends MuscleRecovery {
   days: number | null;
 }
 
-/** 14部位。回復中（残りの長い順）→ 目安の時間を過ぎた部位（あいた日数の長い順）→ 記録のない部位 */
+/** 全部の部位。回復中（残りの長い順）→ 目安の時間を過ぎた部位（あいた日数の長い順）→ 記録のない部位 */
 export function recoveryRows(recovery: readonly MuscleRecovery[], now: Date): RecoveryRow[] {
   return recovery.map(r => ({ ...r, days: r.lastAt ? daysBetween(r.lastAt, now) : null }))
     .sort((a, b) => b.hoursLeft - a.hoursLeft || (b.days ?? -1) - (a.days ?? -1));

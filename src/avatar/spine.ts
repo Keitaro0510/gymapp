@@ -1,0 +1,47 @@
+// 脊柱起立筋（背骨の両わきを、骨盤から背中へ縦に走る2本）の場所。
+// 体のもとのデータでは、広背筋の腱の膜と僧帽筋の下に隠れていて、外から見える面がない。だから、体のデータ（glb）には番号を付けず、
+// 休めの姿勢の場所から「ここは、どれだけ脊柱起立筋の上か」を計算して、上をおおう面を光らせる。glb を作り直しても、直さなくてよい。
+// 形は、BodyParts3D の最長筋・腸肋筋・棘筋を後ろから見た輪郭をもとに、いちばん太い腰を中心にして、上は肩甲骨の間へ細く消した。
+// 座標は体のデータのもの（m。x は右が−、y は上、z は前が＋）
+
+/** 下から順に、高さと、そこでの内側の縁・外側の縁（背骨からの距離）・濃さ。間は直線でつなぐ */
+const ROWS = [
+  [0.875, 0.0040, 0.010, 0],    // 仙骨
+  [0.905, 0.0050, 0.022, 0.9],
+  [0.970, 0.0065, 0.046, 1],
+  [1.030, 0.0065, 0.056, 1],    // 腰（いちばん太い）
+  [1.100, 0.0065, 0.055, 1],
+  [1.170, 0.0065, 0.047, 0.95],
+  [1.240, 0.0070, 0.037, 0.7],
+  [1.310, 0.0090, 0.026, 0],    // 肩甲骨の間
+] as const;
+/** 縁のぼかし（内側・外側） */
+const SOFT = [0.0045, 0.009] as const;
+/** これより前（お腹の側）の面は光らせない */
+const BACK = [0.05, 0.075] as const;
+
+/** 光の真ん中と広がり（右半身。左は鏡） */
+export const SPINE_CENTER = [-0.028, 1.05, 0.004] as const, SPINE_SIZE = [0.024, 0.09, 0.03] as const;
+
+const f = (v: number): string => v.toFixed(5);
+const FIRST = ROWS[0], REST = ROWS.slice(1).map((r, i) => ({ from: ROWS[i]![0], rise: r[0] - ROWS[i]![0], to: [r[1], r[2], r[3]] as const }));
+
+/** vec2 spine(vec3 p): x = どれだけ脊柱起立筋の上か（0〜1）、y = 筋の幅の中の位置（0 = 内側の縁、1 = 外側の縁） */
+export const SPINE_GLSL = /* glsl */`
+vec2 spine(vec3 p) {
+  float x = abs(p.x);
+  vec3 r = vec3(${FIRST.slice(1).map(f).join(', ')});   // 内側の縁・外側の縁・濃さ
+${REST.map(({ from, rise, to }) => `  r = mix(r, vec3(${to.map(f).join(', ')}), clamp((p.y - ${f(from)}) / ${f(rise)}, 0.0, 1.0));`).join('\n')}
+  float own = r.z * smoothstep(r.x - ${f(SOFT[0])}, r.x + ${f(SOFT[0])}, x) * (1.0 - smoothstep(r.y - ${f(SOFT[1])}, r.y + ${f(SOFT[1])}, x)) * (1.0 - smoothstep(${BACK.map(f).join(', ')}, p.z));
+  return vec2(own, (x - r.x) / (r.y - r.x));
+}`;
+
+const unit = (v: number): number => Math.min(1, Math.max(0, v));
+const smooth = (a: number, b: number, v: number): number => { const t = unit((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+/** 上の spine(p).x と同じもの。押したかの判定と、引き出し線の先に使う */
+export function spineAt(x: number, y: number, z: number): number {
+  let [, inner, outer, strength] = FIRST as readonly [number, number, number, number];
+  for (const { from, rise, to } of REST) { const t = unit((y - from) / rise); inner += (to[0] - inner) * t; outer += (to[1] - outer) * t; strength += (to[2] - strength) * t; }
+  const across = Math.abs(x);
+  return strength * smooth(inner - SOFT[0], inner + SOFT[0], across) * (1 - smooth(outer - SOFT[1], outer + SOFT[1], across)) * (1 - smooth(BACK[0], BACK[1], z));
+}

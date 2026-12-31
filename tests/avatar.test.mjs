@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { REGIONS } from '../src/avatar/regions.ts';
 import { MUSCLES } from '../src/muscles.ts';
 
 const glb = readFileSync(new URL('../src/avatar/body.glb', import.meta.url));
@@ -31,7 +32,8 @@ test('体のデータ: 三角形は全身で15万まで（iPhone で滑らかに
 test('部位の番号の並びが、データの作り方とアプリで同じ', () => {
   const parts = readFileSync(new URL('../tools/avatar/parts.py', import.meta.url), 'utf8');
   const list = /REGIONS\s*=\s*\[([^\]]+)\]/.exec(parts)?.[1].match(/[a-z_]+/g);
-  assert.deepEqual(list, MUSCLES.map(m => m.id));
+  assert.deepEqual([...list, 'erector'], REGIONS, '脊柱起立筋は、体のデータに番号がない。かならず最後');
+  assert.deepEqual([...REGIONS].sort(), MUSCLES.map(m => m.id).sort(), '画面の一覧と、同じ部位がある');
 });
 
 test('出典の表示がある。作り方に、作った人の PC の場所を残さない', () => {

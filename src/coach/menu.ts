@@ -211,7 +211,7 @@ export function buildMenu(input: MenuInput): Menu | null {
 
   // 脚の日のカーフレイズのように、選んだ部位の中の小さい部位は、ついでの種目として数える（それしかなければ主役）
   const partPool = s.candidates.filter(c => c.part === part.id);
-  const bigPool = partPool.filter(c => !isSideMuscle(c.muscle));
+  const bigPool = partPool.filter(c => !isSideMuscle(c.muscle) || c.kind === 'compound');
   const mainPool = bigPool.length ? bigPool : partPool;
   const isSide = (c: Candidate): boolean => !mainPool.includes(c);
 

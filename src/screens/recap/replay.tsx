@@ -21,7 +21,7 @@ export interface Look { levels: Levels; side: Side; lit: boolean }
 const WAIT_MS = 1100, HOLD_MS = 450, RISE_MS = 150, TURN_MS = 4200;
 /** 全身がともる順（足元から） */
 const RISE: readonly (readonly Muscle[])[] = [
-  ['calves'], ['hamstrings', 'quads'], ['glutes', 'abs', 'forearm'], ['lats', 'biceps', 'triceps'], ['chest', 'upper_back'], ['delt_front', 'delt_side', 'delt_rear'],
+  ['calves'], ['hamstrings', 'quads'], ['glutes', 'abs', 'forearm', 'erector'], ['lats', 'biceps', 'triceps'], ['chest', 'upper_back'], ['delt_front', 'delt_side', 'delt_rear'],
 ];
 
 const dayText = (d: Date): string => `${d.getMonth() + 1}月${d.getDate()}日`;

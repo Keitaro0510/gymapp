@@ -2,6 +2,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Meter, ShareBar } from '../../charts/index.ts';
 import type { PartsByName, VolumeBand } from '../../coach/types.ts';
+import { hasTarget } from '../../coach/weekly-sets.ts';
 import { openOverlay } from '../../navigation.ts';
 import { formatNumber, GhostButton, Icon, Seg } from '../../react/index.ts';
 import { formatDaysAgo } from '../../stats.ts';
@@ -44,7 +45,7 @@ export function Muscles({ workouts, partsByName, now }: { workouts: Workout[]; p
       <Seg className="mt-2" wide value={view} options={VIEWS} label="見るもの" onChange={setView} />
       {share ? <Groups share={share} word={view === 'week' ? '今週' : '今月'} /> : <Rest rows={rows} />}
       <Rows rows={rows} share={share} />
-      <p className="an-foot">「◯日前」は、主に使う部位だけで数えています。{share ? '割合' : 'セット数'}は、補助の部位も半分で数えています</p>
+      <p className="an-foot">「◯日前」は、主に使う部位だけで数えています。{share ? '割合' : 'セット数'}は、補助の部位も半分で数えています{!share && '。脊柱起立筋には、セット数の決まった目安がありません'}</p>
       {unset.length > 0 && (
         <button type="button" className="an-unset" onClick={() => openOverlay({ kind: 'exercises' })}>
           <span>部位が未設定の種目は、数えていません<small>{unset.join('・')}</small></span><Icon name="next" size={20} />
@@ -96,7 +97,7 @@ function Rows({ rows, share }: { rows: MuscleRow[]; share: Share | null }) {
           return (
             <li key={r.muscle}>
               <span className="an-muscle"><b>{r.label}</b><small data-long={(r.days !== null && r.days >= LONG) || undefined}>{lastText(r)}</small></span>
-              <Meter part={v / top} level={share ? 3 : LEVEL[r.band]} delay={i * 24} />
+              <Meter part={v / top} level={share || !hasTarget(r.muscle) ? 3 : LEVEL[r.band]} delay={i * 24} />
               <span className="an-value num">{share ? Math.round(v * 100) : setsText(v)}{share && <small>%</small>}</span>
             </li>
           );

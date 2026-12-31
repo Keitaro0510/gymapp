@@ -4,10 +4,11 @@
 #
 #   bash scripts/build-old.sh
 #
-# 変えるのは6つだけ:
+# 変えるのは7つだけ:
 # - Service Worker を登録しない（前の版の sw.js は、ほかの名前のキャッシュを全部消すので、新しい版のキャッシュが消えてしまう）
 # - 「戻る」で画面が復元されたとき（pageshow の persisted）は、読み込み直す（古いメモリのまま動いて、新しい版の送信待ちを上書きしないように）
 # - ログインの流れ（src/auth.ts・src/supa.ts）は、今のものを使う（圏外で、ログインの期限が切れていても、端末の記録で始められるように）
+# - 部位の一覧と、そのまとめ方・絵（src/muscles.ts・src/load.ts・src/body-svg.ts）も、今のものを使う（知らない部位があると、前の版で部位を保存したときに、その部位が黙って消える）
 # - manifest を読まない（別のアプリとしてホーム画面に追加されないように）
 # - 見出しに「新しい版にもどる」（../）を足す
 # - JavaScript を縮める
@@ -19,7 +20,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 git archive "$COMMIT" | tar -x -C "$WORK"
-cp src/auth.ts src/supa.ts "$WORK/src/"
+cp src/auth.ts src/supa.ts src/muscles.ts src/load.ts src/body-svg.ts "$WORK/src/"
 
 node - "$WORK" <<'NODE'
 const { readFileSync, writeFileSync } = require('node:fs');

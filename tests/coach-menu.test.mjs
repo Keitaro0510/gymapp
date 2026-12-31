@@ -14,7 +14,7 @@ const names = menu => menu.items.map(i => i.ex);
 const partOf = ex => MENU_PARTS.find(p => p.muscles.includes((PARTS.get(ex) ?? ODD_PARTS.get(ex)).primary)).id;
 const totalSets = menu => menu.items.reduce((a, i) => a + i.sets, 0);
 
-test('部位の分け方: 胸・背中・脚・肩・腕・腹。14部位が、どれか1つに必ず入る', () => {
+test('部位の分け方: 胸・背中・脚・肩・腕・腹。15部位が、どれか1つに必ず入る', () => {
   assert.deepEqual(MENU_PARTS.map(p => p.label), ['胸', '背中', '脚', '肩', '腕', '腹']);
   assert.deepEqual(MENU_PARTS.flatMap(p => p.muscles).sort(), MUSCLES.map(m => m.id).sort());
 });

@@ -46,7 +46,7 @@ test('部位ごとの最後にやってから: 主の部位の日だけ数える
   assert.equal(days.delt_front, null, '補助だけでは数えない');
   assert.equal(days.glutes, null);
   assert.equal(days.calves, null, '一度もなければ null');
-  assert.equal(g.length, MUSCLES.length, '14 の部位が全部入る');
+  assert.equal(g.length, MUSCLES.length, '15 の部位が全部入る');
 });
 
 test('部位の並び: 一度もない部位が先、次に長くあいた順。同じなら一覧の順', () => {
@@ -62,7 +62,7 @@ test('部位の並び: 一度もない部位が先、次に長くあいた順。
   assert.deepEqual(g.slice(0, nulls).map(x => x.days), Array(nulls).fill(null), '記録なしが先頭にまとまる');
   assert.ok(idx('quads') < idx('chest') && idx('chest') < idx('delt_side'), '9日前 → 2日前 → 今日');
   assert.deepEqual(g.slice(0, nulls).map(x => x.muscle), MUSCLES.map(m => m.id).filter(m => !['chest', 'quads', 'delt_side'].includes(m)), '記録なしどうしは、一覧の順');
-  assert.deepEqual(muscleGaps([], new Map(), now).map(x => x.days), Array(14).fill(null));
+  assert.deepEqual(muscleGaps([], new Map(), now).map(x => x.days), Array(15).fill(null));
 });
 
 test('日ごとのボリュームと、上位10%', () => {

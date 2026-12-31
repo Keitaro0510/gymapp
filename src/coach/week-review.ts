@@ -21,7 +21,7 @@ export interface WeekFacts {
   prev: { days: number; sets: number; volume: number };
   /** この週に最高の重さが上がった種目（上がり幅の大きい順） */
   records: { name: string; kg: number; gain: number }[];
-  /** 部位ごとのセット数（主1・補助0.5。14部位） */
+  /** 部位ごとのセット数（主1・補助0.5。全部の部位） */
   muscles: MuscleSets[];
   /** 大きな部位ごとの、主に鍛えたセット数（多い順。0 は入らない） */
   parts: { part: MenuPart; sets: number }[];

@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MUSCLES, MUSCLE_LABEL, isMuscle, describeParts, DEFAULT_PARTS } from '../src/muscles.ts';
 
-test('部位は14で、DB（maney-app の D24）の一覧と同じ値', () => {
+test('部位は15で、DB（maney-app の D24）の一覧と同じ値', () => {
   assert.deepEqual(MUSCLES.map(m => m.id), [
-    'chest', 'delt_front', 'delt_side', 'delt_rear', 'lats', 'upper_back', 'biceps', 'triceps',
+    'chest', 'delt_front', 'delt_side', 'delt_rear', 'lats', 'upper_back', 'erector', 'biceps', 'triceps',
     'forearm', 'abs', 'glutes', 'quads', 'hamstrings', 'calves']);
   assert.ok(MUSCLES.every(m => m.label.length > 0));
   assert.equal(MUSCLE_LABEL.delt_side, '肩（中部）');
