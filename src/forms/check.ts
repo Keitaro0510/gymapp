@@ -267,8 +267,13 @@ function wayOut(pieces: readonly Piece[], p: Vec3, dir: Vec3): number {
   }
   return d * 100;
 }
-/** 置いた足が乗っている物の名前（checkFeet で見るので、ほかの確かめからは除く） */
-const underFoot = ({ rig, pieces }: Sample, side: SideName): string[] => { const l = rig.leg[side]; return l.plant ? ['床', ...[l.heel, l.tip].map(p => under(pieces, p).piece.name)] : []; };
+/** 足の裏で立っているか。甲を下にして台に乗せた足（ブルガリアンスクワットの後ろの足）は、裏が宙を向くので、touch と、体のめり込みで見る */
+function soleDown({ rig, pieces }: Sample, side: SideName): boolean {
+  const { plant, heel, tip } = rig.leg[side], mid = lerp(heel, tip, 0.5);
+  return !!plant && under(pieces, addScaled(mid, norm(plant.up ?? [0, 1, 0]), 0.06)).gap > under(pieces, mid).gap - 3;
+}
+/** 足の裏が乗っている物の名前（checkFeet で見るので、ほかの確かめからは除く） */
+const underFoot = (s: Sample, side: SideName): string[] => { const { heel, tip } = s.rig.leg[side]; return soleDown(s, side) ? ['床', ...[heel, tip].map(p => under(s.pieces, p).piece.name)] : []; };
 /** 部品と一緒に動く座標で見た、点 p の位置（動く台に乗った足のずれを見る） */
 const onPart = (part: Part, p: Vec3): Vec3 => (part.shape === 'box' ? qRot(qInv(part.q ?? IDENTITY), sub(p, part.at)) : sub(p, part.from));
 
@@ -279,12 +284,10 @@ function checkFeet(book: Notebook, samples: readonly Sample[]): void {
     // かかとを上げ下げする種目は、動かないはずの指先だけを見る
     const ends = legs.some(l => Math.abs(l.plant?.heel ?? 0) > 1) ? ['tip'] as const : ['tip', 'heel'] as const, start = new Map<string, Vec3>();
     legs.forEach((l, i) => {
-      if (!l.plant) return;
+      if (!l.plant || !soleDown(samples[i]!, side)) return;
       const { pieces } = samples[i]!, bad = { float: [] as [string, number, string][], sink: [] as [string, number, string][], move: [] as [string, number, string][] };
       for (const end of ends) {
         const name = end === 'tip' ? 'つま先' : 'かかと', up = norm(l.plant.up ?? [0, 1, 0]), base = under(samples[first]!.pieces, legs[first]![end]).piece, { piece, gap } = under(pieces, l[end]);
-        // 足の甲を台に乗せた足（ブルガリアンスクワットの後ろの足）は、足の裏が宙を向く。台は甲の側にあるので、touch で見る
-        if (gap > LIMIT.foot && under(pieces, addScaled(l[end], up, 0.06)).gap < gap - 3) continue;
         if (gap > LIMIT.foot) bad.float.push([name, gap, piece.name]);
         else if (-gap > LIMIT.foot) bad.sink.push([name, wayOut(pieces, l[end], up), piece.name]);
         else {

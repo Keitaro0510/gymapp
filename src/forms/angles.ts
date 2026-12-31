@@ -2,7 +2,7 @@
 // 角度は度。左右とも同じ言い方の値になる（右は、左右を入れかえて左として測る）
 import { REST_AXES, REST_LEFT } from './skeleton.ts';
 import type { JointName, Quat, SideJoint, Vec3 } from './skeleton.ts';
-import { across, add, angleBetween, clamp, cross, dot, flip, lerp, norm, qAxis, qBetween, qFlip, qInv, qMul, qRot, qTwist, scale, sub, DEG } from './math.ts';
+import { across, add, angleBetween, clamp, cross, dot, flip, norm, qAxis, qBetween, qFlip, qInv, qMul, qRot, qTwist, scale, sub, DEG } from './math.ts';
 import { REST_OUT, shoulderLift } from './rig.ts';
 import type { Rig, SideName } from './rig.ts';
 
@@ -38,7 +38,7 @@ export interface LegAngles {
   footTwist: number;
 }
 export interface TrunkAngles {
-  /** 胴の傾き（左右の股関節の真ん中 → 肩の真ん中）。0 = まっすぐ立つ、90 = うつ伏せ、−90 = あおむけ */
+  /** 胴の傾き（左右の股関節の真ん中 → 胸の、肩の高さの所。肩甲骨を動かしても変わらない）。0 = まっすぐ立つ、90 = うつ伏せ、−90 = あおむけ */
   lean: number;
   /** 背骨: 丸める＋・左へ曲げる＋・左へひねる＋ */
   spine: number;
@@ -102,7 +102,7 @@ export function anglesOf(rig: Rig): Angles {
   };
   const L = side('L'), R = side('R'), pelvis = rig.rot('pelvis'), chest = rig.rot('chest');
   const [spine, tilt, twist] = bends(qMul(qInv(pelvis), chest)), [neck, neckSide, look] = bends(qMul(qInv(chest), rig.rot('head')));
-  const hips = sub(rig.pos('thighL'), rig.pos('thighR')), line = sub(lerp(rig.pos('armL'), rig.pos('armR'), 0.5), rig.pos('pelvis'));
+  const hips = sub(rig.pos('thighL'), rig.pos('thighR')), line = sub(rig.at('chest', [0, REST_LEFT.arm[1], REST_LEFT.arm[2]]), rig.pos('pelvis'));
   const front = norm(cross([hips[0], 0, hips[2]], [0, 1, 0]));
   return { trunk: { lean: atan2(dot(line, front), line[1]), spine, side: tilt, twist, neck, neckSide, look }, arm: { L: L.arm, R: R.arm }, leg: { L: L.leg, R: R.leg } };
 }
