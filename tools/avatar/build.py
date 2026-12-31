@@ -583,8 +583,9 @@ for r in range(len(REGIONS)):
     t_ = cKDTree(B)
     for q in G: q['edge'] = smoothstep(-2.0, 17.0, t_.query(q['m'].vertices)[0])
 trees = {}
+def under(v): return smoothstep(-15, -60, v[:, 1]) * smoothstep(-48, -36, v[:, 0])   # 大臀筋が股の下をまたぐ所（0〜1）。ここは光らせない。まわりの面にも、お尻の近くと数えさせない（数えると、正面から見た股が、うっすら赤くなる）
 for r in range(len(REGIONS)):
-    P = [q['m'].vertices[q['meat'] > 0.5] for q in M if q['r'] == r]
+    P = [q['m'].vertices[(q['meat'] > 0.5) & (under(q['m'].vertices) < (0.5 if FORM and q['k'] == 'FJ1418' else 9))] for q in M if q['r'] == r]
     P = np.vstack(P); trees[r] = cKDTree(np.vstack([P, P * [-1, 1, 1]]))
 def nearest2(v, own):
     d = np.stack([trees[r].query(v)[0] for r in range(len(REGIONS))], 1)
@@ -651,7 +652,7 @@ def finen(m, fine, sig):
     v = np.asarray(m.vertices); a = vnormals(m); b = fine(v, sig); b[(a * b).sum(1) < 0.2] = 0; n = a * 0.25 + b; n[np.abs(v[:, 0]) < 0.01, 0] = 0; return n / np.linalg.norm(n, axis=1, keepdims=True)
 def heat(d, k): return np.exp(-(d[:, k] / 13.0) ** 2) * (0.8, 0.5)[k]
 if FORM:
-    on = ID == next(q['id'] for q in M if q['k'] == 'FJ1418'); W1 = W1 * (1 - on * smoothstep(-15, -60, V[:, 1]) * smoothstep(-48, -36, V[:, 0]))   # 大臀筋が股の下をまたぐ所は、光らせない
+    on = ID == next(q['id'] for q in M if q['k'] == 'FJ1418'); W1 = W1 * (1 - on * under(V))
     c = np.asarray(core_d.vertices); cn = calm(c, finen(core_d, fine_core, 4.0)); aoc = shade(c, cn); o, d = nearest2(c, None); n = len(V); i = np.arange(n + len(c)); a = np.zeros((len(i), len(REGIONS) + 2))
     a[:, -2] = np.r_[aom, aoc]; a[:n, -1] = MEAT; a[i, np.r_[R, o[:, 0]]] += np.r_[W1, heat(d, 0)]; a[i, np.r_[r2, o[:, 1]]] += np.r_[W2, heat(d, 1)]
     k = np.where(hem.query(np.vstack([V, c]))[0] < 45)[0]; b = knit(np.vstack([V, c])[k], a[k], smoothstep(.1, .5, a[k, -2])); near = hem.query(np.vstack([V, c])[k])[0] < 16; k, b = k[near], b[near]; m = k < n
