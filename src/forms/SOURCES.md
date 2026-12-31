@@ -51,6 +51,10 @@
 - https://us.humankinetics.com/blogs/excerpt/barbell-glute-hip-thrust … 台の高さは 30〜40cm。背中の真ん中を台に、足は腰幅、バーはパッドを巻いて骨盤の上に乗せる。かかとで押し、体が床と平行になるまで上げる。あごを引き、お尻をしめる
 - https://bretcontreras.com/how-to-hip-thrust/ … 肩甲骨の下の端を台に当てて支点にし、すべらせない。バーは足の付け根のしわの上。足は、上げきった所ですねが床に垂直になる所に置く。腰を反らさない
 
+### カーフレイズ
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-2 … 指導者の資格試験の教材（立って行うマシンの形）。足の指の付け根を段に乗せ、膝は伸ばす（固めない）。かかとを下げた所から始め、できるだけ高く上がり、伸びる所までゆっくり下ろす
+- https://www.frontiersin.org/articles/10.3389/fphys.2023.1272106/full … 立つ形と座る形を12週間くらべた大学の研究。立つ形（膝を伸ばす）のほうが、ふくらはぎが大きくなった。足首の範囲（すねが前へ 20度〜つま先を伸ばすほうへ 30度）を、始めと終わりにした。足はまっすぐ前
+
 ## 肩
 
 ### ダンベルサイドレイズ

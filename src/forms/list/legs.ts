@@ -52,6 +52,13 @@ export const LEGS: readonly FormSource[] = [
     load: () => import('../moves/hip-thrust.ts'),
   },
   {
+    id: 'calf-raise', label: 'カーフレイズ', aliases: ['スタンディングカーフレイズ', 'カーフレイズ（立って）', '自重カーフレイズ', 'カーフレイズ（自重）', 'スタンディングカーフレイズ（自重）'],
+    view: { yaw: 140, pitch: 6, zoom: 1 }, tempo: { out: 1.2, hold: 0.6, back: 2, rest: 0.4, work: 'out' },
+    cues: ['かかとを、台の下までゆっくり下げる', '親指の付け根で押して、高く上がる', 'いちばん上で、一度止まる'],
+    mistakes: ['膝を曲げて、はずみをつける', '下で、かかとを下げきらない'],
+    load: () => import('../moves/calf-raise.ts'),
+  },
+  {
     id: 'deadlift', label: 'デッドリフト', aliases: ['バーベルデッドリフト', 'コンベンショナルデッドリフト', '床引きデッドリフト'],
     view: { yaw: 115, pitch: 10, zoom: 0.92 }, tempo: { out: 1.6, hold: 0.5, back: 1.8, rest: 0.8, work: 'out' },
     cues: ['バーを、すねに近づけて構える', '足で床を押して、引き始める', '背中は平らなまま、体に沿わせる'],
