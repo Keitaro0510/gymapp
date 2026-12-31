@@ -121,7 +121,7 @@ export function legPress({ from = 10, to = 90, width = 0.32, out = 12, high = 0.
     ]),
     strut(p(-0.35, RAIL, 0.1), p(0.35, RAIL, 0.1), 0.05), strut(p(-0.35, RAIL, 0.36), p(0.35, RAIL, 0.36), 0.05),
   ]));
-  const low = p(0.35, RAIL, -0.08), top = p(0.35, RAIL, 1.42), rest = addScaled(addScaled(chair.back.point, chair.back.along, 0.5), chair.back.normal, -0.06);
+  const low = p(0.35, RAIL, -0.08), top = p(0.35, RAIL, 1.42), rest = addScaled(addScaled(chair.back.point, chair.back.along, 0.5), chair.back.normal, -0.085);
   const bar = (y: number, z: number, thick = 0.06): ReturnType<typeof strut> => strut([-0.35, y, z], [0.35, y, z], thick);
   const base = gear('枠', [
     ...mirrorParts([rod(low, top, 0.024, 'steel', { ghost: true, veil: true }), strut([0.35, 0.03, -0.72], [0.35, 0.03, top[2] + 0.06]), strut([0.35, 0.03, top[2]], [0.35, top[1] + 0.02, top[2]]), strut([0.35, 0.03, low[2]], low), strut([0.18, 0.03, rest[2]], [0.14, rest[1], rest[2]], 0.05)]),
