@@ -127,7 +127,7 @@ float heatAmount(float e) { return smoothstep(0.23, 0.78, e); }
 `;
 
 const HEAT_VERTEX = /* glsl */`
-attribute vec4 _reg;   // x=部位 y=となりの部位 z=筋肉の番号
+attribute vec4 _reg;   // x=部位 y=となりの部位 z=筋肉の番号（フォーム用の体の芯では、筋肉におおわれている度合い 0〜255）
 attribute vec4 _wgt;   // x=部位の重み y=となりの重み z=肉づき w=くぼみの暗さ
 varying float vTemp;   // この場所の温度（濃さ × 中心への近さ）
 varying float vCool;   // 回復の色の濃さ
@@ -184,8 +184,8 @@ void main() {
   vN = normalMatrix * nor; vP = mv.xyz;
   gl_Position = projectionMatrix * mv;
 #if defined(SKINNED) && !defined(FIBER)
-  // 首から下の芯は、奥行きだけ 14mm 奥にあることにする。大きく曲げた所で、芯が筋肉の上にまだらに出ないように
-  vec4 back = projectionMatrix * vec4(mv.xyz * (1.0 + 0.014 * smoothstep(1.42, 1.36, position.y) / length(mv.xyz)), 1.0);
+  // 筋肉にすっかりおおわれている芯は、奥行きだけ奥にあることにする。大きく曲げた所で、筋肉の上にまだらに出ないように
+  vec4 back = projectionMatrix * vec4(mv.xyz * (1.0 + 0.035 * _reg.z / 255.0 / length(mv.xyz)), 1.0);
   gl_Position.z = back.z / back.w * gl_Position.w;
 #endif
 }`;

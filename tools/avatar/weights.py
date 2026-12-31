@@ -108,9 +108,9 @@ class Weights:
             self.fix = Sampler(self.F, z['P'], z['r'], z['c'], float(z['H'])), z['dW']
     def cluster(self, v):   # 皮ふから中へ少し入った所の値を読む
         c = ((inward(self.F, v, 6.0) - self.org) / self.H).T; return np.stack([ndi.map_coordinates(self.vol[..., k], c, order=1, mode='nearest') for k in range(3)], 1)
-    def trunk(self, v):   # 胴: 背骨の関節ごとに、少し傾けた面で分ける（肋骨とあごは前下がり）
-        def plane(z0, y0, tilt, wid): return ss(-wid, wid, (v[:, 2] - z0 + (y0 - v[:, 1]) * tilt) / np.sqrt(1 + tilt * tilt))
-        b = [plane(945, -83, .05, 50), plane(1063, -83, .25, 56), plane(1224, -46, .72, 64), plane(1376, -62, .62, 38), plane(1468, -66, .58, 26)]
+    def trunk(self, v):   # 胴: 背骨の関節ごとに、少し傾けた面で分ける（肋骨とあごは前下がり）。おなかの側は、丸めたときに1か所で折れないように、広く分ける
+        def plane(z0, y0, tilt, wid, front=0): w = wid + front * ss(0, 90, y0 - v[:, 1]); return ss(-w, w, (v[:, 2] - z0 + (y0 - v[:, 1]) * tilt) / np.sqrt(1 + tilt * tilt))
+        b = [plane(945, -83, .05, 50, 45), plane(1063, -83, .25, 56, 40), plane(1224, -46, .72, 64), plane(1376, -62, .62, 38), plane(1468, -66, .58, 26)]
         trunk = np.ones((len(v), 6))
         for i in range(6):
             for j in range(5): trunk[:, i] *= b[j] if j < i else (1 - b[j]) if j == i else 1
