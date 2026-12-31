@@ -174,7 +174,7 @@ function SetView({ draft, ex, onFinish, onEdit }: { draft: Draft; ex: string; on
           {step ? <span>{n <= step.item.sets ? `${on ? 'このあと' : 'いま'}（全${step.item.sets}セット）` : '追加のセット'}</span>
             : target ? <button type="button" className="log-target" aria-pressed={entry.kg === target.kg && entry.reps === target.reps} onClick={() => setEntry({ kg: target.kg, reps: target.reps })}>目安 {setText(target)}</button>
               : <span>{on ? 'このあと' : 'いま'}</span>}
-          <button type="button" className="log-length" aria-label={`休憩の長さ ${formatClock(restSec * 1000)}`} onClick={() => setSheet('length')}><Icon name="timer" size={18} />{formatClock(restSec * 1000)}</button>
+          <button type="button" className="log-length" aria-label={`レストの長さ ${formatClock(restSec * 1000)}`} onClick={() => setSheet('length')}><Icon name="timer" size={18} />{formatClock(restSec * 1000)}</button>
         </div>
         {reason && <p className="log-reason">{reason}</p>}
       </div>

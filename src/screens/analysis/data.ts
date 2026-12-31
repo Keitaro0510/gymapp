@@ -33,7 +33,7 @@ export interface ExerciseSeries {
   unit: 'kg' | '回';
   /** 古い順 */
   days: DayBest[];
-  /** 今の最高を出した日の番号（最後に更新した日）。記録がなければ -1 */
+  /** 今の最高を出した日の番号。記録がなければ -1 */
   best: number;
 }
 
@@ -52,10 +52,13 @@ export function exerciseSeries(workouts: Workout[], name: string): ExerciseSerie
   return { name, unit: byReps ? '回' : 'kg', days, best: bestIn(days, 0) };
 }
 
-/** from 番目から後ろで、最高に最初に届いた日の番号。なければ -1 */
+/** from 番目から後ろで、最高の日の番号。同じ重さなら回数の多い日、それも同じなら最初に届いた日（種目のページの「最高重量」と同じ）。なければ -1 */
 export function bestIn(days: readonly DayBest[], from: number): number {
   let best = -1;
-  for (let i = Math.max(0, from); i < days.length; i++) if (best < 0 || (days[i] as DayBest).v > (days[best] as DayBest).v) best = i;
+  for (let i = Math.max(0, from); i < days.length; i++) {
+    const a = days[i] as DayBest, b = days[best];
+    if (!b || a.v > b.v || (a.v === b.v && a.reps > b.reps)) best = i;
+  }
   return best;
 }
 

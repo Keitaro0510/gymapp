@@ -110,7 +110,7 @@ const MonthGrid = memo(function MonthGrid({ month, on, today, selected, book, pa
         const said = list ? `、${partsText(list.flatMap(w => w.sets), partsByName) || '記録あり'}${list.length > 1 ? `、${list.length}回` : ''}` : '';
         return (
           <button
-            key={key} type="button" className={`cal-day ${list ? 'did' : ''} ${key === today ? 'today' : ''} ${key === selected ? 'sel' : ''}`}
+            key={key} type="button" className={`cal-day ${list ? 'did' : ''} ${key === today ? 'is-today' : ''} ${key === selected ? 'sel' : ''}`}
             style={{ gridColumnStart: k ? undefined : lead + 1, '--y': `${((1 - (.25 + .6 * level)) * 100).toFixed(1)}%`, '--i': k } as CSSProperties}
             aria-pressed={key === selected} aria-label={`${dateText(date)}${key === today ? '、今日' : ''}${said}`} onClick={() => onPick(key)}
           >

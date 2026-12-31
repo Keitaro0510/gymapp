@@ -61,3 +61,26 @@ test('部品（src/react/index.ts）は、すべて README に使い方がある
   assert.ok(names.length > 20);
   for (const n of names) assert.ok(readme.includes(`\`${n}`) || readme.includes(`<${n}`), `${n} の使い方が README にありません`);
 });
+
+test('画面ごとの CSS のクラス名が、ほかの画面とぶつからない（ある画面の .year が、別の画面の .year に当たらない）', () => {
+  const files = readdirSync(new URL('../src/screens/', import.meta.url), { recursive: true }).filter(f => f.endsWith('.css'));
+  const css = path => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const shared = new Set([...`${css('styles/app.css')}${css('charts/charts.css')}`.matchAll(/\.([a-zA-Z][\w-]*)/g)].map(m => m[1])); // 部品の名前。画面ごとに直してよい
+  const used = new Map(); // クラス名 → { 使っているファイル, そのままの名前で書いているファイル }
+  for (const file of files) {
+    for (const [, list] of css(`screens/${file}`).matchAll(/([^{}]+)\{/g)) {
+      if (list.trim().startsWith('@')) continue;
+      for (const selector of list.split(',')) for (const part of selector.trim().split(/[\s>+~]+/)) {
+        const names = [...part.matchAll(/\.([a-zA-Z][\w-]*)/g)].map(m => m[1]);
+        for (const name of names) {
+          const u = used.get(name) ?? { files: new Set(), bare: new Set() };
+          u.files.add(file);
+          if (names.length === 1 && selector.trim().startsWith(part)) u.bare.add(file); // 前に何も付けずに書いている
+          used.set(name, u);
+        }
+      }
+    }
+  }
+  const clash = [...used].filter(([name, u]) => !shared.has(name) && u.bare.size && u.files.size > 1).map(([name, u]) => `.${name}: ${[...u.files].join(' と ')}`);
+  assert.deepEqual(clash, []);
+});

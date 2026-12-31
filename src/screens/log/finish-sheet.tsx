@@ -1,12 +1,11 @@
 // 終える: 今日の合計を見て、保存する。捨てるのは、確かめてから
 import { useMemo } from 'react';
 import { AvatarStill } from '../../avatar/avatar-still.tsx';
-import { partOf, PART_LABEL } from '../../coach/parts.ts';
-import type { Muscle } from '../../muscles.ts';
 import { goTab } from '../../navigation.ts';
 import { BigNumber, confirmDialog, GhostButton, Icon, PrimaryButton, Sheet, toast, useAppState, useNow, useStore } from '../../react/index.ts';
 import { discardDraft, draftStore, finishInfo, finishWorkout } from '../../session.ts';
 import { isOutboxSaved } from '../../sync.ts';
+import { partsText } from '../calendar/book.ts';
 import { bodyLevels, bodySide, dayText, gains, minutesText, setText, totals } from './log-core.ts';
 
 /** 保存する。保存できたら true。できなければ、入力はそのまま残る（理由は、上の知らせに出る） */
@@ -34,7 +33,7 @@ export function FinishSheet({ open, onClose, onEdit }: { open: boolean; onClose(
   const sum = useMemo(() => totals(sets), [sets]);
   const best = useMemo(() => gains(workouts, sets), [workouts, sets]);
   const levels = useMemo(() => bodyLevels(workouts, partsByName, sets, now), [workouts, partsByName, sets, now]);
-  const parts = [...new Set((Object.entries(levels) as [Muscle, number][]).filter(([, v]) => v >= .5).sort((a, b) => b[1] - a[1]).map(([m]) => PART_LABEL[partOf(m)]))];
+  const parts = useMemo(() => partsText(sets, partsByName), [sets, partsByName]); // カレンダーと同じ数え方
   const time = minutesText(finishInfo(draft, now.getTime()).durationSec);
   return (
     <Sheet open={open && sets.length > 0} onClose={onClose} title="今日の記録" className="log-tall" footer={<PrimaryButton onClick={() => { if (save()) onClose(); }}>保存する</PrimaryButton>}>
@@ -48,7 +47,7 @@ export function FinishSheet({ open, onClose, onEdit }: { open: boolean; onClose(
           <dl className="log-sum-list">
             <div><dt>時間</dt><dd>{time ?? '—'}</dd></div>
             <div><dt>セット</dt><dd>{sum.sets}セット・{sum.exercises.length}種目</dd></div>
-            {parts.length > 0 && <div><dt>部位</dt><dd>{parts.join('・')}</dd></div>}
+            {parts && <div><dt>部位</dt><dd>{parts}</dd></div>}
           </dl>
         </div>
       </div>

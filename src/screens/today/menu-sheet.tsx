@@ -72,7 +72,7 @@ export function MenuSheet({ part, onClose }: { part?: MenuTarget; onClose(): voi
     setEdit({ key, items: items.filter(i => i.ex !== ex) });
     setDropped([...dropped, ex]);
     setSwapping(null);
-    toast(`${ex}を外しました`, { label: '元に戻す', onClick: () => { setEdit({ key, items: before }); setDropped(d => d.filter(x => x !== ex)); } });
+    toast(`${ex}を外しました`, { label: '元にもどす', onClick: () => { setEdit({ key, items: before }); setDropped(d => d.filter(x => x !== ex)); } });
   };
 
   const has = (id: MenuTarget): boolean => exerciseInfos.some(e => { const m = partsByName.get(e.name)?.primary; return m && (id === 'auto' || MENU_PARTS.find(p => p.id === id)?.muscles.includes(m)); });
