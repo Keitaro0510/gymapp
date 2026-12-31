@@ -4,9 +4,9 @@
 // 形のデータの出典とライセンスは CREDITS.md
 import {
   BufferAttribute, BufferGeometry, CustomBlending, FrontSide, Group, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor,
-  Quaternion, ShaderMaterial, Vector3, Vector4,
+  Quaternion, ShaderMaterial, Vector2, Vector3, Vector4,
 } from 'three';
-import type { InterleavedBufferAttribute, Material, Object3D } from 'three';
+import type { DataTexture, InterleavedBufferAttribute, Material, Object3D, Texture } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { MUSCLES } from '../muscles.ts';
@@ -81,6 +81,7 @@ function mirror(g: BufferGeometry, scale: Vector3, offset: Vector3): BufferGeome
       // 左半身は、左の骨に付ける。接線の1つ（_grt）は、鏡で向きが逆になる（skin.ts の bend）
       if (name === '_jnt') for (let i = n * size; i < o.length; i++) o[i] = mirrorBone(o[i]!);
       if (name === '_grt') for (let i = n * size; i < o.length; i++) o[i] = -o[i]!;
+      if (name === '_fix' || name === '_fxn') for (let i = n * size; i < o.length; i += size) { o[i] = -o[i]!; if (name === '_fix' && o[i + 3]) o[i + 3] = mirrorBone(o[i + 3]!); }
       out.setAttribute(name, new BufferAttribute(o, size, a.normalized));
     }
   }
@@ -130,8 +131,24 @@ vec3 heatColor(float e) {
 float heatAmount(float e) { return smoothstep(0.23, 0.78, e); }
 `;
 
+/**
+ * フォームだけの、縁の光。今日の画面より体が小さく、手足の細い所では光る帯が1画素より細くなって、線が点々に途切れる（動くとちらつく）。
+ * 縁の近くでは、面の向き facing の2乗 s が、縁からの遠さに比例する。そこで、(1 − √s)^p を画素の幅で平均した値を、式で求める
+ */
+const EDGE = /* glsl */`
+#ifdef SKINNED
+uniform sampler2D uMask;   // 体のある所（a）を、ぼかしたもの
+uniform vec2 uView;        // 画面の大きさ（画素）
+varying float vEnd;        // 手足や胴の軸が、カメラの方を向いているほど 1
+float area(float s, float p) { float v = 1.0 - sqrt(clamp(s, 0.0, 1.0)); return 2.0 * pow(v, p + 1.0) * (v / (p + 2.0) - 1.0 / (p + 1.0)); }
+float band(float s, float w, float p) { float a = max(s - w, 0.0), b = max(s + w, a + 0.002); return (area(b, p) - area(a, p)) / (b - a); }
+/** 体の輪郭から離れた、内側の重なりほど 1 */
+float inner(float from, float to) { return smoothstep(from, to, texture2D(uMask, gl_FragCoord.xy / uView).a); }
+#endif
+`;
+
 const HEAT_VERTEX = /* glsl */`
-attribute vec4 _reg;   // x=部位 y=となりの部位 z=筋肉の番号（フォーム用の体の芯では、筋肉におおわれている度合い 0〜255）
+attribute vec4 _reg;   // x=部位 y=となりの部位 z=筋肉の番号（フォーム用の体の芯では、筋肉におおわれている度合い 0〜255） w=フォーム用の体の筋肉が、芯に溶けこむ度合い 0〜255
 attribute vec4 _wgt;   // x=部位の重み y=となりの重み z=肉づき w=くぼみの暗さ（フォーム用の体の皮ふでは、縁の光の強さ）
 varying float vTemp;   // この場所の温度（濃さ × 中心への近さ）
 varying float vCool;   // 回復の色の濃さ
@@ -156,20 +173,20 @@ void heat() {
 `;
 
 /** 頂点シェーダーでの、右の関節（o を足すと左）の回転（k = 0）と移動（k = 1） */
-const bone = (name: string, k = 0): string => `uBone[${BONES.indexOf(`${name}R`) * 2 + k} + o]`;
+const bone = (name: string, k = 0): string => `boneAt(${BONES.indexOf(`${name}R`) * 2 + k} + o)`;
 
 /** 骨で曲げるとき（フォーム）だけ、休めの姿勢の点と法線を、いまの形に動かす。部位の光は、休めの姿勢の場所で決まる */
 const BEND = /* glsl */`
 #ifdef SKINNED
 ${SKIN_GLSL}
-// 腕を肩より上げると、三角筋は付け根で折りこまれて、光がすぱっと切れて見える。そのとき形が大きく変わった所だけは、いまの姿勢での三角筋の真ん中に近いほど光らせて、付け根をまたいでつなぐ
+// 腕を肩より上げると、三角筋は付け根で折りこまれて、光がすぱっと切れて見える。そのときは、いまの姿勢での三角筋の真ん中に近いほど光らせて、付け根をまたいでつなぐ（形が大きく変わった所ほど強く）
 void warm(vec3 at) {
   int o = position.x > 0.0 ? ${BONES.indexOf('clavL') * 2 - BONES.indexOf('clavR') * 2} : 0;
   float up = dot(spin(${bone('arm')}, vec3(0.0, 1.0, 0.0)), spin(${bone('clav')}, vec3(0.0, 1.0, 0.0)));   // 腕を下ろすと 1、真横で 0、真上で −1 の近く
-  float fold = (1.0 - smoothstep(-0.45, 0.1, up)) * (1.0 - smoothstep(0.35, 0.85, open));
+  float fold = (1.0 - smoothstep(-0.45, 0.1, up)) * (1.0 - 0.65 * smoothstep(0.35, 0.85, open));
   for (int i = ${REGIONS.indexOf('delt_front')}; i <= ${REGIONS.indexOf('delt_rear')}; i++) {
-    vec3 d = (at - spin(${bone('sh2')}, uCenter[i] * vec3(-sign(position.x), 1.0, 1.0)) - ${bone('sh2', 1)}.xyz) / 0.055;
-    vTemp = max(vTemp, uLevel[i] * uAim[i][position.x > 0.0 ? 0 : 1] * 1.3 * exp(-dot(d, d)) * fold);
+    vec3 d = (at - spin(${bone('sh2')}, uCenter[i] * vec3(-sign(position.x), 1.0, 1.0)) - ${bone('sh2', 1)}.xyz) / 0.048;
+    vTemp = max(vTemp, uLevel[i] * uAim[i][position.x > 0.0 ? 0 : 1] * 1.1 * exp(-dot(d, d)) * fold);
   }
 }
 #else
@@ -188,6 +205,10 @@ attribute vec2 _fib;
 varying vec3 vN; varying vec3 vP;
 varying vec4 vA;       // x=筋の横方向の位置 y=縦方向の位置 z=肉づき w=くぼみの暗さ
 varying float vId;
+#ifdef SKINNED
+varying float vEnd;
+varying float vMelt;   // 筋肉の端が、芯に溶けこむ度合い（首の上・手首・手）
+#endif
 void main() {
   heat();
 #ifdef FIBER
@@ -196,12 +217,19 @@ void main() {
 #else
   vA = vec4(0.0, 0.0, 0.0, _wgt.w);
   vId = 0.0;
+#ifdef SKINNED
+  vA.xyz = vec3(position.z * 1000.0, abs(normal.x), _wgt.z);   // 筋肉のない広い面。x=前後の位置（mm） y=横を向いた面なら 1（縦の筋の強さ） z=その所なら 1
+#endif
 #endif
   vec3 at = position, nor = normal;
   bend(at, nor); warm(at);
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
   vN = normalMatrix * nor; vP = mv.xyz;
   gl_Position = projectionMatrix * mv;
+#ifdef SKINNED
+  vEnd = abs(dot(normalize(normalMatrix * axis), normalize(mv.xyz)));
+  vMelt = _reg.w / 255.0;
+#endif
 #if defined(SKINNED) && !defined(FIBER)
   // 筋肉にすっかりおおわれている芯は、奥行きだけ奥にあることにする。大きく曲げた所で、筋肉の上にまだらに出ないように
   vec4 back = projectionMatrix * vec4(mv.xyz * (1.0 + 0.06 * _reg.z / 255.0 / length(mv.xyz)), 1.0);
@@ -212,8 +240,12 @@ void main() {
 // 筋肉と芯
 const BODY_FRAGMENT = /* glsl */`
 ${COMMON}
+${EDGE}
 varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
 varying vec3 vN; varying vec3 vP; varying vec4 vA; varying float vId;
+#ifdef SKINNED
+varying float vMelt;
+#endif
 float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h11(i), h11(i + 1.0), f); }
 void main() {
@@ -229,7 +261,12 @@ void main() {
   strand = mix(strand, fb, 0.45 * (1.0 - smoothstep(1.2, 3.0, fw)));
 #endif
   float ndv = clamp(dot(n, v), 0.0, 1.0);
+#ifdef SKINNED
+  float facing = dot(n, v), s2 = facing * abs(facing);
+  float fr = band(s2, 0.6 * length(vec2(dFdx(s2), dFdy(s2))), 2.2) * (1.0 - 0.6 * smoothstep(0.5, 0.9, vEnd) * inner(0.66, 0.97));
+#else
   float fr = pow(1.0 - ndv, 2.2);
+#endif
   float ao = vA.w;
 
   // 光: 左上のやわらかい主光と、両わきの縁の光
@@ -245,8 +282,16 @@ void main() {
   vec3 col = mix(deep, mid * tint, d1 * d1 * (0.45 + 0.55 * ao));
   col = mix(col, hi * 0.42, (1.0 - vA.z) * 0.22 * d1);
   col *= 0.88 + 0.24 * strand;
+#ifdef SKINNED
+  col = mix(col, mix(deep * 0.75, mid * 0.60, d1 * d1 * (0.4 + 0.6 * ao)), vMelt);
+#endif
 #else
   vec3 col = mix(deep * 0.75, mid * 0.60, d1 * d1 * (0.4 + 0.6 * ao));
+#ifdef SKINNED
+  // 太ももの横（腸脛靱帯）・脚の付け根・膝の皿は、筋肉のない広い面で、暗くのっぺりして見える。まわりの筋肉との明るさの差を小さくし、太ももの横には、かすかな縦の筋を入れる
+  strand += vA.y * ((n1(vA.x * 0.085) - 0.5) * 0.5 + (n1(vA.x * 0.26 + 9.0) - 0.5) * 0.5 * (1.0 - smoothstep(0.8, 2.5, fwidth(vA.x))));
+  col = mix(col, mix(deep, mid * 0.92, d1 * d1 * (0.45 + 0.55 * ao)) * (0.72 + 0.56 * strand), vA.z);
+#endif
 #endif
   col += hi * (fr * 0.50 + side * 0.10 + sp * 0.16) * (0.25 + 0.75 * ao);
   col = mix(deep * 0.45, col, 0.18 + 0.82 * ao);
@@ -284,28 +329,40 @@ ${HEAT_VERTEX}
 ${BEND}
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
+varying float vEnd;
 varying float vOpen;   // 縁の光の強さ。しわの奥や、強く引き伸ばされた所と、データ（_wgt.w）で消してある所は 0
 varying float vFront;   // 肩の前（三角筋の前の、真ん中のあたり）は 1
+varying float vMatte;   // 映りこみを消す度合い（顔。目のくぼみや頬で割れて、傷やしみに見える）
+varying float vFace;    // 内側では縁とみなさない度合い（顔と、あごの角）
 #endif
 void main() {
   heat();
   vec3 at = position, nor = normal;
   bend(at, nor); warm(at);
 #ifdef SKINNED
-  vOpen = smoothstep(0.1, 0.65, open) * _wgt.w;
+  vOpen = smoothstep(0.1, 0.65, open) * _wgt.w; vMatte = _reg.w / 255.0;
+  vFace = max(vMatte, 1.0 - smoothstep(0.026, 0.046, distance(vec3(-abs(position.x), position.yz), vec3(-0.067, 1.482, 0.104))));
   vFront = 1.0 - smoothstep(0.05, 0.09, distance(vec3(-abs(position.x), position.yz), vec3(-0.155, 1.306, 0.106)));
+  // 曲げた膝の裏で、ももとふくらはぎの皮がふれ合う所は、縁の光が、白いかけらになる。膝を曲げるほど消す
+  int o = position.x > 0.0 ? ${BONES.indexOf('clavL') * 2 - BONES.indexOf('clavR') * 2} : 0;
+  float straight = dot(spin(${bone('shin')}, vec3(0.0, 1.0, 0.0)), spin(${bone('thigh')}, vec3(0.0, 1.0, 0.0)));   // 伸ばすと 1、直角で 0
+  vOpen *= 1.0 - (1.0 - smoothstep(0.3, 0.9, straight)) * (1.0 - smoothstep(0.035, 0.08, position.z)) * (1.0 - smoothstep(0.06, 0.11, abs(position.y - 0.4)));
 #endif
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
   vN = normalMatrix * nor; vP = mv.xyz;
   gl_Position = projectionMatrix * mv;
+#ifdef SKINNED
+  vEnd = abs(dot(normalize(normalMatrix * axis), normalize(mv.xyz)));
+#endif
 }`;
 
 const SKIN_FRAGMENT = /* glsl */`
 ${COMMON}
+${EDGE}
 varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
-varying float vOpen; varying float vFront;
+varying float vOpen; varying float vFront; varying float vMatte; varying float vFace;
 #endif
 void main() {
   vec3 n = normalize(vN), v = normalize(-vP);
@@ -313,8 +370,13 @@ void main() {
   float f = 1.0 - ndv;
   float rim = pow(f, 3.4), wide = pow(f, 1.6);
 #ifdef SKINNED
-  float facing = dot(n, v);
-  float crease = vOpen * smoothstep(-0.35, -0.05, facing);   // しわの奥や、裏返った所の光は、まぶしい線になるので弱める
+  float facing = dot(n, v), s2 = facing * abs(facing), step1 = length(vec2(dFdx(s2), dFdy(s2)));   // step1: 1画素で s がどれだけ変わるか
+  rim = band(s2, 0.6 * step1, 3.4); wide = band(s2, 0.6 * step1, 1.6);
+  float in1 = inner(0.58, 0.88), end1 = smoothstep(0.5, 0.9, vEnd);
+  float face = vFace * inner(0.5, 0.64);   // 顔の内側。鼻のわきや、あごの角は面が急に曲がるので、縁とみなすと傷に見える
+  rim = max(rim, 0.62 * (1.0 - face) * (1.0 - smoothstep(0.7, 2.3, s2 / max(step1, 1e-5))));   // 輪郭の線は、細い手足でも2画素ぶんの太さを保つ（1画素だと、画素の境をまたぐたびに途切れて見える）
+  rim *= (1.0 - (0.55 + 0.25 * end1) * in1) * (1.0 - 0.6 * face); wide *= 1.0 - (0.35 + 0.35 * end1) * in1;   // 縁の光は、いちばん外の輪郭に。内側の重なりは、弱く
+  float crease = vOpen * smoothstep(-0.35, -0.05, facing + fwidth(facing));   // しわの奥や、裏返った所の光は、まぶしい線になるので弱める
   rim *= 0.2 + 0.8 * crease; wide *= 0.35 + 0.65 * crease;
   // 手前や奥へのびる腕や脚は、面の全体が縁のように光ってしまう。縁までの、画面の上での遠さ（m）を見積もり、遠ければ弱める。
   // 肩の前は、腕を後ろへ引くと面が細かく波打って、見積もりが三角のかけらに割れるので、弱めない
@@ -330,7 +392,7 @@ void main() {
   float top = smoothstep(0.70, 0.97, r.y);
   float gloss = boxL * 0.17 + boxR * 0.13 + top * 0.20;
 #ifdef SKINNED
-  gloss *= crease;
+  gloss *= crease * (1.0 - 0.85 * vMatte);
 #endif
   vec3 c = mix(vec3(0.07, 0.30, 0.82), vec3(0.70, 0.92, 1.00), smoothstep(0.05, 0.85, rim + wide * 0.35));
   float a = 0.11 + wide * 0.36 + rim * 0.85;
@@ -378,7 +440,10 @@ export interface BodyUniforms {
   uFocusOn: { value: number };
   uRecovery: { value: number };
   uTime: { value: number };
-  uBone?: { value: Float32Array };
+  uBone?: { value: DataTexture };
+  /** 体のある所をぼかした絵と、画面の大きさ（画素）。骨で曲げるときだけ。中身は stage.ts が入れる */
+  uMask?: { value: Texture | null };
+  uView?: { value: Vector2 };
 }
 
 /** 部位ごとの中心と広がり（右半身）。熱が中心から灯るように見せるため */
@@ -411,12 +476,12 @@ export const NO_WAVE = -99;
 const CHANGE_SECONDS = 0.6;
 const easeInOut = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 
-/** bones は、骨で曲げるときだけ渡す（skin.ts の表。中身を書きかえると、次に描くときに形が変わる） */
-export function createBody(parts: BodyParts, bones?: Float32Array): Body {
+/** bones は、骨で曲げるときだけ渡す（skin.ts の表を入れたテクスチャ。中身を書きかえて needsUpdate を立てると、次に描くときに形が変わる） */
+export function createBody(parts: BodyParts, bones?: DataTexture): Body {
   const uniforms: BodyUniforms = {
     uLevel: { value: new Float32Array(N) }, uPulse: { value: new Float32Array(N) }, uFocus: { value: new Float32Array(N) }, uFlash: { value: new Float32Array(N) }, uWave: { value: new Float32Array(N).fill(NO_WAVE) },
     uCenter: { value: REGIONS.map(() => new Vector3()) }, uSigma: { value: REGIONS.map(() => new Vector3(0.1, 0.1, 0.1)) }, uAim: { value: REGIONS.map(() => new Vector4(1, 1, WHOLE, PEAK - WHOLE)) },
-    uFocusOn: { value: 0 }, uRecovery: { value: 0 }, uTime: { value: 0 }, ...(bones ? { uBone: { value: bones } } : {}),
+    uFocusOn: { value: 0 }, uRecovery: { value: 0 }, uTime: { value: 0 }, ...(bones ? { uBone: { value: bones }, uMask: { value: null }, uView: { value: new Vector2(1, 1) } } : {}),
   };
   const skinned: Record<string, number> = bones ? { SKINNED: 1 } : {};
   const bodyMaterial = (fiber: boolean, glow: boolean) => new ShaderMaterial({

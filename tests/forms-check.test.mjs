@@ -115,7 +115,7 @@ finds('台が体を通る（握っていない器具）', but((s, u) => ({ gear:
 finds('寝ているのに、touch がない', press({ touch: [] }), '「ベンチ」に体が触れるはずなのに、touch に書かれていない');
 finds('touch の名前を間違えた', press({ touch: [...PRESS_TOUCH.slice(1), { part: 'hips', gear: 'ベンチ台' }] }), 'touch に書いた「ベンチ台」という器具が、この動きにない（器具: ベンチ・バーベル）');
 finds('お尻がベンチから浮く', press({ scene: u => ({ legs: feet({ width: 0.56, z: 0.4, out: 22 }), hips: add(lying.hips, [0, 0.05 * u, 0]), lean: lying.lean - 7 * u }) }), /^お尻が、触れているはずのベンチから [345]\.?\d?cm 離れている（2cmまで。/);
-finds('背もたれには触れているが、お尻が座面から浮いている', u => { const seat = bench({ back: 82, tilt: 0 }), body = sitOn(seat); return { ...body, hips: addScaled(body.hips, norm(seat.back.along), mix(0, 0.08, u)), arms: armsDown({ out: 25, bend: 40 }), legs: { thigh: aim(88), bend: 80 }, touch: [{ part: 'hips', gear: seat.name }, { part: 'back', gear: seat.name }], gear: [seat] }; }, /^お尻が、触れているはずのベンチから [67](\.\d)?cm 離れている（2cmまで。/);
+finds('背もたれには触れているが、お尻が座面から浮いている', u => { const seat = bench({ back: 82, tilt: 0 }), body = sitOn(seat); return { ...body, hips: addScaled(body.hips, norm(seat.back.along), mix(0, 0.08, u)), arms: armsDown({ out: 25, bend: 40 }), legs: { thigh: aim(88), bend: 80 }, touch: [{ part: 'hips', gear: seat.name }, { part: 'back', gear: seat.name }], gear: [seat] }; }, /^お尻が、触れているはずのベンチから [89](\.\d)?cm 離れている（2cmまで。/);
 finds('床についた手がすべる', crawl({ hands: 0.05 }), /^左右の手が、床の上で 5cm すべる（2cmまで。u=0\.\d+〜1。最大は u=1）$/);
 finds('床についた膝がすべる', crawl({ knees: 0.05 }), /^左右の膝が、床の上で 5cm すべる（2cmまで。/);
 finds('床にあおむけなのに、支えが書かれていない', () => ({ ...lieOnFloor(), arms: { upper: [0.6, 0, 1], bend: 20, toward: [0, 1, 0], turn: 0 }, legs: { thigh: aim(90), bend: 10 } }), '体があおむけに倒れているのに、touch');

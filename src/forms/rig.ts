@@ -359,7 +359,7 @@ const FINGER_A = 40, FINGER_B = 83;
 const THUMB_CLOSED = ((): Quat => {
   // 親指の付け根から先への向き（手の座標: 指の方・親指の側・手のひらの面の方）を、開いた形から、棒を巻く形へ
   const h = (a: number, c: number, p: number): Vec3 => add(add(scale(ALONG0, a), scale(ACROSS0, c)), scale(PALM0, p));
-  return qBetween(h(0.0316, 0.0263, 0.0137), h(0.0314, 0.0208, 0.022));
+  return qBetween(h(0.0316, 0.0263, 0.0137), h(0.036, 0.014, 0.021));
 })();
 
 // ---------- 脚 ----------
