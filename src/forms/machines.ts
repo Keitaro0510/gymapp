@@ -135,9 +135,9 @@ export function legPress({ from = 10, to = 92, width = 0.32, out = 12, high = 0 
 const FEET = feet({ width: 0.36, z: 0.43, out: 14 });
 
 /** チェストプレス。角度は肘の曲げ（from = 握りが胸の横、to = 前へ伸ばした所）。width = 始めの握りの間隔。握りは、足もとの軸で回る腕の先に付き、前へ行くほど少し寄る */
-export function chestPress({ from = 112, to = 12, width = 0.68 }: Range & { width?: number } = {}): Machine {
+export function chestPress({ from = 126, to = 12, width = 0.56 }: Range & { width?: number } = {}): Machine {
   const chair = bench({ back: 80, height: 0.41, length: 0.8, width: 0.32, bare: true, name: SEAT }), body = sitOn(chair), chest = torso(body).at(SPOT.barOnChest);
-  const go = norm([-0.15, 0, 1]), axis = cross(Y, go), r = 0.98, lean = 15; // lean = 始めに、腕が後ろへ倒れている角度
+  const go = norm([-0.1, 0, 1]), axis = cross(Y, go), r = 0.98, lean = 15; // lean = 始めに、腕が後ろへ倒れている角度
   const start: Vec3 = [width / 2, chest[1], chest[2] + 0.05], pivot = add(start, qRot(qAxis(axis, -lean), [0, -r, 0])), at = (deg: number): Vec3 => add(pivot, qRot(qAxis(axis, deg), [0, r, 0]));
   const arms = (deg: number): ArmReach => ({ grip: at(deg), thumb: scale(axis, -1), elbow: [1, -0.75, -0.7], wrist: 12 });
   const turnFor = (bend: number): number => find(-lean - 6, 40, deg => bend - armOf(body, arms(deg)).state.bend), a = turnFor(from), b = turnFor(to);
@@ -152,7 +152,7 @@ export function chestPress({ from = 112, to = 12, width = 0.68 }: Range & { widt
 }
 
 /** ペックデックフライ。角度は、腕の開き（0 = まっすぐ前、90 = 真横）。縦の握りが、肩の真上の軸で回る腕から下がる */
-export function pecDeck({ from = 92, to = -9 }: Range = {}): Machine {
+export function pecDeck({ from = 82, to = -9 }: Range = {}): Machine {
   const chair = bench({ back: 86, height: 0.41, length: 0.8, width: 0.3, bare: true, name: SEAT }), body = sitOn(chair), [x, top, z] = shoulderOf(body, [1, 0, 0.2]);
   const y = top - 0.09, r = 0.58, bar = top + 0.42, pivot: Vec3 = [x, y, z];
   const arms = (deg: number): ArmReach => { const c = Math.cos(deg * DEG), s = Math.sin(deg * DEG); return { grip: add(pivot, [r * s, 0, r * c]), thumb: Y, elbow: [c, -0.35, -s] }; };
@@ -195,13 +195,13 @@ export function cableStation(pulley: Vec3, start: Vec3): (tie: Vec3) => Gear[] {
 }
 
 /** シーテッドロウの、低い座面と足の板。body・legs は、膝を軽く曲げて座った形（knee = 膝の曲げ、lean = 胴の傾き）。ケーブルは cableStation(pulley, …) で足す */
-export function rowSeat({ knee = 32, lean = 0 }: { knee?: number; lean?: number } = {}): { gear: readonly Gear[]; seat: Surface; body: TorsoSpec; legs: LegPlant; pulley: Vec3 } {
+export function rowSeat({ knee = 26, lean = 0 }: { knee?: number; lean?: number } = {}): { gear: readonly Gear[]; seat: Surface; body: TorsoSpec; legs: LegPlant; pulley: Vec3 } {
   const height = 0.42, chair = bench({ height, width: 0.36, length: 0.86, bare: true, name: SEAT }), body = sitAt(chair.seat, { lean });
-  const up = norm([0, 0.32, -1]), toe = norm([0, 1, 0.32]), legs = (z: number): LegPlant => ({ sole: [0.13, 0.42, z], out: 8, up, toe }), z = find(0.5, 0.95, s => knee - legOf(body, legs(s)).bend);
-  const plates = joined('足の板', ...[0.13, -0.13].map(x => footPlate([x, 0.41, z], up, toe, [0.17, 0.32])));
+  const up = norm([0, 0.32, -1]), toe = norm([0, 1, 0.32]), legs = (z: number): LegPlant => ({ sole: [0.13, 0.35, z], out: 8, up, toe }), z = find(0.5, 0.95, s => knee - legOf(body, legs(s)).bend);
+  const plates = joined('足の板', ...[0.13, -0.13].map(x => footPlate([x, 0.34, z], up, toe, [0.17, 0.32])));
   const base = gear('枠', [
     strut([0, 0.03, -0.5], [0, 0.03, z + 0.5], 0.07), strut([-0.25, 0.03, -0.46], [0.25, 0.03, -0.46]), strut([0, 0.03, -0.36], [0, height - 0.09, -0.36]), strut([0, 0.03, 0.12], [0, height - 0.09, 0.12]),
-    strut([-0.18, 0.3, z + 0.06], [0.18, 0.3, z + 0.06], 0.05), strut([0, 0.03, z + 0.06], [0, 0.3, z + 0.06]),
+    strut([-0.18, 0.25, z + 0.06], [0.18, 0.25, z + 0.06], 0.05), strut([0, 0.03, z + 0.06], [0, 0.25, z + 0.06]),
   ]);
-  return { gear: [chair, base, plates], seat: chair.seat, body, legs: legs(z), pulley: [0, 0.6, z + 0.42] };
+  return { gear: [chair, base, plates], seat: chair.seat, body, legs: legs(z), pulley: [0, 0.75, z + 0.42] };
 }

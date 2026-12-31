@@ -48,15 +48,15 @@ export const SHELF: readonly Item[] = [
 
 // ---------- 仮の姿勢 ----------
 
-/** 前から水平に引く、狭い取っ手のケーブル（立って・座って） */
-function cableRow(body: TorsoSpec & Pick<Scene, 'legs'>, pulley: Vec3, still: readonly Gear[] = [], touch: Scene['touch'] = []): Motion {
-  const near = add(torso(body).at(SPOT.barOnBelly, 'spine2'), [0, 0, 0.07]), grips = (at: Vec3): ArmReach => hold(at, { width: 0.13, style: 'neutral', elbow: [0.6, -0.9, -0.5] });
+/** 前から水平に引く、狭い取っ手のケーブル（立って・座って）。引ききった握りは、拳が腹に触れる手前で、バーを腹に当てる所より up だけ高い */
+function cableRow(body: TorsoSpec & Pick<Scene, 'legs'>, pulley: Vec3, up: number, still: readonly Gear[] = [], touch: Scene['touch'] = []): Motion {
+  const near = add(torso(body).at(SPOT.barOnBelly, 'spine2'), [0, up, 0.035]), grips = (at: Vec3): ArmReach => hold(at, { width: 0.13, style: 'neutral', elbow: [0.6, -0.9, -0.5] });
   const far = reachTo(body, near, sub(pulley, near), grips, 10), pull = (at: Vec3): Vec3 => norm(sub(pulley, at)), tie = (at: Vec3): Vec3 => addScaled(at, pull(at), 0.165), station = cableStation(pulley, tie(far));
   return u => { const at = mix(far, near, u); return { ...body, arms: grips(at), touch, gear: [...still, closeGrip(at, pull(at)), ...station(tie(at))] }; };
 }
-/** スミスマシンのプレス。low = バーを下ろす所（休めの姿勢での、体の点） */
-function smithPress(back: number, low: Vec3, elbow: Vec3): Motion {
-  const seat = bench({ back }), body = sitOn(seat, { neck: back > 60 ? 0 : 6 }), down = torso(body).at(low), grips = (at: Vec3): ArmReach => hold(at, { width: 0.76, elbow, wrist: 12 }), up = reachTo(body, down, [0, 1, 0], grips, 10), rack = smithRack(down[2]);
+/** スミスマシンのプレス。low = バーを下ろす所（休めの姿勢での、体の点）、width = 手の幅 */
+function smithPress(back: number, low: Vec3, elbow: Vec3, width: number): Motion {
+  const seat = bench({ back }), body = sitOn(seat, { neck: back > 60 ? 0 : 6 }), down = torso(body).at(low), grips = (at: Vec3): ArmReach => hold(at, { width, elbow, wrist: 12 }), up = reachTo(body, down, [0, 1, 0], grips, 10), rack = smithRack(down[2]);
   return u => { const at = mix(up, down, u); return { ...body, legs: feet({ width: 0.5, z: 0.43, out: 18 }), arms: grips(at), touch: [{ part: 'hips', gear: seat.name }, { part: 'back', gear: seat.name }], gear: [seat, rack, smithBar(at)] }; };
 }
 function hipThrust(): Motion {
@@ -66,7 +66,7 @@ function hipThrust(): Motion {
 }
 function facePull(): Motion {
   // ロープは、親指を上にして握り、親指が後ろを向くまで引く。手は耳の横へ
-  const pulley: Vec3 = [0, 1.72, 1.2], body = stand({ width: 0.34, bend: 14, lean: -4 }), blades = (u: number) => ({ back: mix(-6, 14, u) });
+  const pulley: Vec3 = [0, 1.65, 1.2], body = stand({ width: 0.34, bend: 14, lean: -4 }), blades = (u: number) => ({ back: mix(-6, 14, u) });
   const arms = (h: Vec3, u: number): ArmReach => ({ grip: h, thumb: mix([0, 1, 0.1], [0.1, 0.35, -1], u), elbow: mix([1, -0.7, -0.2], [1, -0.3, -0.5], u) });
   const far = reachTo(body, [0.07, 1.46, 0.2], [0, 0.12, 1], h => arms(h, 0), 10, blades(0)), knot = (h: Vec3): Vec3 => { const m: Vec3 = [0, h[1], h[2]]; return addScaled(m, norm(sub(pulley, m)), Math.sqrt(0.36 ** 2 - h[0] ** 2)); }, station = cableStation(pulley, knot(far));
   return u => { const h = mix(far, [0.27, 1.62, 0.06], u), k = knot(h); return { ...body, blades: blades(u), arms: arms(h, u), gear: rig => [rope(k, rig.arm), ...station(k)] }; };
@@ -93,7 +93,8 @@ function dumbbellRow(): Motion {
   const flat = bench({ z: 0.38 }), top = flat.seat.point[1], knee: Vec3 = [-0.03, top + 0.058, -0.32], thigh = aim(28), hips = addScaled(add(knee, [SIZE.hip, 0, 0]), thigh, -SIZE.thigh);
   return u => ({
     hips, lean: 79, neck: -14, legs: { L: { sole: [0.3, 0, -0.52], out: 12 }, R: { thigh, bend: 122, toward: [0, 0, -1], ankle: -50 } },
-    arms: { L: { grip: mix([0.24, 0.37, -0.02], [0.23, 0.8, -0.2], u), thumb: [0, 0, 1], elbow: [0.15, 1, -0.9] }, R: touchAt([-0.09, top + 0.02, 0.02], [0, -1, 0], [1, 0, 0.2], [-1, 0, -0.4]) },
+    // 引く手は、肩の真下からお尻の方へ上がり、前腕はいつも真下へ垂れる。これ以上後ろへ引くと、ダンベルが立っている脚の太ももに当たる
+    arms: { L: { grip: mix([0.24, 0.37, -0.02], [0.26, 0.68, -0.24], u), thumb: [0, 0, 1], elbow: [0.2, 1, -0.6] }, R: touchAt([-0.09, top + 0.02, 0.02], [0, -1, 0], [1, 0, 0.2], [-1, 0, -0.4]) },
     touch: [{ part: 'hand', gear: flat.name, side: 'R' }, { part: 'knee', gear: flat.name, side: 'R' }], gear: rig => [flat, dumbbell(rig.arm.L.grip, rig.arm.L.thumb)],
   });
 }
@@ -103,8 +104,8 @@ function atArms(at: Vec3, arms: ArmReach, up: 1 | -1, shape: Omit<TorsoSpec, 'hi
   return body(find(0.3, 0.8, d => { const { state } = armOf(body(d), arms); return state.miss > 0 ? 1 : 8 - state.bend; }));
 }
 function pullUp(): Motion {
-  const bar: Vec3 = [0, 2.3, 0], frame = pullUpBar(), arms = hold(bar, { width: 0.58, elbow: [0.7, -1, 0] }), low = atArms(bar, arms, -1, { lean: -4 }, -0.03), up = shouldersAt([0, 2.13, -0.17], { lean: -14, spine: -10 });
-  return u => ({ ...up, lean: mix(-4, -14, u), spine: mix(0, -10, u), neck: mix(-6, -8, u), hips: mix(low.hips, up.hips, u), arms, legs: { thigh: aim(4), bend: 55 }, gear: [frame] });
+  const bar: Vec3 = [0, 2.3, 0], frame = pullUpBar(), arms = hold(bar, { width: 0.62, elbow: [0.7, -1, 0] }), low = atArms(bar, arms, -1, { lean: -2 }, -0.03), up = shouldersAt([0, 2.155, -0.18], { lean: -8, spine: -10 });
+  return u => ({ ...up, lean: mix(-2, -8, u), spine: mix(0, -10, u), neck: mix(-6, -8, u), hips: mix(low.hips, up.hips, u), arms, legs: { thigh: aim(4), bend: 75 }, gear: [frame] });
 }
 function legRaise(): Motion {
   const bar: Vec3 = [0, 2.3, 0], frame = pullUpBar(), arms = hold(bar, { width: 0.5, elbow: [0.7, -1, 0] }), body = atArms(bar, arms, -1, { lean: -2 }, -0.03);
@@ -112,18 +113,18 @@ function legRaise(): Motion {
 }
 function dips(): Motion {
   const height = 1.3, width = 0.56, bars = dipBars(height, width), arms: ArmReach = { grip: [width / 2, height, 0], thumb: [0, 0, 1], elbow: [0.35, 0, -1], r: 0.018, wrist: 12 };
-  const top = atArms([0, height, 0], arms, 1, { lean: 10 }, 0.03), low = shouldersAt([0, height + 0.24, 0.13], { lean: 34 });
-  return u => ({ lean: mix(10, 34, u), neck: mix(-4, -16, u), hips: mix(top.hips, low.hips, u), arms, legs: { thigh: aim(mix(2, 8, u)), bend: 70 }, gear: [bars] });
+  const top = atArms([0, height, 0], arms, 1, { lean: 10 }, 0.03), low = shouldersAt([0, height + 0.36, 0.2], { lean: 37 });
+  return u => ({ lean: mix(10, 37, u), neck: mix(-4, -18, u), hips: mix(top.hips, low.hips, u), arms, legs: { thigh: aim(mix(2, 8, u)), bend: 70 }, gear: [bars] });
 }
 const ROW = rowSeat();
 /** 名前は、部位の表（DEFAULT_PARTS）の種目名と同じ */
 export const FITS: Readonly<Record<string, Motion>> = {
   レッグプレス: legPress().at, レッグエクステンション: legExtension().at, レッグカール: legCurl().at,
   チェストプレス: chestPress().at, ペックデックフライ: pecDeck().at, マシンラテラルレイズ: lateralRaise().at,
-  シーテッドロウ: cableRow({ ...ROW.body, legs: ROW.legs }, ROW.pulley, ROW.gear, [{ part: 'hips', gear: 'シート' }, { part: 'foot', gear: '足の板' }]),
-  スタンディングケーブルロウ: cableRow(stand({ width: 0.36, bend: 20, lean: 8, neck: -4 }), [0, 1.02, 1.05]),
+  シーテッドロウ: cableRow({ ...ROW.body, legs: ROW.legs }, ROW.pulley, 0.08, ROW.gear, [{ part: 'hips', gear: 'シート' }, { part: 'foot', gear: '足の板' }]),
+  スタンディングケーブルロウ: cableRow(stand({ width: 0.3, bend: 22, lean: 3 }), [0, 1.15, 1.15], 0),
   フェイスプル: facePull(), トライセプスプレスダウン: pressdown(),
-  スミスインクラインプレス: smithPress(30, SPOT.barOnCollar, [0.6, -1, 0]), スミスショルダープレス: smithPress(80, [0, 1.43, 0.17], [0.7, -1, 0.1]),
+  スミスインクラインプレス: smithPress(30, lerp(SPOT.barOnCollar, SPOT.barOnChest, 0.3), [0.6, -1, 0], 0.66), スミスショルダープレス: smithPress(80, [0, 1.5, 0.155], [0.6, -1, 0.5], 0.62),
   ヒップスラスト: hipThrust(), カーフレイズ: calfRaise(), ブルガリアンスクワット: bulgarian(), ワンハンドダンベルロウ: dumbbellRow(),
   懸垂: pullUp(), レッグレイズ: legRaise(), チェストディップ: dips(),
 };
@@ -153,7 +154,7 @@ export function gearCells(o: { ids: readonly string[]; gear?: boolean | string; 
     columns: o.columns ?? o.views.length * o.us.length,
     cells: Object.entries(FITS).filter(([name]) => wanted(name)).flatMap(([name, motion]) => {
       const { primary, secondary = [] } = DEFAULT_PARTS[name] ?? {}, levels = primary ? glow({ primary, secondary }, 1) : {};
-      return o.views.flatMap(v => o.us.map(u => ({ motion, u, yaw: v.yaw, pitch: v.pitch, zoom: o.zoom, title: `${name}  ${u ? '終わり' : '始め'}`, levels })));
+      return o.views.flatMap(v => o.us.map(u => ({ motion, u, yaw: v.yaw, pitch: v.pitch, zoom: o.zoom, title: `${name}  ${u === 0 ? '始め' : u === 1 ? '終わり' : `u=${u}`}`, levels })));
     }),
   };
   const items = SHELF.filter(i => wanted(i.name));
