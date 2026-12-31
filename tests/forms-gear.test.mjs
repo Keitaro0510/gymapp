@@ -229,13 +229,16 @@ const glassAt = async (id, yaw) => {
 test('描く側: 重りの円板は、体を隠す向きでは両側とも全体がガラスになり、隠さない向きでは黒いまま。動いている間は変わらない', async () => {
   for (const id of ['squat', 'overhead-press', 'barbell-curl']) assert.equal(await glassAt(id, 20), 0, id); // 斜め前から
   for (const id of ['squat', 'hip-thrust', 'bench-press']) assert.ok(await glassAt(id, 80) > 0.9, id); // 横から
-  const turning = await Promise.all(Array.from({ length: 15 }, (_, i) => glassAt('squat', 30 + i * 2)));
-  assert.ok(turning.every((x, i) => !i || Math.abs(x - turning[i - 1]) < 0.4), `回すと、とびとびに変わる: ${turning}`);
+  for (const [id, from] of [['squat', 30], ['pull-up', 60], ['skull-crusher', 150]]) {
+    const turning = await Promise.all(Array.from({ length: 25 }, (_, i) => glassAt(id, from + i * 2)));
+    assert.ok(Math.max(...turning) - Math.min(...turning) > 0.8 && turning.every((x, i) => !i || Math.abs(x - turning[i - 1]) < 0.2), `${id}: 指で回すと、急に切りかわる（2度ごとの値 ${turning}）`);
+  }
 });
-test('描く側: 透けるのは、幅の広いものだけ（棒・枠・柱・レバーは、体の手前でも透けない）', () => {
+test('描く側: 柱・枠・背もたれは、体を隠す向きでガラスになる。レバー・握り・バー・ディップの棒は、体の手前でも透けない', async () => {
   const see = gears => { const props = createProps(), { frame } = poseAt(legExtension().at, 0).rig; props.update(gears, frame); const out = []; props.object.traverse(m => { if (m.isMesh) out.push(m.material.transparent); }); props.dispose(); return out; };
-  assert.ok(see([lever([[0, 0, 0], [0, 1, 0]]), dipBars(), pullUpBar(), smithRack(0, { top: 1.6, low: 1 }), latBar([0, 1, 0]), roller([0, 1, 0])]).every(x => !x));
-  assert.ok(see([bench({ back: 80 })]).includes(true));
+  assert.ok(see([lever([[0, 0, 0], [0, 1, 0]]), dipBars(), latBar([0, 1, 0]), roller([0, 1, 0]), grip([0, 1, 0], [1, 0, 0])]).every(x => !x));
+  for (const g of [bench({ back: 80 }), cableTower([0, 1, 0]), smithRack(0, { top: 1.6, low: 1 }), pullUpBar()]) assert.ok(see([g]).includes(true), g.name);
+  assert.equal(await glassAt('lat-pulldown', 145), 0); assert.ok(await glassAt('lat-pulldown', 0) > 0.9, 'ラットプルダウンの柱が、正面から見た体を隠す');
 });
 
 test('描く側: 種目を何度替えても、柱はまとまったまま（部品ごとに分けるのは、続けて形の変わる器具だけ）', () => {
