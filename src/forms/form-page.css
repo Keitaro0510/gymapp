@@ -22,13 +22,15 @@
   .form-head .part small { font-size: 13px; font-weight: 400; color: var(--color-mist); }
 
   .form-room { flex: 1; min-height: 0; margin: 4px 0 6px; pointer-events: none; }
-  .form-still { position: absolute; inset: 0; opacity: .5; animation: form-wait 2.4s ease-in-out infinite alternate; }
-  .live .form-still { opacity: 0; visibility: hidden; animation: none; transition: opacity .35s .15s, visibility 0s .5s; }
-  .lost .form-still { opacity: 1; animation: none; }
-  @keyframes form-wait { from { opacity: .28; } to { opacity: .6; } }
-  .form-hint { position: absolute; bottom: 72px; right: 20px; pointer-events: none; display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--color-ice); transition: opacity .5s; }
+  /* 3D が来るまでの、静止画の体。薄く、息をするように */
+  .form-still { position: absolute; inset: 0; transition: opacity .28s, visibility 0s .3s; }
+  .form-still > div { height: 100%; animation: form-wait 2.2s ease-in-out infinite alternate; }
+  .live .form-still { opacity: 0; visibility: hidden; }
+  .lost .form-still > div { animation: form-lit .6s both; }
+  @keyframes form-wait { from { opacity: .3; } to { opacity: .6; } }
+  @keyframes form-lit { from { opacity: .45; } }
+  .form-hint { position: absolute; bottom: 72px; right: 20px; pointer-events: none; display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--color-ice); animation: form-late .5s 1.3s backwards; transition: opacity .5s; }
   .form-hint.gone { opacity: 0; }
-  .form-hint.late { animation: form-late .5s 1.4s both; }
   @keyframes form-late { from { opacity: 0; } }
 
   /* ---------- 操作 ---------- */

@@ -110,10 +110,12 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
   const toggle = () => { setPlaying(!playing); player.current?.play(playing ? 0 : slow ? 0.5 : 1); };
   const pace = () => { setSlow(!slow); if (playing) player.current?.play(slow ? 1 : 0.5); };
   const seek = (u: number) => { setPlaying(false); player.current?.seek(u); };
+  /** 「始め ―●― 終わり」をなぞる。端の近くは、ぴったりの姿勢にする（「始め」「終わり」の字を押したときも） */
   const scrub = (e: PointerEvent<HTMLElement>) => {
-    if (e.type === 'pointerdown') e.currentTarget.setPointerCapture(e.pointerId); else if (!e.buttons) return;
-    const line = e.currentTarget.firstElementChild!.getBoundingClientRect();
-    seek(Math.min(1, Math.max(0, (e.clientX - line.left) / line.width)));
+    const down = e.type === 'pointerdown', near = down ? 0.14 : 0.03;
+    if (down) e.currentTarget.setPointerCapture(e.pointerId); else if (!e.buttons) return;
+    const line = e.currentTarget.firstElementChild!.getBoundingClientRect(), u = (e.clientX - line.left) / line.width;
+    seek(u < near ? 0 : u > 1 - near ? 1 : u);
   };
 
   return (
@@ -126,10 +128,10 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
         <p className="part"><i><i ref={dot} /></i>{MUSCLE_LABEL[info.primary]}{info.secondary.length > 0 && <small>補助　{info.secondary.map(m => MUSCLE_LABEL[m]).join('・')}</small>}</p>
       </header>
       <div ref={room} className="form-room" role="img" aria-label={`${info.label}の動き。${words}`}>
-        <div className="form-still"><StillBody side={sideFor([info.primary])} levels={lit(info.primary, info.secondary)} /></div>
+        <div className="form-still"><div><StillBody side={sideFor([info.primary])} levels={lit(info.primary, info.secondary)} /></div></div>
       </div>
-      {phase === 'wait' && <p className="form-hint late" role="status">動きを読んでいます</p>}
-      {phase === 'live' && <p className={`form-hint ${hint ? '' : 'gone'}`} aria-hidden="true"><Icon name="turn" size={18} />指で回せます</p>}
+      {phase === 'wait' && <p key="wait" className="form-hint" role="status">動きを読んでいます</p>}
+      {phase === 'live' && <p key="turn" className={`form-hint ${hint ? '' : 'gone'}`} aria-hidden="true"><Icon name="turn" size={18} />指で回せます</p>}
       {phase === 'lost'
         ? <div className="form-lost" role="status">
           <p>{navigator.onLine ? '体の動きを出せませんでした' : '圏外のため、体の動きを読めませんでした'}</p>
