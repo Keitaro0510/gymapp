@@ -178,6 +178,7 @@ newYear('大晦日: 表のすぐ下から、年のふり返りを開ける。終
   await at(page, '2026-12-31T19:30:00+09:00');
   await open(page, { tab: 'calendar' });
   const door = page.getByRole('button', { name: /2026年のふり返り/ });
+  expect(await door.evaluate(el => { const box = el.getBoundingClientRect(); return [Math.round(box.width), innerWidth - Math.round(box.right)]; })).toEqual([await page.evaluate(() => innerWidth), 0]); // 帯は、画面の幅いっぱい
   await expect(door).toHaveCount(1);
   await expect(door).toBeInViewport({ ratio: .99 });
   await door.click();

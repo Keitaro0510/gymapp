@@ -17,9 +17,8 @@ export function YearEntry() {
   const year = useMemo(() => yearToRecap(workouts, today), [workouts, today]);
   if (!year) return null;
   return (
-    <button type="button" className="year" onClick={() => openOverlay({ kind: 'recap', period: 'year', start: year.start })}>
-      <span className="num">{year.year}</span>
-      <span className="min-w-0 flex-1 text-16 font-semibold">この1年のふり返り</span>
+    <button type="button" className="today-year" onClick={() => openOverlay({ kind: 'recap', period: 'year', start: year.start })}>
+      <span className="flex min-w-0 flex-1 items-baseline gap-1"><span className="num">{year.year}</span><span className="text-16 font-semibold">年のふり返り</span></span>
       <Icon name="play" size={22} />
     </button>
   );
