@@ -207,8 +207,8 @@ const shapeOf = (o: TorsoShape): TorsoShape => {
 
 /** 皮ふがクッションに沈む分 */
 const SINK = 0.006;
-/** 座ったときの、股関節から座面までの高さ（お尻の下の厚み） */
-export const SEAT_HEIGHT = 0.096;
+/** 座ったときの、股関節から座面までの高さ（お尻の下の厚み。やわらかいクッションに、皮ふが 2〜3cm 沈む） */
+export const SEAT_HEIGHT = 0.12;
 const BUTT: Vec3 = [0, 0.905, -0.121], BLADE: Vec3 = [0, 1.345, -0.124], BELLY: Vec3 = [0, 0.96, 0.12], RIBS: Vec3 = [0, 1.275, 0.146];
 
 export interface LieOptions extends TorsoShape {
