@@ -239,6 +239,7 @@ test('描く側: 柱・枠・背もたれは、体を隠す向きでガラスに
   for (const g of [bench({ back: 80 }), cableTower([0, 1, 0]), smithRack(0, { top: 1.6, low: 1 }), pullUpBar()]) assert.ok(see([g]).includes(true), g.name);
   assert.ok(see([cableTower([0, 1, 0])]).every(x => x), '滑車だけが、黒いまま残る');
   for (const back of [30, 80]) { const g = bench({ back }); for (const p of placed(g).filter(x => !x.veil)) assert.ok(Math.max(...corners(p).map(c => c[1])) < g.seat.point[1] + 0.03, `背もたれ ${back}度: 座面より上に、黒いまま残る部品がある`); }
+  assert.ok(lateralRaise().at(0).gear.filter(g => g.name === '上げる腕').every(g => g.parts.filter(p => p.look === 'pad').every(p => p.veil)), 'マシンラテラルレイズのパッドが、後ろから見た前腕を隠す');
   assert.equal(await glassAt('lat-pulldown', 145), 0); assert.ok(await glassAt('lat-pulldown', 0) > 0.9, 'ラットプルダウンの柱が、正面から見た体を隠す');
 });
 
