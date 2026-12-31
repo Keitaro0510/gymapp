@@ -352,7 +352,7 @@ test('年末年始は、年のふり返りを開ける', async ({ page, context 
   await open(page);
   await expect(range(page, '回復')).toBeChecked(); // 今週の記録がなければ、回復の体
   await scrollDown(page);
-  await page.getByRole('button', { name: '2026年のふり返り' }).click();
+  await page.getByRole('button', { name: /2026 ?年のふり返り/ }).click(); // 数字と字は別の要素なので、読み上げの名前には間に空白が入る
   await expect(page.locator('.page')).toBeVisible();
 });
 
