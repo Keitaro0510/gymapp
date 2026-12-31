@@ -9,6 +9,8 @@ import type { Body } from './body.ts';
 export interface StageOptions {
   /** 時間を進める（秒）。描く必要があれば true を返す。false が続くと、次に invalidate() が呼ばれるまで止まる */
   frame(seconds: number, now: number): boolean;
+  /** 1枚描く直前（床の影など、別の所に描いておくもの） */
+  before?(): void;
   /** 1枚描いたあと */
   drawn?(): void;
   resized?(width: number, height: number): void;
@@ -112,6 +114,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   function draw(): void {
     if (!body || disposed || isLost) return;
     renderer.info.reset();
+    options.before?.();
     const glow = body.hottest > 0.03;
     if (glow) {
       body.glowOnly(true);

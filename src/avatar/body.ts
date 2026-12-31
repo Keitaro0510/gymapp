@@ -12,6 +12,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { MUSCLES } from '../muscles.ts';
 import type { Muscle } from '../muscles.ts';
 import type { Levels } from '../coach/types.ts';
+import { SKIN_GLSL, mirrorBone } from './skin.ts';
 
 /** 部位の並び。body.glb の中の部位の番号と同じ（tools/avatar/parts.py の REGIONS） */
 export const REGIONS: readonly Muscle[] = MUSCLES.map(m => m.id);
@@ -26,14 +27,14 @@ let loading: Promise<BodyParts> | null = null;
 
 /** 形のデータを読む。一度読んだら、画面を作り直しても使い回す（失敗したら、次はもう一度読む） */
 export function loadParts(): Promise<BodyParts> {
-  loading ??= readParts().catch((e: unknown) => { loading = null; throw e; });
+  loading ??= readParts(new URL('./body.glb', import.meta.url).href).catch((e: unknown) => { loading = null; throw e; });
   return loading;
 }
 
-async function readParts(): Promise<BodyParts> {
+export async function readParts(url: string): Promise<BodyParts> {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(new URL('./body.glb', import.meta.url).href);
+  const gltf = await loader.loadAsync(url);
   gltf.scene.updateMatrixWorld(true);
   const get = (name: string): BufferGeometry => {
     const o = gltf.scene.getObjectByName(name);
@@ -45,7 +46,7 @@ async function readParts(): Promise<BodyParts> {
   return { muscles: get('muscles'), core: get('core'), skin: get('skin') };
 }
 
-type Raw = Uint8Array | Uint16Array | Int16Array | Float32Array;
+type Raw = Uint8Array | Int8Array | Uint16Array | Int16Array | Float32Array;
 
 /** 右半身を x で鏡に写して、1つの全身のメッシュにする */
 function mirror(g: BufferGeometry, scale: Vector3, offset: Vector3): BufferGeometry {
@@ -74,6 +75,9 @@ function mirror(g: BufferGeometry, scale: Vector3, offset: Vector3): BufferGeome
       const stride = interleaved ? a.data.stride : size, start = interleaved ? a.offset : 0;
       const o = new (src.constructor as new (length: number) => Raw)(n * 2 * size);
       for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) o[i * size + c] = o[(i + n) * size + c] = src[start + i * stride + c] ?? 0;
+      // 左半身は、左の骨に付ける。接線の1つ（_grt）は、鏡で向きが逆になる（skin.ts の bend）
+      if (name === '_jnt') for (let i = n * size; i < o.length; i++) o[i] = mirrorBone(o[i]!);
+      if (name === '_grt') for (let i = n * size; i < o.length; i++) o[i] = -o[i]!;
       out.setAttribute(name, new BufferAttribute(o, size, a.normalized));
     }
   }
@@ -146,9 +150,19 @@ void heat() {
 }
 `;
 
+/** 骨で曲げるとき（フォーム）だけ、休めの姿勢の点と法線を、いまの形に動かす。部位の光は、休めの姿勢の場所で決まる */
+const BEND = /* glsl */`
+#ifdef SKINNED
+${SKIN_GLSL}
+#else
+void bend(inout vec3 p, inout vec3 n) {}
+#endif
+`;
+
 const BODY_VERTEX = /* glsl */`
 ${COMMON}
 ${HEAT_VERTEX}
+${BEND}
 #ifdef FIBER
 attribute vec2 _fib;
 #endif
@@ -164,8 +178,10 @@ void main() {
   vA = vec4(0.0, 0.0, 0.0, _wgt.w);
   vId = 0.0;
 #endif
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vN = normalMatrix * normal; vP = mv.xyz;
+  vec3 at = position, nor = normal;
+  bend(at, nor);
+  vec4 mv = modelViewMatrix * vec4(at, 1.0);
+  vN = normalMatrix * nor; vP = mv.xyz;
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -191,6 +207,9 @@ void main() {
   float ndv = clamp(dot(n, v), 0.0, 1.0);
   float fr = pow(1.0 - ndv, 2.2);
   float ao = vA.w;
+#ifdef SKINNED
+  ao = mix(1.0, ao, 0.62);   // くぼみの暗さは立ち姿で焼いたものなので、動くときは薄める
+#endif
 
   // 光: 左上のやわらかい主光と、両わきの縁の光
   vec3 L1 = normalize(vec3(-0.40, 0.70, 0.60));
@@ -241,11 +260,14 @@ void main() {
 const SKIN_VERTEX = /* glsl */`
 ${COMMON}
 ${HEAT_VERTEX}
+${BEND}
 varying vec3 vN; varying vec3 vP;
 void main() {
   heat();
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vN = normalMatrix * normal; vP = mv.xyz;
+  vec3 at = position, nor = normal;
+  bend(at, nor);
+  vec4 mv = modelViewMatrix * vec4(at, 1.0);
+  vN = normalMatrix * nor; vP = mv.xyz;
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -307,6 +329,7 @@ export interface BodyUniforms {
   uFocusOn: { value: number };
   uRecovery: { value: number };
   uTime: { value: number };
+  uBone?: { value: Float32Array };
 }
 
 /** 部位ごとの中心と広がり（右半身）。熱が中心から灯るように見せるため */
@@ -335,22 +358,24 @@ export const NO_WAVE = -99;
 const CHANGE_SECONDS = 0.6;
 const easeInOut = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 
-export function createBody(parts: BodyParts): Body {
+/** bones は、骨で曲げるときだけ渡す（skin.ts の表。中身を書きかえると、次に描くときに形が変わる） */
+export function createBody(parts: BodyParts, bones?: Float32Array): Body {
   const uniforms: BodyUniforms = {
     uLevel: { value: new Float32Array(N) }, uPulse: { value: new Float32Array(N) }, uFocus: { value: new Float32Array(N) }, uFlash: { value: new Float32Array(N) }, uWave: { value: new Float32Array(N).fill(NO_WAVE) },
     uCenter: { value: REGIONS.map(() => new Vector3()) }, uSigma: { value: REGIONS.map(() => new Vector3(0.1, 0.1, 0.1)) },
-    uFocusOn: { value: 0 }, uRecovery: { value: 0 }, uTime: { value: 0 },
+    uFocusOn: { value: 0 }, uRecovery: { value: 0 }, uTime: { value: 0 }, ...(bones ? { uBone: { value: bones } } : {}),
   };
+  const skinned: Record<string, number> = bones ? { SKINNED: 1 } : {};
   const bodyMaterial = (fiber: boolean, glow: boolean) => new ShaderMaterial({
     uniforms: uniforms as unknown as ShaderMaterial['uniforms'], vertexShader: BODY_VERTEX, fragmentShader: BODY_FRAGMENT, side: FrontSide,
-    defines: { ...(fiber ? { FIBER: 1 } : {}), ...(glow ? { GLOWPASS: 1 } : {}) },
+    defines: { ...skinned, ...(fiber ? { FIBER: 1 } : {}), ...(glow ? { GLOWPASS: 1 } : {}) },
   });
   const look = { muscles: bodyMaterial(true, false), core: bodyMaterial(false, false) };
   const glow = { muscles: bodyMaterial(true, true), core: bodyMaterial(false, true) };
   // 皮ふは、いちばん手前の1枚だけを見せる（先に奥行きだけを描く）
-  const skinDepth = new ShaderMaterial({ uniforms: uniforms as unknown as ShaderMaterial['uniforms'], vertexShader: SKIN_VERTEX, fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }', colorWrite: false });
+  const skinDepth = new ShaderMaterial({ uniforms: uniforms as unknown as ShaderMaterial['uniforms'], vertexShader: SKIN_VERTEX, fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }', colorWrite: false, defines: skinned });
   const skinLook = new ShaderMaterial({
-    uniforms: uniforms as unknown as ShaderMaterial['uniforms'], vertexShader: SKIN_VERTEX, fragmentShader: SKIN_FRAGMENT,
+    uniforms: uniforms as unknown as ShaderMaterial['uniforms'], vertexShader: SKIN_VERTEX, fragmentShader: SKIN_FRAGMENT, defines: skinned,
     transparent: true, depthWrite: false, depthFunc: LessEqualDepth,
     blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
   });
@@ -360,6 +385,7 @@ export function createBody(parts: BodyParts): Body {
   const muscles = new Mesh(share(parts.muscles), look.muscles), core = new Mesh(share(parts.core), look.core);
   const skinBack = new Mesh(skinShape, skinDepth), skin = new Mesh(skinShape, skinLook);
   muscles.renderOrder = 0; core.renderOrder = 1; skinBack.renderOrder = 2; skin.renderOrder = 3;
+  if (bones) for (const o of [muscles, core, skinBack, skin]) o.frustumCulled = false; // 動くと、休めの姿勢の大きさでは見切れを判断できない
   const object = new Group();
   object.add(muscles, core, skinBack, skin);
   measure(parts.muscles, uniforms.uCenter.value, uniforms.uSigma.value);
