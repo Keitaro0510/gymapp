@@ -39,9 +39,10 @@ def smin(a, b, k): t = np.maximum(k - np.abs(a - b), 0); return np.minimum(a, b)
 # ---------- 皮ふの厚み: もとの皮ふは、二の腕の後ろと肘で 20mm 以上、肩の後ろで 30mm 以上、筋肉と骨から離れている（動かすと、中の空いた袋に見える）。
 # 中身（筋肉と骨）をなめらかにした形から、腕は 10mm、肩の後ろと背中の上は 16mm までに寄せる ----------
 def along(a, b): a, b = np.array(a, float), np.array(b, float); d = b - a; return ((X - a[0]) * d[0] + (Y - a[1]) * d[1] + (Z - a[2]) * d[2]) / (d @ d)
+def draw_in(skin, to, k, w): return (skin + w * (smin(skin, to, k) - skin)).astype(np.float32)   # w は、寄せる割合。境目は広くとる（せまいと、皮ふに段ができて、光の筋に見える）
 SHOULDER, ELBOW, WRIST = (-164, -76, 1315), (-209, -68, 1040), (-261, -117, 807); inner, loose = np.load(D + '/vox.npz')['b'].astype(np.float32), skin
-back = ss(960, 1080, Z) * ss(1420, 1360, Z) * ss(-95, -65, Y) * ss(-40, -80, X); skin = smin(skin, ndi.gaussian_filter(inner, 5) + 16 + 60 * (1 - back), 12)
-arm = ss(.30, .55, along(SHOULDER, ELBOW)) * ss(.95, .70, along(ELBOW, WRIST)) * ss(-140, -165, X); skin = smin(skin, ndi.gaussian_filter(inner, 2) + 10 + 60 * (1 - arm), 8).astype(np.float32); del inner, back, arm
+skin = draw_in(skin, ndi.gaussian_filter(inner, 5) + 16, 12, ss(960, 1080, Z) * ss(1430, 1340, Z) * ss(-95, -60, Y) * ss(-30, -110, X))
+skin = draw_in(skin, ndi.gaussian_filter(inner, 2) + 10, 8, ss(.20, .55, along(SHOULDER, ELBOW)) * ss(.95, .65, along(ELBOW, WRIST)) * ss(-135, -165, X)); del inner
 
 # ---------- 切れ目 ----------
 limb = ss(20, 60, Z) * (1 - ss(1385, 1420, Z)) * (1 - ss(860, 800, Z) * ss(-165, -180, X))   # 手・足・顔のほかは、細かいでこぼこをならす
