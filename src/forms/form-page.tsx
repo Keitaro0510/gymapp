@@ -41,7 +41,7 @@ export function FormPage({ ex }: { ex: string }) {
       {info ? <FormBody key={info.id} ex={ex} info={info} near={chosen} covered={picking} onCue={setCue} /> : <NoBody ex={ex} parts={parts} />}
       <div ref={text} className="form-text">
         {info ? <Points info={info} on={cue} /> : <>
-          <p className="text-19 font-semibold break-keep">この種目の動きは、準備中です</p>
+          <p className="text-19 font-semibold break-keep">この種目の動きは、まだありません</p>
           <p className="mt-1 text-15 break-keep text-ice">近い動きを選ぶと、ここで見られます</p>
           <PrimaryButton className="mt-5" onClick={() => setPicking(true)}>近い動きを選ぶ</PrimaryButton>
         </>}
