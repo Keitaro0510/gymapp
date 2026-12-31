@@ -210,7 +210,7 @@ if FORM:   # ここから先は、わきと股を開いた皮ふ（carve.py）�
     KNUCKLE = np.array([W.at[k + 'AR'] for k in ('lit', 'rng', 'mid', 'idx')])[::-1]; THUMB_ = [W.at['thuBR'], W.at['thuCR'], W.thumbtip]
     def beyond(x, y, z):   # 指の付け根の関節から、指の先の方へ何 mm か（親指は、付け根から2つめの関節から）。手でない所は、大きな負の数
         u = 0.88 * (np.interp(x, KNUCKLE[:, 0], KNUCKLE[:, 2]) - z) - 0.47 * (y + 140); a, b = THUMB_[0], unit3(THUMB_[2] - THUMB_[0]); p = [q - o for q, o in zip((x, y, z), a)]
-        t = sum(q * o for q, o in zip(p, b)); r = np.sqrt(np.maximum(sum(q * q for q in p) - t * t, 0)); return np.where((x < -170) & (z < 850), np.where((r < 17) & (x < -292), np.maximum(t, u * 0 + t), u), -999.0)
+        t = sum(q * o for q, o in zip(p, b)); r = np.sqrt(np.maximum(sum(q * q for q in p) - t * t, 0)); return np.where((x < -170) & (z < 850), np.where((r < 17) & (x < -292), t, u), -999.0)
 else: np.savez(os.path.join(OUT, '..', 'skin.npz'), V=skin.vertices, T=skin.faces, LV=lat.vertices, LT=lat.faces)   # carve.py が使う
 
 # ---------- 芯 ----------
