@@ -9,7 +9,8 @@
   /* 体のうしろの光。力を出すときに、少し明るくなる */
   .form-light { position: absolute; inset: 4% 0 0; pointer-events: none; opacity: .65; will-change: opacity; background: radial-gradient(64% 46% at 50% 50%, rgb(58 136 255 / .6), transparent); }
   .form-canvas { --fade: linear-gradient(transparent calc(var(--head, 0px) - 20px), #000 calc(var(--head, 0px) + 14px), #000 86%, transparent); position: absolute; inset: 0; opacity: 0; mask-image: var(--fade); -webkit-mask-image: var(--fade); }
-  .live .form-canvas { opacity: 1; transition: opacity .5s; }
+  /* 静止画の体が消えてから出す（2人が重なって見えない）。0.13秒は、form-body.tsx の SHOW_AFTER と同じ */
+  .live .form-canvas { opacity: 1; transition: opacity .35s .13s; }
 
   .form-head { flex: none; pointer-events: none; padding: calc(12px + var(--safe-t)) 20px 0 56px; }
   .form-head .title { font-size: 23px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
@@ -23,9 +24,9 @@
 
   .form-room { flex: 1; min-height: 0; margin: 10px 0 6px; pointer-events: none; }
   /* 3D が来るまでの、静止画の体。薄く、息をするように */
-  .form-still { position: absolute; inset: 0; transition: opacity .28s, visibility 0s .3s; }
+  .form-still { position: absolute; inset: 0; }
   .form-still > div { height: 100%; animation: form-wait 2.2s ease-in-out infinite alternate; }
-  .live .form-still { opacity: 0; visibility: hidden; }
+  .live .form-still { opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s; }
   .lost .form-still > div { animation: form-lit .6s both; }
   @keyframes form-wait { from { opacity: .3; } to { opacity: .6; } }
   @keyframes form-lit { from { opacity: .45; } }

@@ -5,13 +5,13 @@ import { test, expect, expectTidy, open } from './app.mjs';
 const EX = 'バーベルスクワット';
 const FAKE = `
 export async function createPlayer(box, move, o) {
-  const canvas = document.createElement('canvas'), me = { move: move.info.id, options: o, calls: [], disposed: 0 };
+  const canvas = document.createElement('canvas'), me = { move: move.info.id, options: o, calls: [], entered: 0, disposed: 0 };
   (window.made ??= []).push(me);
   if (window.broken) { o.onLost(); }
   box.append(canvas);
   const note = name => (...a) => { me.calls.push([name, ...a].join(' ')); };
   o.onBeat(0, 0.4, 0, 0);
-  return { words: '始めは、膝を伸ばす。終わりは、膝を深く曲げる', play: note('play'), seek(u) { note('seek')(Number(u.toFixed(2))); o.onBeat(u, 0.6, u < 0.1 ? 0 : u > 0.9 ? 2 : 1, 0); }, pause: note('pause'), resume: note('resume'), dispose() { me.disposed++; canvas.remove(); } };
+  return { words: '始めは、膝を伸ばす。終わりは、膝を深く曲げる', enter() { me.entered++; }, play: note('play'), seek(u) { note('seek')(Number(u.toFixed(2))); o.onBeat(u, 0.6, u < 0.1 ? 0 : u > 0.9 ? 2 : 1, 0); }, pause: note('pause'), resume: note('resume'), dispose() { me.disposed++; canvas.remove(); } };
 }`;
 
 test.beforeEach(async ({ page }) => { await page.route(/\/src\/forms\/player\.ts/, r => r.fulfill({ contentType: 'text/javascript', body: FAKE })); });
@@ -118,6 +118,20 @@ test('体がいましていることに合うコツが光る。合うコツが�
   await live(page);
   await beat(1, 2); await expect(on).toContainText('額を過ぎたら、頭を腕の間へ');
   await beat(0.5, 3); await expect(on).toHaveCount(0); // 下ろす間に合うコツは、書いていない
+});
+
+test('静止画の体が消えてから、3D の体を出す（2人が重なって見えない）', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { // それぞれがどれだけ見えているかを、毎コマ書きとめる
+    const seen = window.seen = [], shown = name => { const e = document.querySelector(name), c = e && getComputedStyle(e); return c?.visibility === 'visible' ? Number(c.opacity) : 0; };
+    const look = () => { seen.push([shown('.form-still'), shown('.form-canvas')]); requestAnimationFrame(look); };
+    look();
+  });
+  await openForm(page);
+  await live(page);
+  await expect(page.locator('.form-canvas')).toHaveCSS('opacity', '1');
+  expect(await page.evaluate(() => window.seen.filter(([still, body]) => still > 0.1 && body > 0.1).length)).toBe(0);
+  expect(await page.evaluate(() => window.made.at(-1).entered)).toBe(1); // 見え始めてから、回り込む
 });
 
 test('途中で失われたら、自分で1回作り直す。すぐまた失われたら知らせて、「もう一度」', async ({ page }) => {

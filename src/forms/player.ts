@@ -23,6 +23,8 @@ export interface PlayerOptions {
 export interface Player {
   /** 始めと終わりの姿勢を、短い言葉にしたもの（読み上げ用） */
   readonly words: string;
+  /** 見え始めるときに、1度だけ呼ぶ。少し横の、離れた所から回り込んで、見やすい向きで止まる */
+  enter(): void;
   /** くり返す。speed は 1 がふつう、0.5 が半分の速さ、0 で止まる。急に変えず、なめらかに変わる */
   play(speed: number): void;
   /** 進み具合 u の姿勢にして、止める。続けて呼んで、なぞって動かせる（小さいほうへなぞると、戻りの動きになる） */
@@ -85,13 +87,13 @@ export async function createPlayer(box: HTMLElement, { info, at }: Move, o: Play
   // 床の輪は、はじめに渡した姿勢の真ん中に置かれる。動きの真ん中の姿勢を先に渡しておくと、体が大きく進む種目でも、輪が動かない
   stage.setFrame(poseAt(at, 0.5, frame).rig.frame);
   show(0);
-  // 少し横の、離れた所から回り込んで、見やすい向きで止まる
+  // 見え始めるまで、少し横の、離れた所で待つ（enter で回り込む）
   const spot = fit();
-  stage.setCamera({ ...spot, yaw: spot.yaw - 42, distance: spot.distance * 1.18 }, true);
-  stage.setCamera(spot);
+  stage.setCamera(o.reducedMotion ? spot : { ...spot, yaw: spot.yaw - 42, distance: spot.distance * 1.18 }, true);
 
   return {
     words,
+    enter: () => stage.setCamera(fit()),
     play(to) { goal = drag = null; want = to; stage.onFrame(tick); },
     seek(u) {
       const now = time.at(t);

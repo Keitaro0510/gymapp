@@ -13,6 +13,7 @@ import type { CueNo, FormInfo } from './types.ts';
 
 const START_AFTER = 380;   // 画面が右から入り終わるまで、3Dを作り始めない（作る間は、画面が一瞬止まるため）
 const RETRY_AFTER = 800;
+const SHOW_AFTER = 130;    // 静止画の体が消えてから、3Dの体を出すまで（form-page.css の .form-canvas と同じ長さ）
 const wait = (ms: number) => new Promise<void>(done => { setTimeout(done, ms); });
 /** アプリが表にもどるまで待つ（iPhone は、裏にいる間に 3D を片付けることがある。裏では作り直さない） */
 const inFront = () => new Promise<void>(done => {
@@ -118,6 +119,7 @@ export function FormBody({ ex, info, near, covered, onCue }: FormBodyProps): JSX
         drawn.current = true;
         if (!now.current.active) made.pause();
         shownAt = performance.now(); setMisses(0); setPhase('live');
+        setTimeout(() => { if (!gone) made.enter(); }, SHOW_AFTER);
       }));
     };
     start().catch((e: unknown) => { console.warn('種目の動きを読めませんでした。静止画で続けます', e); if (!gone) setMisses(n => n + 1); lost(); });
