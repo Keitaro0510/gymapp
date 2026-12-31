@@ -627,10 +627,10 @@ if FORM:   # 筋肉にすっかりおおわれている所ほど 255。曲げた
     # 筋肉のすぐ下（5mm まで）で、縁から 14mm より中の所も。休めの姿勢ではかくれていても、大きく曲げると、筋肉の真ん中から、黒い点になって顔を出すことがある
     on |= (up < 0) & (-up > .9 * l_ - .6) & (l_ < 5) & (rim_ > 14) & same_; k = np.unique(f_[on.reshape(-1, 7).all(1)]); cover[k] = np.maximum(cover[k], 48); log('core under muscles', len(k))
 band = z
-if FORM:   # 筋肉のない広い面（太ももの横の腸脛靱帯・鼠径部・膝の皿）と、筋肉の切れ目から芯がのぞく所（前鋸筋の先の間・鎖骨・肩甲骨のとげ）。描くとき、少し明るくし、横を向いた面には、かすかな縦の筋を入れる（src/avatar/body.ts）
+if FORM:   # 筋肉のない広い面（太ももの横の腸脛靱帯・鼠径部・膝の皿）と、筋肉の切れ目から芯がのぞく所（前鋸筋の先の間・鎖骨・肩甲骨のとげ・肘の先）。描くとき、少し明るくし、横を向いた面には、かすかな縦の筋を入れる（src/avatar/body.ts）
     up = V[:, 2] - np.interp(-V[:, 0], *BELLY); groin = smoothstep(15, 0, up) * smoothstep(-65, -30, up) * smoothstep(15, 35, -V[:, 0]) * smoothstep(145, 125, -V[:, 0]) * smoothstep(-90, -110, V[:, 1])
     knee = np.exp(-(cKDTree(bones['FJ3381'].vertices).query(V)[0] / 12) ** 4) * smoothstep(0, .5, -N[:, 1])
-    band = np.maximum(np.exp(-(cKDTree(core_only['FJ1423'].vertices).query(V)[0] / 9) ** 2) * smoothstep(0, .5, -N[:, 0]), np.maximum(.8 * np.maximum(groin, knee), bare(V)))
+    band = np.maximum(np.exp(-(cKDTree(core_only['FJ1423'].vertices).query(V)[0] / 9) ** 2) * smoothstep(0, .5, -N[:, 0]), np.maximum(np.maximum(.8 * np.maximum(groin, knee), bare(V)), .75 * smoothstep(36, 26, knob(*V.T)) * (V[:, 0] < -160)))
 aoc = shade(V, N); near = np.exp(-(d[:, :2] / 13.0) ** 2) * [0.8, 0.5]
 if FORM: aoc = deep(V, aoc); near *= (1 - .85 * ribs(*V.T))[:, None]; near *= 1 - (o[:, :2] == REGIONS.index('biceps')) * ((V[:, 0] < -160) * smoothstep(1075, 1050, V[:, 2]) * smoothstep(-105, -85, V[:, 1]))[:, None]   # 肘の後ろと前腕では、奥の二頭筋・上腕筋の色を映さない（前腕の筋肉の間から、赤く見える）
 pack('core', V, N, core_d.faces, o[:, 0], o[:, 1], cover, near[:, 0], near[:, 1], band, aoc, z, z)
