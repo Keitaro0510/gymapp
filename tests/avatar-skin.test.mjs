@@ -210,6 +210,18 @@ test('フォーム用の体のデータ: 正中の頂点は、肩の側の関節
   }
 });
 
+test('フォーム用の体のデータ: 大臀筋は、股の下からお尻の割れ目の上まで、正中を少しだけ越えて左右で重なる（前に倒れても、間が逆さの V 字の穴にならない）', async () => {
+  await MeshoptDecoder.ready;
+  for (const { name, mesh, scale, translation } of json.nodes) {
+    const at = json.meshes[mesh].primitives[0].attributes, id = values(at._REG).map(r => r[2]);
+    const over = values(at.POSITION).map((p, i) => { const v = new DataView(p.buffer, p.byteOffset); return { id: id[i], x: v.getInt16(0, true) / 32767 * scale[0] + translation[0], y: v.getInt16(2, true) / 32767 * scale[1] + translation[1] }; }).filter(v => v.x > 0.0007); // これより小さいずれは、src/avatar/body.ts の mirror が 0 にそろえる
+    if (name !== 'muscles') { assert.equal(over.length, 0, name); continue; }
+    assert.ok(over.length > 30 && over.every(v => v.x < 0.0012 && v.id === over[0].id), `${over.length}`);
+    const y = over.map(v => v.y), height = Math.max(...y) - Math.min(...y);
+    assert.ok(height > 0.035, `重なる高さ ${(height * 1000).toFixed(0)}mm`);
+  }
+});
+
 test('重みの変わり方と、補正の形の目盛りが、データの作り方とシェーダーで同じ', () => {
   const py = readFileSync(new URL('../tools/avatar/weights.py', import.meta.url), 'utf8');
   assert.equal(Number(/^GRAD = ([\d.]+)/m.exec(py)?.[1]), GRAD);

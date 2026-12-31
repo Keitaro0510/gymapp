@@ -61,7 +61,7 @@ const THUMB: readonly { name: 'thuA' | 'thuB' | 'thuC'; at?: Vec3; loose: Vec3; 
   { name: 'thuC', at: [0.3151, 0.819, 0.0828], loose: [-0.085, -0.063, -0.09], fist: [0.542, -0.192, -0.935], flat: [-0.086, 0.006, 0.086] },
 ];
 /** FIST は、棒を握ったときの fingB の曲げ（src/forms/rig.ts の FINGER_B）。GATHER は、開いた手でも指を寄せておく分（握ったときの何倍か） */
-const FIST = 83 * Math.PI / 180, FLAT = -0.2, LOOSE = 0.3, GATHER = 0.6;
+const FIST = 83 * Math.PI / 180, FLAT = -0.2, LOOSE = 0.3, GATHER = 1;
 const digits = new Map<string, Vec3>([...FINGERS.flatMap(f => f.at.map((at, i) => [f.name + 'ABC'[i]!, at] as const)), ...THUMB.flatMap(t => (t.at ? [[t.name, t.at] as const] : [])), ...Object.entries(ANCHOR)]);
 /** それぞれの関節の、休めの姿勢での位置（W） */
 export const BONE_REST: readonly Vec3[] = BONES.map((bone, i) => {

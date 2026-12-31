@@ -11,7 +11,7 @@ sys.path.insert(0, sys.argv[1])
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import scipy.sparse as sp
-from weights import ARM, BLADE, TRUNK, Weights, four, graph, lattice, matrices, surface
+from weights import ARM, BLADE, TRUNK, Sampler, Weights, at_field, four, graph, lattice, matrices, ss, surface, unit
 from scipy.spatial import cKDTree
 OBJ, D = sys.argv[2:4]; ELBOW = sys.argv[4:] == ['elbow']; G, H = 3, 6.0; T0 = time.time()
 BONES = ['spine1', 'spine2', 'chest', 'neck', 'head', 'clavR', 'scpR', 'sh1R', 'sh2R', 'sh3R', 'at0R', 'at1R', 'at2R', 'at3R', 'armR', 'elb1R']   # 肩で、重みを配り直す関節
@@ -75,13 +75,43 @@ def fit(b, tables, made, B):   # B: もとの重み
         q = mean @ (mean @ (mean @ w)); w, u = solve(w, u, 40, np.where(np.argsort(np.argsort(-q, 1), 1) < 4, 0, a * rho))
     w = four(w); log('お手本とのずれ（mm。平均・95%点）: 合わせる前と後', *[f'{size(q).mean():.2f}・{np.percentile(size(q), 95):.1f}' for q in (B, w)]); return w
 
+# ---------- わきの後ろ: 腕を上げると、皮ふが、二の腕の裏で袋のように張ってから急に折れ、すぐ下で広背筋の上の角がとがって出る。後ろから見た輪郭が、二の腕からわき腹まで1本のなめらかな線になるように、姿勢ごとに、皮ふの面をならす ----------
+# ならす範囲は、腕の側（arm）と、広背筋の角（lat）。真ん中と半径（休めの姿勢の元の座標、mm）。ならした分だけ、近くの筋肉もいっしょに動かす（腕の側は、皮ふが筋肉に近づくだけの余裕があるので、浅い所だけ）
+PIT = dict(arm=((-178, -18, 1215), (60, 55, 108)), lat=((-122, 0, 1206), (50, 40, 62)))
+def tidy(b, ts, made, wide=90):   # wide: ならす幅（mm）
+    z = np.load(D + '/form.npz'); V, F = z['V'].astype(float), z['T'].astype(int); on = lambda v, c, r: ss(1, .5, np.linalg.norm((v - c) / np.array(r), axis=1))
+    k = np.max([on(V, *a) for a in PIT.values()], 0); e = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); e = e[(k[e] > 0).any(1)]; use, e = np.unique(e, return_inverse=True); e = e.reshape(-1, 2); V, k = V[use], k[use]
+    link = graph(*e.T, len(V)); link = sp.diags(1 / np.asarray(link.sum(1)).ravel()) @ link; step = (wide / np.linalg.norm(V[e[:, 0]] - V[e[:, 1]], axis=1).mean()) ** 2; flat = sp.linalg.splu((sp.identity(len(V)) + sp.diags(step * k) @ (sp.identity(len(V)) - link)).tocsc())
+    d, i = cKDTree(V).query(b.P, k=16); w = np.exp(-(d / 9) ** 2) + 1e-9; l = on(b.P, *PIT['lat']); w = w / w.sum(1, keepdims=True) * ss(26 + 20 * l, 4 + 14 * l, d[:, 0])[:, None]
+    carry = sp.csr_matrix((w.ravel(), i.ravel(), np.arange(b.N + 1) * 16), shape=(b.N, len(V))); read = Sampler(weights.F, b.P, b.r, b.c, H)(V)
+    return np.stack([(x + min(1, t[ix['clavR'], 7]) * (carry @ (flat.solve(p) - p))).astype(np.float32) for t, x in zip(ts, made) for p in [(read @ x).astype(float)]])   # 腕の上がりに比例して
+
 if not ELBOW:
     use = [k for k in tables if '肘' not in k]; ts = [tables[k] for k in use]
     b = Soft(weights.at['armR'], 268, ((TRUNK, trunk, 3), (BLADE[:1], only('clavR'), 12), (BLADE[1:], only('scpR'), 12), (ARM[:1], lambda p, w: w, 60)), True)   # 胴・鎖骨・肩甲骨・上腕骨。あばらと肩甲骨は、少しすべる
     made = b.shapes(ts); log('肩のお手本', len(use), '姿勢', b.N, '点')
     i = [ix[k] for k in BONES]; B = b.W0[:, i]; B /= np.maximum(B.sum(1, keepdims=True), 1e-6); w = fit(b, ts, made, B)
-    fade = np.clip((248 - b.far) / 40, 0, 1)[:, None]; dW = np.zeros_like(b.W0); dW[:, i] = w; dW = (dW - b.W0) * fade * fade * (3 - 2 * fade); b.save('shoulder', use, made, dW=dW.astype(np.float32), bones=list(ix))
+    fade = np.clip((248 - b.far) / 40, 0, 1)[:, None]; dW = np.zeros_like(b.W0); dW[:, i] = w; dW = (dW - b.W0) * fade * fade * (3 - 2 * fade); b.save('shoulder', use, tidy(b, ts, made), dW=dW.astype(np.float32), bones=list(ix))
     weights = Weights(OBJ, D)
 use = [k for k in tables if '肘' in k]; at = [f'at{k}R' for k in range(4)]; tw = ['tw1R', 'tw2R', 'tw3R', 'wr1R']
 b = Soft(weights.at['foreR'], 150, ((ARM[:1], only('armR', *at), 60), (ARM[1:3], only('foreR', *tw), 60)))   # 上腕骨・前腕の2本
-b.save('elbow', use, b.shapes([tables[k] for k in use])); log('肘のお手本', len(use), '姿勢', b.N, '点')
+# 深く曲げた肘の先は、弾む素材として解くだけだと、幅の変わらない筒の底のように、平たく丸く残る。本物は、骨（肘頭と、上腕骨の両側の出っぱり）に皮ふと腱が張りついて、骨の形に先細りする。
+# そこで、曲げの角度に応じて、肘の先では、皮ふが骨から TIP mm の所に来て、その間の筋肉が、休めの姿勢での深さの割合のまま並ぶようにする。骨は、太さの変わるカプセル（端の場所・半径、もう1つの端・半径。元の座標、mm）でなぞる
+TIP, KNOBS = 5.0, dict(
+    armR=[((-231, -66, 1049), 8.5, (-187, -66, 1048), 8.5), ((-222, -70, 1042), 11, (-195, -70, 1040), 10), ((-231, -66, 1049), 7, (-212, -62, 1095), 8), ((-187, -66, 1048), 7, (-208, -62, 1095), 8), ((-210, -62, 1095), 9, (-203, -62, 1130), 9)],
+    foreR=[((-206.5, -52.5, 1046), 8, (-210, -57, 1028), 10), ((-210, -57, 1028), 10, (-215, -63, 1000), 8.5), ((-215, -63, 1000), 8.5, (-222, -78, 950), 7), ((-231.5, -71, 1026), 9, (-230, -80, 995), 7)])
+def moved(M, p): return (np.atleast_2d(p) @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0.]])) @ M[:, :3].T + M[:, 3] * 1000   # 元の座標（mm）→ 骨の表 M で動いた W（mm）
+def bone_gap(M, x, k=6.0):   # 点 x（W、mm）の、骨からの遠さと、骨から離れる向き
+    near, pull = 0, 0
+    for bone, knobs in KNOBS.items():
+        for p, r, q, e in knobs:
+            p, q = moved(M[ix[bone]], [p, q]); h = np.clip((x - p) @ (q - p) / ((q - p) @ (q - p)), 0, 1)[:, None]; d = x - p - h * (q - p); l = np.linalg.norm(d, axis=1, keepdims=True) + 1e-6
+            w = np.exp(-np.clip((l - r - h * (e - r)) / k, -20, 60)); near = near + w; pull = pull + w * d / l
+    return -k * np.log(near[:, 0]), pull / (np.linalg.norm(pull, axis=1, keepdims=True) + 1e-9)
+rest = matrices(json.load(open(D + '/poses.json'))['poses']['rest']); depth = np.maximum(at_field(weights.F, b.P), 0); f0 = np.maximum(bone_gap(rest, moved(rest[0], b.P))[0], 0); share = f0 / (f0 + depth + 1e-6)   # share: 骨の面で 0、皮ふで 1
+CALM = 10.0; s_ = 6 * (CALM / H) ** 2; calm = sp.linalg.splu((sp.identity(b.N) * (1 + s_) - s_ * sp.diags(1 / np.maximum(b.deg, 1)) @ b.near).tocsc()).solve   # ずらす量を、まわり（CALM mm）とならす。骨の形のままだと、皮ふが細かくでこぼこして、輪郭の光がぎざぎざになる
+def wrap(t, made):
+    x = made.astype(float) * 1000; M = matrices(t); E = moved(M[ix['foreR']], weights.at['foreR'])[0]; tip = -unit(unit(moved(M[ix['armR']], weights.at['armR'])[0] - E) + unit(moved(M[ix['foreR']], weights.at['handR'])[0] - E))   # tip: 肘の先の向き
+    for _ in range(3): f, u = bone_gap(M, x); on = min(1, t[ix['foreR'], 7]) * ss(-28, 4, (x - E) @ tip) * ss(85, 50, np.linalg.norm(x - E, axis=1)) * (f0 > 0); x = x + calm(u * ((TIP * share - f) * on)[:, None])
+    return (x / 1000).astype(np.float32)
+ts = [tables[k] for k in use]; b.save('elbow', use, np.stack([wrap(t, x) for t, x in zip(ts, b.shapes(ts))])); log('肘のお手本', len(use), '姿勢', b.N, '点')
