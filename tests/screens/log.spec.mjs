@@ -490,7 +490,7 @@ test.describe('レスト', () => {
       await expect(notice.getByRole('button', { name: '記録へ' })).toBeVisible();
       await settle(page); // 画面と知らせが、入り終わるまで
       const box = await notice.boundingBox(), above = await back.boundingBox();
-      expect(box.y).toBeGreaterThanOrEqual(above.y + above.height);
+      expect(box.y).toBeGreaterThanOrEqual(above.y + above.height - 4); // 押せる枠の下のふちだけは、少し重なる
       expect(box.x).toBeGreaterThanOrEqual(12);
       expect(box.x + box.width).toBeLessThanOrEqual(width - 12);
       // 上でシートを開いている間は、いつもの場所（題とつまみに、かぶらないように）

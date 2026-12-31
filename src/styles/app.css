@@ -236,9 +236,10 @@
   .icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 }
 
-/* 押した先の画面では、知らせを、題の帯の下に出す（「もどる」に重なると、消えるまでもどれない）。その画面の上でシートを開いている間は、いつもの場所。Sonner の決まりに勝つように、@layer の外に置く */
+/* 押した先の画面では、知らせを、題のすぐ下に出す（「もどる」に重なると、消えるまでもどれない）。その画面の上でシートを開いている間は、いつもの場所。
+   38px は、フォームの画面の、題の下の行が半分に切れず、行ごと隠れる高さ。Sonner の決まりに勝つように、@layer の外に置く */
 @media (max-width: 600px) {
-  body:has(.page:not([data-ending-style])):not(:has(.page ~ * .sheet:not([data-ending-style]))) [data-sonner-toaster] { transform: translateY(46px); }
+  body:has(.page:not([data-ending-style])):not(:has(.page ~ * .sheet:not([data-ending-style]))) [data-sonner-toaster] { transform: translateY(38px); }
 }
 
 /* 端からの戻る動作で閉じたとき（src/navigation.ts）と、動きを減らす設定のとき */
