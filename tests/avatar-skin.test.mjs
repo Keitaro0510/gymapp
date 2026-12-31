@@ -29,7 +29,7 @@ test('どの関節も、決められた位置を中心に回る（補助の関�
   for (const [bone, joint] of [['chest', 'chest'], ['sh1L', 'armL'], ['sh3R', 'armR'], ['armL', 'armL'], ['elb2R', 'foreR'], ['tw2L', 'foreL'], ['wr1R', 'handR'], ['handL', 'handL'], ['hip2L', 'thighL'], ['kne3R', 'shinR'], ['toesL', 'toesL']]) {
     near(moved(t, BONES.indexOf(bone), model(restOf(joint))), at(joint), 1e-4, bone);
   }
-  // 肩甲骨の内側のへりは、鎖骨と一緒に動き、そこを中心に回る
+  // 肩甲骨は、鎖骨と一緒に動き、肩の中心で回る
   const edge = model(BONE_REST[BONES.indexOf('scpL')]);
   near(moved(t, BONES.indexOf('scpL'), edge), moved(t, BONES.indexOf('clavL'), edge), 1e-4, 'scpL');
   // 前腕のひねりは、手首の側でも前腕の軸からずれない

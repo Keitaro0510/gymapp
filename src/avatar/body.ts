@@ -6,7 +6,7 @@ import {
   BufferAttribute, BufferGeometry, CustomBlending, FrontSide, Group, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor,
   Quaternion, ShaderMaterial, Vector3, Vector4,
 } from 'three';
-import type { InterleavedBufferAttribute, Material, Object3D } from 'three';
+import type { DataTexture, InterleavedBufferAttribute, Material, Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { MUSCLES } from '../muscles.ts';
@@ -156,7 +156,7 @@ void heat() {
 `;
 
 /** 頂点シェーダーでの、右の関節（o を足すと左）の回転（k = 0）と移動（k = 1） */
-const bone = (name: string, k = 0): string => `uBone[${BONES.indexOf(`${name}R`) * 2 + k} + o]`;
+const bone = (name: string, k = 0): string => `boneAt(${BONES.indexOf(`${name}R`) * 2 + k} + o)`;
 
 /** 骨で曲げるとき（フォーム）だけ、休めの姿勢の点と法線を、いまの形に動かす。部位の光は、休めの姿勢の場所で決まる */
 const BEND = /* glsl */`
@@ -378,7 +378,7 @@ export interface BodyUniforms {
   uFocusOn: { value: number };
   uRecovery: { value: number };
   uTime: { value: number };
-  uBone?: { value: Float32Array };
+  uBone?: { value: DataTexture };
 }
 
 /** 部位ごとの中心と広がり（右半身）。熱が中心から灯るように見せるため */
@@ -411,8 +411,8 @@ export const NO_WAVE = -99;
 const CHANGE_SECONDS = 0.6;
 const easeInOut = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 
-/** bones は、骨で曲げるときだけ渡す（skin.ts の表。中身を書きかえると、次に描くときに形が変わる） */
-export function createBody(parts: BodyParts, bones?: Float32Array): Body {
+/** bones は、骨で曲げるときだけ渡す（skin.ts の表を入れたテクスチャ。中身を書きかえて needsUpdate を立てると、次に描くときに形が変わる） */
+export function createBody(parts: BodyParts, bones?: DataTexture): Body {
   const uniforms: BodyUniforms = {
     uLevel: { value: new Float32Array(N) }, uPulse: { value: new Float32Array(N) }, uFocus: { value: new Float32Array(N) }, uFlash: { value: new Float32Array(N) }, uWave: { value: new Float32Array(N).fill(NO_WAVE) },
     uCenter: { value: REGIONS.map(() => new Vector3()) }, uSigma: { value: REGIONS.map(() => new Vector3(0.1, 0.1, 0.1)) }, uAim: { value: REGIONS.map(() => new Vector4(1, 1, WHOLE, PEAK - WHOLE)) },

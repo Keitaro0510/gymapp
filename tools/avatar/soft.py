@@ -12,7 +12,7 @@ import scipy.sparse as sp
 from weights import ARM, BLADE, TRUNK, Weights, four, graph, lattice, matrices, surface
 from scipy.spatial import cKDTree
 OBJ, D = sys.argv[2:4]; G, H = 3, 6.0; T0 = time.time()
-BONES = ['spine1', 'spine2', 'chest', 'neck', 'head', 'clavR', 'scpR', 'sh1R', 'sh2R', 'sh3R', 'armR', 'elb1R']   # 重みを配り直す関節
+BONES = ['spine1', 'spine2', 'chest', 'neck', 'head', 'clavR', 'scpR', 'sh1R', 'sh2R', 'sh3R', 'at0R', 'at1R', 'at2R', 'at3R', 'armR', 'elb1R']   # 重みを配り直す関節
 if os.path.exists(D + '/shoulder.npz'): os.remove(D + '/shoulder.npz')
 weights = Weights(OBJ, D); toW = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1) / 1000   # 元の座標（mm）→ 体のデータの座標（m）
 
@@ -23,10 +23,11 @@ _, P, r, c, ax = lattice(weights.F, G); S = weights.at['armR']; far = np.linalg.
 comp = sp.csgraph.connected_components(graph(r, c, len(P)), directed=False)[1]; keep = (far < 268) & (comp == np.bincount(comp).argmax())
 new = -np.ones(len(P), int); new[keep] = np.arange(keep.sum()); m = keep[r] & keep[c]; P, far, r, c, ax = P[keep], far[keep], new[r[m]], new[c[m]], ax[m]; N = len(P)
 near = graph(r, c, N); deg = np.asarray(near.sum(1)).ravel(); W0 = weights(P); tree = cKDTree(P); lab = np.zeros(N, int)
-for ids, k in ((TRUNK, 1), (BLADE, 2), (ARM[:1], 3)):
+for ids, k in ((TRUNK, 1), (BLADE[:1], 2), (BLADE[1:], 4), (ARM[:1], 3)):   # 胴・鎖骨・肩甲骨・上腕骨
     for i in ids: d, j = tree.query(surface(OBJ, i, 6), distance_upper_bound=H * 0.75); lab[j[np.isfinite(d)]] = k
-goal = W0.copy(); trunk = (lab == 1) | (np.abs(P[:, 0]) < H * 0.75); goal[trunk] = 0; goal[trunk, :6] = weights.trunk(P[trunk]); goal[lab == 2] = 0; goal[lab == 2, weights.ix['clavR']] = 1
-hold = np.zeros((N, 3)); hold[lab == 1] = 3; hold[lab == 2] = 12; hold[lab == 3] = 60   # 骨にどれだけ固く付くか（あばらと肩甲骨は、少しすべる）
+goal = W0.copy(); trunk = (lab == 1) | (np.abs(P[:, 0]) < H * 0.75); goal[trunk] = 0; goal[trunk, :6] = weights.trunk(P[trunk]); 
+for k, bone in ((2, 'clavR'), (4, 'scpR')): goal[lab == k] = 0; goal[lab == k, weights.ix[bone]] = 1
+hold = np.zeros((N, 3)); hold[lab == 1] = 3; hold[(lab == 2) | (lab == 4)] = 12; hold[lab == 3] = 60   # 骨にどれだけ固く付くか（あばらと肩甲骨は、少しすべる）
 hold[np.abs(P[:, 0]) < H * 0.75, 0] = 60; hold[(lab == 1) & (np.abs(P[:, 0]) < 45) & (P[:, 1] > -90)] = 60; hold[far > 250] = 60   # 正中・背骨・範囲の端は動かさない
 X = np.c_[toW(P), np.ones(N)]; bend = lambda M, W: np.einsum('nb,bij,nj->ni', W, M, X, optimize=True)
 

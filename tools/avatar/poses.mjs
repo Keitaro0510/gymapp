@@ -13,6 +13,11 @@ function* sweep() {
     const toward = e < 60 ? [0, 0, 1] : e < 130 ? (a > 60 ? [-0.6, 0.6, 0] : [0, 0.5, 1]) : [-0.4, 0.2, 1];
     yield [`arm${e}/${a}`, { ...POSES.stand, arms: { upper: [s * Math.cos(k), -Math.cos(e * Math.PI / 180), s * Math.sin(k)], bend: 35, toward, turn: 90 } }];
   }
+  // 腕を、骨の軸まわりに内と外へひねった姿勢（ひねりは、肩から肘へ少しずつ増える）
+  for (const [e, a, inward, outward] of [[15, 30, [-1, 0, 0], [1, 0, 0]], [50, 20, [0, -1, 0.2], [0, 1, -0.2]], [85, 20, [0, -1, 0.2], [0, 1, -0.2]]]) for (const [name, toward] of [['内', inward], ['外', outward]]) {
+    const s = Math.sin(e * Math.PI / 180), k = a * Math.PI / 180;
+    yield [`arm${e}/${a}${name}`, { ...POSES.stand, arms: { upper: [s * Math.cos(k), -Math.cos(e * Math.PI / 180), s * Math.sin(k)], bend: 35, toward, turn: 90 } }];
+  }
 }
 const table = frame => { const t = boneTable(); fillBones(frame, t); return [...t].map(v => Math.round(v * 1e6) / 1e6); };
 const poses = { rest: table(restFrame()) };

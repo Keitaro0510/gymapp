@@ -127,7 +127,10 @@ class Weights:
             nb = unit(unit(mid - root) + unit(end - mid)); return spline(4 * np.clip(((v - mid) @ nb) / (2 * zone) + 0.5, 0, 1), 5)
         # ---- 腕に沿って: 肘 → 前腕のひねり → 手首。曲がる内側（前）ほど、広い範囲で曲げる ----
         S, E, H_ = at['armR'], at['foreR'], at['handR']; el = hinge(S, E, H_, 46 + 16 * np.clip((E[1] - v[:, 1]) / 40, -1, 1)) * sA[:, 5:]
-        for i, k in enumerate(('arm', 'elb1', 'elb2', 'elb3')): W[:, R(k)] += el[:, i]
+        for i, k in enumerate(('elb1', 'elb2', 'elb3')): W[:, R(k)] += el[:, i + 1]
+        # 上腕のひねり: 肩の先で 0、骨の長さの 68% で全部
+        roll = spline(np.interp(((v - S) @ unit(E - S)) / np.linalg.norm(E - S), [0.02, 0.68], [0, 4]), 5) * el[:, :1]
+        for i, k in enumerate(('at0', 'at1', 'at2', 'at3', 'arm')): W[:, R(k)] += roll[:, i]
         q = ((v - E) @ unit(H_ - E)) / np.linalg.norm(H_ - E)
         fs = spline(np.interp(q, [0.10, 0.30, 0.50, 0.70, 0.86, 1.0, 1.10], range(7)), 7) * el[:, 4:]; hand = fs[:, 6]
         for i, k in enumerate(('fore', 'tw1', 'tw2', 'tw3', 'wr1', 'wr2')): W[:, R(k)] += fs[:, i]

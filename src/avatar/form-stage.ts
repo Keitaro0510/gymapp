@@ -2,7 +2,7 @@
 // three.js を読むので、画面からは import('…/avatar/form-stage.ts') で後から読む。
 // 座標はすべて W（床が y=0、x は本人の左が＋、z は前が＋、単位は m）
 import {
-  BackSide, CustomBlending, DirectionalLight, Group, HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, NoBlending, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera,
+  BackSide, CustomBlending, DataTexture, DirectionalLight, FloatType, Group, HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, NoBlending, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera,
   PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
 import type { Material, PerspectiveCamera } from 'three';
@@ -77,8 +77,8 @@ const TURN = 0.45, TILT = 0.28;             // 1px なぞったときの角度�
 const PITCH = [1, 62] as const, ZOOM = [0.55, 1.3] as const;
 
 function build(container: HTMLElement, options: FormStageOptions, parts: BodyParts, lost: () => void): FormStage {
-  const table = boneTable(), body = createBody(parts, table), props = new Group();
-  const floor = createFloor(table, parts);
+  const table = boneTable(), bones = new DataTexture(table, table.length / 4, 1, RGBAFormat, FloatType), body = createBody(parts, bones), props = new Group();
+  const floor = createFloor(bones, parts);
   let tick: ((seconds: number) => void) | null = null;
 
   // ---- カメラ ----
@@ -127,7 +127,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
       if (on) props.traverseVisible(o => { if (o instanceof Mesh) { const m = o.material as Material | Material[]; swapped.push([o, m]); o.material = (Array.isArray(m) ? m[0]! : m).transparent ? hidden : black; } });
       else for (const [o, m] of swapped.splice(0)) o.material = m;
     },
-    dispose() { body.dispose(); floor.dispose(); black.dispose(); hidden.dispose(); },
+    dispose() { body.dispose(); floor.dispose(); bones.dispose(); black.dispose(); hidden.dispose(); },
   };
   stage.canvas.style.touchAction = 'none'; stage.camera.layers.enable(1); // 影の絵を作るカメラは、0 だけを見る
   const sky = new HemisphereLight(0xbfdcff, 0x0b1f4d, 1.6), sun = new DirectionalLight(0xe6f1ff, 2.2);
@@ -168,7 +168,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
 
   return {
     props,
-    setFrame(frame) { fillBones(frame, table); floor.follow(frame); stage.invalidate(); },
+    setFrame(frame) { fillBones(frame, table); bones.needsUpdate = true; floor.follow(frame); stage.invalidate(); },
     setLevels(levels) { body.setLevels(levels, 'load', true); stage.invalidate(); },
     aim(aims) { body.aim(aims); stage.invalidate(); },
     setCamera(v, immediate = false) {
@@ -194,12 +194,12 @@ interface Floor { readonly sheets: Group; follow(frame: RigFrame): void; shade(s
 const FLOOR = 3.2;        // 影を作る範囲の幅（m）
 const TEXELS = 128;
 
-function createFloor(table: Float32Array, parts: BodyParts): Floor {
+function createFloor(bones: DataTexture, parts: BodyParts): Floor {
   // 床の下から見上げて、床に近い所ほど濃く描く。それをぼかすと、足もとほど濃い影になる
   const view = new OrthographicCamera(-FLOOR / 2, FLOOR / 2, FLOOR / 2, -FLOOR / 2, 0, 2.6), scene = new Scene(), center = new Vector2();
   view.up.set(0, 0, 1);
   const shadeOf = (skinned: boolean) => new ShaderMaterial({
-    uniforms: { uBone: { value: table } }, defines: skinned ? { SKINNED: 1 } : {}, blending: NoBlending, side: BackSide,
+    uniforms: { uBone: { value: bones } }, defines: skinned ? { SKINNED: 1 } : {}, blending: NoBlending, side: BackSide,
     vertexShader: `
 #ifdef SKINNED
 ${SKIN_GLSL}

@@ -9,25 +9,29 @@ import type { JointName, RigFrame, Vec3 } from '../forms/skeleton.ts';
 
 const CENTER = CENTER_JOINTS.length;
 /**
- * 片側の関節。sh・elb・hip・kne の 1〜3 は、両どなりの骨の間を4つに分けた所。scp は、腕と一緒に半分だけ回る肩甲骨の内側のへり。tw1〜3 は前腕のひねりの 1/4・2/4・3/4、wr1 はひねりだけ、wr2 は手首の曲げの半分。
+ * 片側の関節。sh・elb・hip・kne の 1〜3 は、両どなりの骨の間を4つに分けた所。scp は、鎖骨と一緒に動いたうえで、腕を上げるほど上へ回る肩甲骨。tw1〜3 は前腕のひねりの 1/4・2/4・3/4、wr1 はひねりだけ、wr2 は手首の曲げの半分。
+ * at0〜3 は、上腕の向きだけを合わせて、骨の軸まわりのひねりを 0・1/4・2/4・3/4 にした所（三角筋は鎖骨と肩甲骨から出ているので、腕をひねっても付け根は回らない。sh1〜3 も、ひねりを入れない）。
  * 指は、人差し指 idx・中指 mid・薬指 rng・小指 lit・親指 thu の、付け根 A・真ん中 B・先 C
  */
 const SIDE = [
-  'clav', 'scp', 'sh1', 'sh2', 'sh3', 'arm', 'elb1', 'elb2', 'elb3', 'fore', 'tw1', 'tw2', 'tw3', 'wr1', 'wr2', 'hand',
+  'clav', 'scp', 'sh1', 'sh2', 'sh3', 'at0', 'at1', 'at2', 'at3', 'arm', 'elb1', 'elb2', 'elb3', 'fore', 'tw1', 'tw2', 'tw3', 'wr1', 'wr2', 'hand',
   'idxA', 'idxB', 'idxC', 'midA', 'midB', 'midC', 'rngA', 'rngB', 'rngC', 'litA', 'litB', 'litC', 'thuA', 'thuB', 'thuC',
   'hip1', 'hip2', 'hip3', 'thigh', 'kne1', 'kne2', 'kne3', 'shin', 'foot', 'toes',
 ] as const;
 type Side = typeof SIDE[number];
 /** 頂点の持つ番号の並び。体のデータは右半身だけなので、中央 → 右 → 左 */
 export const BONES: readonly string[] = [...CENTER_JOINTS, ...SIDE.map(s => `${s}R`), ...SIDE.map(s => `${s}L`)];
-/** scp の、腕の付け根からの場所（左手の側。W）。腕を真上に上げたときの形が、お手本（tools/avatar/soft.py）にいちばん近くなる所 */
-const SCAPULA: Vec3 = [-0.12, 0, -0.06];
+/**
+ * 腕を角度 e（度。真下が 0）まで上げたとき、肩甲骨が、鎖骨よりさらに上へ回る角度（ラジアン）。本当の体では、腕を真上に上げると、肩甲骨は 55度ほど上へ回る。
+ * src/forms/rig.ts の clav（鎖骨と肩甲骨をまとめた関節）は、すくめた肩に見えないように 40度までなので、残りを足す
+ */
+const bladeTurn = (e: number): number => (16 * Math.PI / 180) * Math.sin((Math.PI / 2) * Math.min(1, Math.max(0, (e - 30) / 110)));
 /** 右の番号 → 左の番号（真ん中の関節は同じ） */
 export const mirrorBone = (i: number): number => (i < CENTER ? i : i + SIDE.length);
 
 /** 補助の関節が、どの関節の位置で回るか */
 const PIVOT: Partial<Record<Side, string>> = {
-  sh1: 'arm', sh2: 'arm', sh3: 'arm', elb1: 'fore', elb2: 'fore', elb3: 'fore', tw1: 'fore', tw2: 'fore', tw3: 'fore', wr1: 'hand', wr2: 'hand',
+  scp: 'arm', sh1: 'arm', sh2: 'arm', sh3: 'arm', at0: 'arm', at1: 'arm', at2: 'arm', at3: 'arm', elb1: 'fore', elb2: 'fore', elb3: 'fore', tw1: 'fore', tw2: 'fore', tw3: 'fore', wr1: 'hand', wr2: 'hand',
   thuA: 'thumb', hip1: 'thigh', hip2: 'thigh', hip3: 'thigh', kne1: 'shin', kne2: 'shin', kne3: 'shin',
 };
 /**
@@ -51,7 +55,6 @@ const digits = new Map<string, Vec3>([...FINGERS.flatMap(f => f.at.map((at, i) =
 export const BONE_REST: readonly Vec3[] = BONES.map((bone, i) => {
   if (i < CENTER) return restOf(bone as JointName);
   const name = bone.slice(0, -1) as Side, side = bone.slice(-1), at = digits.get(name);
-  if (name === 'scp') { const [x, y, z] = restOf(`arm${side}` as JointName); return [x + (side === 'R' ? -SCAPULA[0] : SCAPULA[0]), y + SCAPULA[1], z + SCAPULA[2]]; }
   return at ? [side === 'R' ? -at[0] : at[0], at[1], at[2]] : restOf(`${PIVOT[name] ?? name}${side}` as JointName);
 });
 
@@ -76,6 +79,11 @@ const rot = ([a, b, c, w]: Q, [x, y, z]: Vec3): Vec3 => {
   const tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x);
   return [x + w * tx + b * tz - c * ty, y + w * ty + c * tx - a * tz, z + w * tz + a * ty - b * tx];
 };
+/** 向き a を b へ向ける、いちばん小さい回転（長さ1どうし。ちょうど反対の向きでは決まらない） */
+function arc([x, y, z]: Vec3, [a, b, c]: Vec3): Q {
+  const q: Q = [y * c - z * b, z * a - x * c, x * b - y * a, 1 + x * a + y * b + z * c], l = Math.hypot(...q);
+  return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+}
 /** 左右を入れかえた回転 */
 const flip = (q: Q): Q => [q[0], -q[1], -q[2], q[3]];
 
@@ -86,23 +94,25 @@ const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const unit = (v: Vec3): Vec3 => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
 const ACROSS = unit(REST_AXES.handAcross), PALM = unit(REST_AXES.handPalm);
 
-/** 関節ごとに、回転（x,y,z,w）と移動（x,y,z,0）の8つずつ。体のデータの点 v は、回転(v)＋移動 に動く（結果は W） */
+/** 関節ごとに、回転（x,y,z,w）と移動（x,y,z,0）の8つずつ。体のデータの点 v は、回転(v)＋移動 に動く（結果は W）。幅が 関節の数 × 2 の、浮動小数点のテクスチャとして渡す */
 export const boneTable = (): Float32Array => new Float32Array(BONES.length * 8);
 
 const plain = [...CENTER_JOINTS, ...(['R', 'L'] as const).flatMap(s => (['clav', 'arm', 'fore', 'hand', 'thigh', 'shin', 'foot', 'toes'] as const).map(n => `${n}${s}` as const))].map(n => ({ from: J.get(n)!, to: B.get(n)! }));
 const sides = (['R', 'L'] as const).map(s => {
   const j = (n: string) => J.get(`${n}${s}` as JointName)!, b = (n: Side) => B.get(n + s)!;
+  // 腕の向きは、休めの向き（bone）から、斜め前の水平（out）を通って測る。まっすぐ測ると、腕が真上のとき、ひねりが決まらずに飛ぶ。
+  // こうすると、決まらないのは out のちょうど反対（体の後ろの内側）だけで、腕はそこへ行かない
+  const bone = unit(sub(restOf(`fore${s}`), restOf(`arm${s}`))), out = unit([s === 'R' ? -1 : 1, 0, 1]);
   return {
-    // 腕は、体の前か横を通って上がる（後ろは通らない）。真上のあたりで、補間の向きが裏返らないように
-    up: [-0.7, 0, s === 'R' ? -0.7 : 0.7] as Vec3,
+    bone, out, raise: arc(bone, out), blade: [-0.565, 0, s === 'R' ? -0.825 : 0.825] as Vec3, // blade は、肩甲骨の平たい面に垂直（面は、真横から35度くらい前を向く）
     axis: unit(sub(restOf(`hand${s}`), restOf(`fore${s}`))),
     j: { clav: j('clav'), arm: j('arm'), fore: j('fore'), twist: j('twist'), hand: j('hand'), thigh: j('thigh'), shin: j('shin'), fingA: j('fingA'), fingB: j('fingB'), thumb: j('thumb') },
     mine: (q: Q): Q => (s === 'R' ? flip(q) : q),
-    clav: b('clav'), scp: b('scp'), sh: [b('sh1'), b('sh2'), b('sh3')], elb: [b('elb1'), b('elb2'), b('elb3')], tw: [b('tw1'), b('tw2'), b('tw3'), b('wr1')], wr2: b('wr2'), hip: [b('hip1'), b('hip2'), b('hip3')], kne: [b('kne1'), b('kne2'), b('kne3')],
+    clav: b('clav'), scp: b('scp'), sh: [b('sh1'), b('sh2'), b('sh3')], at: [b('at0'), b('at1'), b('at2'), b('at3')], elb: [b('elb1'), b('elb2'), b('elb3')], tw: [b('tw1'), b('tw2'), b('tw3'), b('wr1')], wr2: b('wr2'), hip: [b('hip1'), b('hip2'), b('hip3')], kne: [b('kne1'), b('kne2'), b('kne3')],
     fingers: FINGERS.map(f => ({ ...f, bones: [b(`${f.name}A`), b(`${f.name}B`), b(`${f.name}C`)] })), wrist: b('hand'), thumb: b('thuA'),
   };
 });
-const PELVIS = J.get('pelvis')!;
+const PELVIS = J.get('pelvis')!, CHEST = J.get('chest')!;
 /** 体のデータの座標での、関節の位置 */
 const AT = BONE_REST.map(v => sub(v, MODEL_OFFSET));
 
@@ -116,13 +126,16 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
     out.set(r, o); out.set(move, o + 4); out[o + 7] = 0;
   };
   for (const { from, to } of plain) put(to, turn(from), place(from));
-  for (const { j, up, axis, clav: root, scp, sh, elb, tw, wr2, hip, kne, fingers, wrist, thumb, mine } of sides) {
+  const chest = turn(CHEST);
+  for (const { j, bone, out: ahead, raise, blade, axis, clav: root, scp, sh, at, elb, tw, wr2, hip, kne, fingers, wrist, thumb, mine } of sides) {
     const clav = turn(j.clav), arm = turn(j.arm), fore = turn(j.fore), hand = turn(j.hand), pelvis = turn(PELVIS), thigh = turn(j.thigh), shin = turn(j.shin);
     const between = (bones: readonly number[], a: Q, rel: Q, from: number): void => bones.forEach((bone, i) => put(bone, mul(a, part(rel, (i + 1) / 4)), place(from)));
-    let rel = mul(inv(clav), arm);
-    if (rel[3] + rel[0] * up[0] + rel[2] * up[2] < 0) rel = [-rel[0], -rel[1], -rel[2], -rel[3]];
-    between(sh, clav, rel, j.arm);
-    put(scp, mul(clav, part(rel, 0.5)), add(place(j.clav), rot(clav, sub(BONE_REST[scp]!, BONE_REST[root]!))));
+    // 上腕: 鎖骨から見た回転を、骨の向きを変える分（swing）と、骨の軸まわりのひねり（roll）に分ける
+    const rel = mul(inv(clav), arm), swing = mul(arc(ahead, rot(rel, bone)), raise), roll = angleOf(near(mul(inv(swing), rel)), bone);
+    between(sh, clav, swing, j.arm);
+    at.forEach((k, i) => put(k, mul(mul(clav, swing), about(bone, (roll * i) / 4)), place(j.arm)));
+    const lifted = Math.acos(Math.min(1, Math.max(-1, -rot(mul(inv(chest), arm), bone)[1]))) * 180 / Math.PI;
+    put(scp, mul(clav, about(blade, bladeTurn(lifted))), place(j.arm));
     between(elb, arm, near(mul(inv(arm), fore)), j.fore);
     between(hip, pelvis, near(mul(inv(pelvis), thigh)), j.thigh);
     between(kne, thigh, near(mul(inv(thigh), shin)), j.shin);
@@ -159,12 +172,13 @@ export const GRAD = 160;
  * open は、面のつぶれぐあい。休めの姿勢のままなら 1、しわの奥や、片方へだけ強く引き伸ばされた所ほど 0 に近い
  */
 export const SKIN_GLSL = /* glsl */`
-uniform vec4 uBone[${BONES.length * 2}];
+uniform highp sampler2D uBone;   // 関節の表。uniform の配列にすると、頂点シェーダーに渡せる数（少ない端末で vec4 256個）を超える
 attribute vec4 _jnt;
 attribute vec4 _bon;
 attribute vec4 _grt;
 attribute vec4 _grb;
 float open = 1.0;
+vec4 boneAt(int i) { return texelFetch(uBone, ivec2(i, 0), 0); }
 vec3 spin(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void bend(inout vec3 p, inout vec3 n) {
   float s = n.z >= 0.0 ? 1.0 : -1.0, k = -1.0 / (s + n.z), m = n.x * n.y * k;
@@ -172,9 +186,9 @@ void bend(inout vec3 p, inout vec3 n) {
   vec3 x[4], at = vec3(0.0), tt = vec3(0.0), bb = vec3(0.0), nn = vec3(0.0);
   for (int i = 0; i < 4; i++) {
     int j = int(_jnt[i] + 0.5) * 2;
-    vec4 q = uBone[j];
+    vec4 q = boneAt(j);
     float w = _bon[i];
-    x[i] = spin(q, p) + uBone[j + 1].xyz;
+    x[i] = spin(q, p) + boneAt(j + 1).xyz;
     at += w * x[i]; tt += w * spin(q, t); bb += w * spin(q, b); nn += w * spin(q, n);
   }
   vec4 gt = _grt * abs(_grt) * ${GRAD.toFixed(1)}, gb = _grb * abs(_grb) * ${GRAD.toFixed(1)};
