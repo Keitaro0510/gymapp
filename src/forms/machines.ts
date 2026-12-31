@@ -72,7 +72,7 @@ const axlePost = (knee: Vec3): Gear => gear('軸の柱', [
 
 /** レッグエクステンション。角度は膝の曲げ。座面の前を少し上げて、上げ切った所で、太ももとすねが水平に近くなるようにする */
 export function legExtension({ from = 95, to = -1 }: Range = {}): Machine {
-  const chair = bench({ back: 78, tilt: 7, height: 0.52, depth: 0.33, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 6 });
+  const chair = bench({ back: 78, tilt: 7, height: 0.52, depth: 0.385, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 6 });
   const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, true), side = sideGrips(body, 0.52, 25), still = [chair, frame(chair), side.gear, axlePost(knee)];
   return {
     chair,
@@ -85,7 +85,7 @@ export function legExtension({ from = 95, to = -1 }: Range = {}): Machine {
 
 /** レッグカール（座って行う形）。角度は膝の曲げ。太ももは、上からパッドで押さえる */
 export function legCurl({ from = -1, to = 105 }: Range = {}): Machine {
-  const chair = bench({ back: 74, tilt: 7, height: 0.58, depth: 0.3, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 8 });
+  const chair = bench({ back: 74, tilt: 7, height: 0.58, depth: 0.355, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 8 });
   const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, false), side = sideGrips(body, 0.58, 28);
   const [, y, z] = addScaled(addScaled(body.hips, thigh, SIZE.thigh * 0.72), above(thigh), SKIN.thighFront + 0.05 - PRESS);
   const press = gear('太もものパッド', [rod([-0.175, y, z], [0.175, y, z], 0.05, 'pad'), rod([-0.3, y, z], [0.19, y, z], 0.013, 'steel', { ghost: true }), strut([-0.3, y, z], [-0.3, knee[1], knee[2]], 0.045)]);
@@ -118,11 +118,11 @@ export function legPress({ from = 10, to = 90, width = 0.32, out = 12, high = 0.
     ]),
     strut(p(-0.35, RAIL, 0.1), p(0.35, RAIL, 0.1), 0.05), strut(p(-0.35, RAIL, 0.36), p(0.35, RAIL, 0.36), 0.05),
   ]));
-  const low = p(0.35, RAIL, -0.08), top = p(0.35, RAIL, 1.42), rest = addScaled(addScaled(chair.back.point, chair.back.along, 0.5), chair.back.normal, -0.1);
+  const low = p(0.35, RAIL, -0.08), top = p(0.35, RAIL, 1.42), rest = addScaled(addScaled(chair.back.point, chair.back.along, 0.5), chair.back.normal, -0.06);
   const bar = (y: number, z: number, thick = 0.06): ReturnType<typeof strut> => strut([-0.35, y, z], [0.35, y, z], thick);
   const base = gear('枠', [
     ...mirrorParts([rod(low, top, 0.024, 'steel', { ghost: true }), strut([0.35, 0.03, -0.72], [0.35, 0.03, top[2] + 0.06]), strut([0.35, 0.03, top[2]], [0.35, top[1] + 0.02, top[2]]), strut([0.35, 0.03, low[2]], low), strut([0.18, 0.03, rest[2]], [0.14, rest[1], rest[2]], 0.05)]),
-    bar(0.03, -0.72), bar(0.03, top[2]), bar(top[1], top[2]), bar(0.12, 0.02, 0.05), strut([0, 0.12, 0.02], [0, 0.24, 0]),
+    bar(0.03, -0.72), bar(0.03, top[2]), bar(top[1], top[2]), bar(0.12, 0.02, 0.05), strut([0, 0.12, 0.02], [0, 0.27, 0]), bar(0.03, rest[2]),
   ]);
   return {
     chair,

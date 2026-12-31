@@ -78,6 +78,8 @@ export async function createPlayer(box: HTMLElement, { info, at }: Move, o: Play
     size = next;
   });
   sized.observe(box); sized.observe(o.room);
+  // 床の輪は、はじめに渡した姿勢の真ん中に置かれる。動きの真ん中の姿勢を先に渡しておくと、体が大きく進む種目でも、輪が動かない
+  stage.setFrame(poseAt(at, 0.5, frame).rig.frame);
   show(0);
   // 少し横の、離れた所から回り込んで、見やすい向きで止まる
   const spot = fit();
