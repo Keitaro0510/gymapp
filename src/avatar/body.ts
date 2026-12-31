@@ -197,7 +197,7 @@ void main() {
   vA = vec4(0.0, 0.0, 0.0, _wgt.w);
   vId = 0.0;
 #ifdef SKINNED
-  vA.xz = vec2(position.z * 1000.0, _wgt.z);   // 太ももの横（腸脛靱帯）。x=前後の位置（mm） z=その所なら 1
+  vA.xyz = vec3(position.z * 1000.0, abs(normal.x), _wgt.z);   // 筋肉のない広い面。x=前後の位置（mm） y=横を向いた面なら 1（縦の筋の強さ） z=その所なら 1
 #endif
 #endif
   vec3 at = position, nor = normal;
@@ -251,8 +251,8 @@ void main() {
 #else
   vec3 col = mix(deep * 0.75, mid * 0.60, d1 * d1 * (0.4 + 0.6 * ao));
 #ifdef SKINNED
-  // 太ももの横は、筋肉のない広い面で、暗くのっぺりして見える。縦に、かすかな筋を入れ、まわりの筋肉との明るさの差を小さくする
-  strand = mix(0.5, n1(vA.x * 0.085), 0.5) + (n1(vA.x * 0.26 + 9.0) - 0.5) * 0.5 * (1.0 - smoothstep(0.8, 2.5, fwidth(vA.x)));
+  // 太ももの横（腸脛靱帯）・脚の付け根・膝の皿は、筋肉のない広い面で、暗くのっぺりして見える。まわりの筋肉との明るさの差を小さくし、太ももの横には、かすかな縦の筋を入れる
+  strand += vA.y * ((n1(vA.x * 0.085) - 0.5) * 0.5 + (n1(vA.x * 0.26 + 9.0) - 0.5) * 0.5 * (1.0 - smoothstep(0.8, 2.5, fwidth(vA.x))));
   col = mix(col, mix(deep, mid * 0.92, d1 * d1 * (0.45 + 0.55 * ao)) * (0.72 + 0.56 * strand), vA.z);
 #endif
 #endif
@@ -302,6 +302,10 @@ void main() {
 #ifdef SKINNED
   vOpen = smoothstep(0.1, 0.65, open) * _wgt.w;
   vFront = 1.0 - smoothstep(0.05, 0.09, distance(vec3(-abs(position.x), position.yz), vec3(-0.155, 1.306, 0.106)));
+  // 曲げた膝の裏で、ももとふくらはぎの皮がふれ合う所は、縁の光が、白いかけらになる。膝を曲げるほど消す
+  int o = position.x > 0.0 ? ${BONES.indexOf('clavL') * 2 - BONES.indexOf('clavR') * 2} : 0;
+  float straight = dot(spin(${bone('shin')}, vec3(0.0, 1.0, 0.0)), spin(${bone('thigh')}, vec3(0.0, 1.0, 0.0)));   // 伸ばすと 1、直角で 0
+  vOpen *= 1.0 - (1.0 - smoothstep(0.3, 0.9, straight)) * (1.0 - smoothstep(0.035, 0.08, position.z)) * (1.0 - smoothstep(0.06, 0.11, abs(position.y - 0.4)));
 #endif
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
   vN = normalMatrix * nor; vP = mv.xyz;

@@ -206,6 +206,7 @@ if FORM:   # ここから先は、わきと股を開いた皮ふ（carve.py）�
 else: np.savez(os.path.join(OUT, '..', 'skin.npz'), V=skin.vertices, T=skin.faces, LV=lat.vertices, LT=lat.faces)   # carve.py が使う
 
 # ---------- 芯 ----------
+BELLY = [11, 28, 47, 67, 87, 109, 129, 138], [795, 807, 812, 825, 846, 869, 894, 914]   # 腹の下の縁（鼠径部）の線。正中から外へ（mm）と、高さ（mm）
 def make_core():
     X, Y, Z = np.meshgrid(*[lo[k] + h * np.arange(shp[k]) for k in range(3)], indexing='ij', sparse=True)
     hand = smoothstep(-172, -190, X) * smoothstep(832, 800, Z)
@@ -214,13 +215,14 @@ def make_core():
     ins = 70 - np.maximum(np.maximum(hand, foot) * (70 - 3.2), head * (70 - 6.0))
     F = np.maximum(Fcore - 3.2, Fskin - ins)
     if FORM:   # もとのデータでは空洞の所を、皮ふの d mm 内側までの丸い詰め物でふさぐ: 骨盤の底（深く曲げると、後ろから穴が見える）と、下腹の中（横から、脚の付け根のすき間ごしに、向こう側が透ける）
-        fill = [((0, -76, 808), (44, 74, 58), 14), ((0, -130, 900), (55, 60, 85), 20)]
-        # 鼠径部（腹の下の縁に沿って、恥骨から骨盤の前の角まで）: 縁の下が深い溝だと、寝たときや丸まったときに、口が開いたように見える
-        for x, z, d in ((-28, 798, 25), (-39, 801, 29), (-50, 804, 33), (-65, 812, 36), (-80, 824, 37), (-95, 842, 36), (-110, 858, 35), (-125, 876, 34)):
-            y = np.arange(-230, -60, .5); y = y[(at(Fskin, np.stack([np.full(len(y), x), y, np.full(len(y), z)], 1).astype(float)) > 0).argmax()]; fill.append(((x, y + d + 29, z), (34, 34, 34), d))
-        fill += [((-83, -107, 384), (22, 17, 24), 9), ((-82, -104, 420), (24, 15, 30), 13)]   # 膝の皿と、その上の腱
-        for c, r, d in fill:
+        fill = [((0, -76, 808), (44, 74, 58), 14, 0, 0), ((0, -130, 900), (55, 60, 85), 20, -45, 24)]
+        # 鼠径部（腹の下の縁に沿って、恥骨から骨盤の前の角まで）: 縁の下が深い溝だと、寝たときや丸まったときに、口が開いたように見える。腹の裏へは、深くする（丸まると、腹の上へ突き出る）
+        for x, z, d in ((-28, 798, 27), (-39, 801, 32), (-50, 804, 38), (-65, 812, 43), (-80, 824, 42), (-95, 842, 38), (-110, 858, 36), (-125, 876, 34)):
+            y = np.arange(-230, -60, .5); y = y[(at(Fskin, np.stack([np.full(len(y), x), y, np.full(len(y), z)], 1).astype(float)) > 0).argmax()]; fill.append(((x, y + d + 29, z), (34, 34, 34), d, 12, 12))
+        fill += [((-83, -107, 384), (22, 17, 24), 9, 0, 0), ((-83, -102, 384), (36, 24, 38), 13, 0, 0), ((-82, -104, 420), (24, 15, 30), 13, 0, 0)]   # 膝の皿と、そのまわり・上の腱
+        for c, r, d, up, more in fill:   # 腹の下の縁より up mm 上では（負なら、縁では）、more mm 深くする
             b = tuple(slice(max(int((p - 1.2 * q - o) / h), 0), int((p + 1.2 * q - o) / h)) for p, q, o in zip(c, r, lo)); x, y, z = X[b[0]], Y[:, b[1]], Z[:, :, b[2]]
+            if up: q = (z - np.interp(-x, *BELLY)) / abs(up); d = d + more * np.clip(q if up > 0 else 1 - q, 0, 1)
             a = np.minimum(Fskin[b] - d, r[0] * (1 - np.sqrt(((x - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2))); F[b] = np.maximum(F[b], a) + np.maximum(8 - np.abs(F[b] - a), 0) ** 2 / 32
     F = np.minimum(F, Fskin - 2.6)
     F = ndi.gaussian_filter(F.astype(np.float32), 1.1)
@@ -242,8 +244,12 @@ def prep(k, m):
     if len(m.faces) == 0: return None
     v = m.vertices.copy()
     if FORM and k == 'FJ1452':   # 腹の下の縁（鼠径部）を、内へ丸める。厚い前かけのように浮いていると、寝たときや丸まったときに、口が開いたように見える
-        x = -v[:, 0]; up = v[:, 2] - np.interp(x, [11, 28, 47, 67, 87, 109, 129, 138], [795, 807, 812, 825, 846, 869, 894, 914])
-        v += grad(Fskin, v) * (np.interp(x, [10, 28, 45, 110, 130, 145], [1, 5, 11, 11, 5, 0]) * np.clip(1 - up / 34, 0, 1.2) ** 2 * (v[:, 1] < -90))[:, None]
+        x = -v[:, 0]; up = v[:, 2] - np.interp(x, *BELLY)
+        v += grad(Fskin, v) * (np.interp(x, [10, 28, 45, 110, 130, 145], [1, 5, 11, 11, 5, 0]) * np.clip(1 - up / 34, 0, 1.1) ** 2 * (v[:, 1] < -90))[:, None]
+    if FORM and k in ('FJ1418', 'FJ1438', 'FJ1442'):   # おしりと、ももの横の筋肉が、腸脛靱帯の下へ入る縁: 浅い角度ですれ違うと、三角形のあらさでギザギザになるので、手前から急にもぐらせる
+        v += grad(Fcore, v) * (4 * smoothstep(.6, 3, at(Fcore, v)) * smoothstep(-70, -100, v[:, 0]))[:, None]
+    if FORM and k in ('FJ1433', 'FJ1442'):   # 膝の皿の下の腱の、上の端: 角がとがらないように、丸くもぐらせる
+        v += grad(Fskin, v) * (7 * smoothstep(-3, 5, v[:, 2] - 368 + ((v[:, 0] + 86) / 21) ** 2 * 10) * (v[:, 2] < 392))[:, None]
     for _ in range(2):
         s = at(Fskin, v); bad = s < 2.4
         if bad.any(): v[bad] += grad(Fskin, v[bad]) * (2.4 - s[bad])[:, None]
@@ -540,7 +546,11 @@ if FORM:   # 筋肉にすっかりおおわれている所ほど 255。曲げた
     sc = trimesh.util.concatenate(list(rough.values())); sc = RayMeshIntersector(trimesh.util.concatenate([sc, mirrored(sc)])); out = np.zeros(len(V), bool)
     for d_ in dirs_n(90): i = np.where(N @ d_ > 0.3)[0]; out[i[~sc.intersects_any(V[i] + N[i] * 0.3, np.broadcast_to(d_, (len(i), 3)))]] = True
     cover = 255 * smoothstep(1, 12, cKDTree(V[out]).query(V)[0])
-band = np.exp(-(cKDTree(core_only['FJ1423'].vertices).query(V)[0] / 9) ** 2) * smoothstep(0, .5, -N[:, 0]) if FORM else z   # 太ももの横の、腸脛靱帯の所。描くとき、縦の筋を入れて、少し明るくする
+band = z
+if FORM:   # 筋肉のない広い面（太ももの横の腸脛靱帯・鼠径部・膝の皿）。描くとき、少し明るくし、横を向いた面には、かすかな縦の筋を入れる（src/avatar/body.ts）
+    up = V[:, 2] - np.interp(-V[:, 0], *BELLY); groin = smoothstep(15, 0, up) * smoothstep(-65, -30, up) * smoothstep(15, 35, -V[:, 0]) * smoothstep(145, 125, -V[:, 0]) * smoothstep(-90, -110, V[:, 1])
+    knee = np.exp(-(cKDTree(bones['FJ3381'].vertices).query(V)[0] / 12) ** 4) * smoothstep(0, .5, -N[:, 1])
+    band = np.maximum(np.exp(-(cKDTree(core_only['FJ1423'].vertices).query(V)[0] / 9) ** 2) * smoothstep(0, .5, -N[:, 0]), .8 * np.maximum(groin, knee))
 pack('core', V, N, core_d.faces, o[:, 0], o[:, 1], cover, np.exp(-(d[:, 0] / 13.0) ** 2) * 0.8, np.exp(-(d[:, 1] / 13.0) ** 2) * 0.5, band, shade(V, N), z, z)
 V, N = np.asarray(sk_d.vertices), fine_skin(np.asarray(sk_d.vertices), 3.5)
 N[np.abs(V[:, 0]) < 0.01, 0] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)

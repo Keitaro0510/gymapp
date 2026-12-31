@@ -36,6 +36,16 @@ test('どの関節も、決められた位置を中心に回る（補助の関�
   near(moved(t, BONES.indexOf('tw3L'), model(restOf('handL'))), at('handL'), 1e-4, 'tw3L の手首');
 });
 
+test('股を深く曲げても、脚の付け根の筋肉が付く所（asis・pubis・isch）は骨盤から離れず、太ももと同じ向きに回る', () => {
+  const t = tableOf(solve({ hips: [0, 0.42, -0.2], lean: 34, arms: { upper: [0.1, -1, 0.2], bend: 20, toward: [0, 0, 1], turn: 90 }, legs: { sole: [0.17, 0, 0.04] } }).frame);
+  for (const side of ['R', 'L']) for (const name of ['asis', 'pubis', 'isch']) {
+    const i = BONES.indexOf(name + side), at = model(BONE_REST[i]), low = at.map((v, k) => v - (k === 1 ? 0.3 : 0));
+    near(moved(t, i, at), moved(t, BONES.indexOf('pelvis'), at), 1e-4, name + side);
+    const turn = b => { const a = moved(t, BONES.indexOf(b), at); return moved(t, BONES.indexOf(b), low).map((v, k) => v - a[k]); };
+    near(turn(name + side), turn(`thigh${side}`), 1e-4, `${name}${side} の向き`);
+  }
+});
+
 test('腕を真上から後ろまで動かしても、補助の関節が裏返って飛ばない', () => {
   let before = null;
   for (let e = 120; e <= 205; e += 1) {
@@ -104,6 +114,7 @@ test('フォーム用の体のデータ: 頂点は右半身と真ん中の関節
     const at = mesh.primitives[0].attributes, joints = values(at._JNT);
     values(at._BON).forEach((w, i) => { assert.equal(w[0] + w[1] + w[2] + w[3], 255, `${mesh.name} ${i}`); w.forEach((v, k) => { if (v) used.add(joints[i][k]); }); });
     if (mesh.name === 'core') { const cover = values(at._REG).map(r => r[2]); assert.ok(cover.includes(0) && cover.includes(255), '見えている芯と、おおわれた芯'); }
+    if (mesh.name === 'core') { const band = values(at._WGT).filter(w => w[2] > 200).length / joints.length; assert.ok(band > 0.01 && band < 0.15, `太ももの横・付け根・膝の皿だけ、明るくする印がある: ${band}`); }
     if (mesh.name === 'skin') { const rim = values(at._WGT).map(w => w[3]); assert.ok(rim.includes(0) && rim.filter(v => v === 255).length > rim.length * 0.95, '股とわきの端だけ、縁の光が 0'); }
   }
   assert.deepEqual([...used].sort((a, b) => a - b).map(i => BONES[i]), BONES.slice(0, mirrorBone(6)), '右半身の関節を、すべて使う');

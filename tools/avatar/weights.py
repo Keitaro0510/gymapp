@@ -23,7 +23,6 @@ FINGERS = dict(idx='FJ3193', mid='FJ3196', rng='FJ3197', lit='FJ3194')   # 指�
 TOES = 'FJ3310 FJ3319 FJ3320 FJ3321 FJ3324'.split()
 PATELLA = 'FJ3381'
 HIPBONE = 'FJ3152'
-OPT = dict(wo=50, w0=-20, f0=-160, f1=-125, g0=-80, g1=-40, m=.35, lo0=-30, lo1=-80, wm=25, om=0, s0=0, s1=40, fa=60, ua=65, pw=1, wd=90, sm=0, k0=70, k1=105); OPT.update(json.loads(os.environ.get('OPT', '{}')))
 GLUTE = 'FJ1418'
 GRAD = 160.0   # _GRT・_GRB が 1 のときの、重みの変わり方（1m あたり）。src/avatar/skin.ts と同じ
 lo = np.array([-346., -262., -92.]); h = 2.0   # 体の中の場（中が正）の、原点と升目（mm）
@@ -132,14 +131,15 @@ class Weights:
         mid = -v[:, 0]
         G = G + (np.clip((G - .03) / .97, 0, 1) ** .55 - G) * ss(105, 150, np.abs(psi)) * ss(70, 0, u) * ss(5, 45, mid)
         wrap = np.pad(spline(4 * np.where(outer, G, L), 5), ((0, 0), (0, 3)))
-        side = ss(OPT['s0'], OPT['s1'], psi); near = np.clip(f / OPT['fa'], 0, 1) ** OPT['pw']
-        ring = np.interp(psi, [-180, -120, -90, -47, -20, 0, 20, 35, 180], [-50, -45, -33, -12, 17, 35, 54, 66, 66]) * (1 - side) + OPT['ua'] * near * side; wide = 18 + OPT['wd'] * side + OPT['wo'] * outer * ss(OPT['w0'] - 40, OPT['w0'], psi) * (1 - side) + OPT['wm'] * ss(-150, -115, psi) * ss(-20, -60, psi)
-        t = np.clip((u + 300) / (ring + 300), 0, 1); a = np.where(t < .3, t * t / .6, t - .15) / .85 * (1 - OPT['m'] * ss(-150, -115, psi) * ss(-20, -60, psi)); w = np.clip((ring - u) / wide / 2 + .5, 0, 1); w = (w * (1 - OPT['sm']) + OPT['sm'] * w * w * (3 - 2 * w)) * ss(125, 85, u)   # a: 付け根の線で 1、太ももの真ん中より下で 0
+        side, inner, near = ss(0, 40, psi), ss(-150, -115, psi) * ss(-20, -60, psi), np.clip(f / 60, 0, 1)   # 横・内もも・股関節の中心よりどれだけ前か
+        fold = outer * ss(-60, -20, psi) * (1 - side)   # 皮ふの前。広く曲げて裏返りをなくし、その分だけ下げる（腹の筋肉が、皮ふを突き抜けないように）
+        ring = np.interp(psi, [-180, -120, -90, -47, -20, 0, 20, 35, 180], [-50, -45, -33, -12, 17, 35, 54, 66, 66]) * (1 - side) + 65 * near * side - 40 * fold; wide = 18 + 90 * side + 50 * fold + 25 * inner   # 付け根の線の高さと、曲げる幅（mm）
+        w = np.clip((ring - u) / wide / 2 + .5, 0, 1) * ss(125, 85, u); t = np.clip((u + 300) / (ring + 300), 0, 1); a = np.where(t < .3, t * t / .6, t - .15) / .85 * (1 - .35 * inner)   # a: 骨盤に付く強さ。付け根の線で 1、太ももの真ん中より下で 0
         lin, b = np.clip((l + 61) / 99, 0, 1), np.clip((f + 38) / 88, 0, 1)   # 鼠径部の線（恥骨 → 骨盤の前の角）と、恥骨の下の枝（座骨 → 恥骨）の、どのあたりか
         A = lin * np.where(psi > 0, 1 - side + side * near, ss(0, 40, f)); B = np.where(psi > 0, (1 - lin) * (1 - ss(20, 60, psi)), (1 - A) * b); C = np.where(psi > 0, ss(105, 160, psi), (1 - A) * (1 - b))
         slide = np.stack([1 - w, z, z, z, w * (1 - a * (A + B + C)), w * a * A, w * a * B, w * a * C], 1)
-        low = np.where(outer, ss(-45, -115, u) * ss(-165, -125, psi) * (1 - ss(-60, 0, psi)) * OPT['om'], ss(OPT['lo0'], OPT['lo1'], u))
-        k = ((1 - (1 - np.where(outer, ss(OPT['g0'], OPT['g1'], psi), ss(OPT['f0'], OPT['f1'], psi)) * (1 - ss(OPT['k0'], OPT['k1'], psi))) * (1 - low)) * np.maximum(ss(5, 35, mid), ss(-55, -85, u)))[:, None]   # 正中は、左右の継ぎ目が裂けないように、熱の場のまま
+        back = (1 - np.where(outer, ss(-80, -40, psi), ss(-160, -125, psi)) * (1 - ss(70, 105, psi))) * (1 - np.where(outer, 0, ss(-30, -80, u)))   # おしりと横
+        k = ((1 - back) * np.maximum(ss(5, 35, mid), ss(-55, -85, u)))[:, None]   # 正中は、左右の継ぎ目が裂けないように、熱の場のまま
         return k * slide + (1 - k) * wrap
     def base(self, v, outer=False):
         n = len(v); W = np.zeros((n, self.n)); at = self.at; R = lambda k: self.ix[k + 'R']
