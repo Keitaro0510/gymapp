@@ -85,11 +85,13 @@ function Groups({ share, word }: { share: Share; word: string }) {
 function Rows({ rows, share }: { rows: MuscleRow[]; share: Share | null }) {
   // 割合は、いちばん大きい部位をいっぱいにして、部位どうしをくらべる
   const full = Math.max(FULL, ...rows.map(r => r.sets)), top = share ? Math.max(...share.muscles.values(), 0) || 1 : full;
+  const free = rows.findIndex(r => !hasTarget(r.muscle)); // 目安のない行
   return (
-    <div className="an-muscles" data-share={share ? true : undefined} style={{ '--from': EDGES[1] / full, '--to': EDGES[2] / full } as CSSProperties}>
+    <div className="an-muscles" data-share={share ? true : undefined} style={{ '--from': EDGES[1] / full, '--to': EDGES[2] / full, '--free': free } as CSSProperties}>
       <div className="an-zone" aria-hidden="true">
         {(['low', 'maintain', 'range', 'high'] as const).map((b, i) => <span key={b} data-band={b} style={{ left: `${((EDGES[i - 1] ?? 0) + (EDGES[i] ?? full)) / 2 / full * 100}%` }}>{BAND[b]}</span>)}
         {EDGES.map(n => <em key={n} style={{ left: `${n / full * 100}%` }}>{n}</em>)}
+        {(rows[free]?.sets ?? 0) < EDGES[1] && <span data-band="free" style={{ left: `${(EDGES[1] + EDGES[2]) / 2 / full * 100}%` }}>目安なし</span>}
       </div>
       <ul>
         {rows.map((r, i) => {
