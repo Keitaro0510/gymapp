@@ -5,7 +5,7 @@ import { feet, hold, keys, mix, reachTo, sitAt, torso, SPOT } from '../motion.ts
 import type { Motion } from '../motion.ts';
 import type { Vec3 } from '../skeleton.ts';
 
-const PULLEY: Vec3 = [0, 2.12, 0.14], PULL = 0.13; // PULL = 肘を曲げ始める所。それまでは、腕を伸ばしたまま、肩甲骨だけが下がる
+const PULLEY: Vec3 = [0, 1.92, 0.14], PULL = 0.13; // PULL = 肘を曲げ始める所。それまでは、腕を伸ばしたまま、肩甲骨だけが下がる
 const machine = latMachine({ seat: 0.42, thigh: { y: 0.572, z: 0.25 }, pulley: PULLEY });
 const body = sitAt(machine.seat, { z: -0.05, lean: -8, spine: -6 });
 const blades = (u: number) => ({ up: keys(u, [[0, 10], [0.2, -5], [0.6, -8], [1, -8]]), back: keys(u, [[0, -2], [0.2, 4], [0.65, 14], [1, 18]]) });

@@ -320,8 +320,8 @@ export function cableTower(pulley: Vec3, back: Vec3 = [0, 0, 1], height = 2.25):
     box([0, height, 0.26], [0.3, 0.06, 0.3], 'dark', undefined, WIDE), box([0, 0.03, 0.26], [0.62, 0.06, 0.5], 'dark', undefined, WIDE),
   ]), [pulley[0], 0, pulley[2]], qFrame([0, 0, 1], [0, 1, 0], b, [0, 1, 0]));
 }
-/** 滑車の輪（みぞの付いた円板） */
-const wheel = (y: number, z = 0): Rod[] => [rod([-0.006, y, z], [0.006, y, z], 0.042, 'dark', { ghost: true }), ...mirrorParts([rod([0.006, y, z], [0.012, y, z], 0.05, 'dark', { ghost: true })]) as Rod[], rod([-0.02, y, z], [0.02, y, z], 0.012, 'steel', { ghost: true })];
+/** 滑車の輪（みぞの付いた円板）。軸だけは ghost にしない: カメラが、ケーブルの出どころまで入れる（体の外 25cm まで。それより高い滑車は、画面の題の下に隠れて、ケーブルが空中で消えて見える） */
+const wheel = (y: number, z = 0): Rod[] => [rod([-0.006, y, z], [0.006, y, z], 0.042, 'dark', { ghost: true }), ...mirrorParts([rod([0.006, y, z], [0.012, y, z], 0.05, 'dark', { ghost: true })]) as Rod[], rod([-0.02, y, z], [0.02, y, z], 0.012, 'steel')];
 /** ラットプルダウンのマシン: 座面（seat = 上の面の高さ）・太ももを押さえるパッド（thigh = パッドの下の面の高さと、前後の位置）・上の滑車（pulley）・重りの束。持ち上がる重りは weight(stack, 高さ) で足す */
 export function latMachine(opt: { seat: number; thigh: { y: number; z: number }; pulley: Vec3; column?: number }): Gear & { seat: Surface; stack: Vec3 } {
   const col = opt.column ?? opt.thigh.z + 0.42, [, py, pz] = opt.pulley, r = 0.055, ty = opt.thigh.y + r, top = py + 0.12, behind: Vec3 = [0, 0, col + 0.17];
