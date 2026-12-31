@@ -353,6 +353,9 @@ for _ in range(3):
     if 0.94 < got / N_MUS < 1.02: break
     scale *= (N_MUS / got) ** 1.15; dec = run(scale); got = sum(len(m.faces) for m in dec.values()); log('try', got)
 log('muscles decimated', len(dec), got)
+if FORM:   # 大円筋（FJ1507）は、広背筋のすぐ下（1〜3mm）を通るので、腕を上げると、境がぎざぎざになり、隠れていた暗い面が顔を出す。広背筋の下では、手前から深くもぐらせる
+    m, q = dec['FJ1507'], dec['LAT']; v = np.array(m.vertices); c, d, t = trimesh.proximity.closest_point(q, v); n = q.face_normals[t]; up = ((v - c) * n).sum(1)
+    m.vertices = v - n * (6 * smoothstep(3, 0, up) * (np.abs(up) > 0.8 * d) * (d < 14))[:, None]
 fine_core = Fine(core); n0 = 24000
 for _ in range(3):
     q = decimate(core, n0, 3.0); core_d = snap(cull(q, seen([q], dec.values())[0], 1, 3 if FORM else 2, 60, 160)); g = len(core_d.faces); log('core try', n0, g)
