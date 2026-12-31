@@ -40,7 +40,7 @@ async function render(o: SheetOptions): Promise<string> {
   c.width = o.w * columns; c.height = o.h * Math.ceil(cells.length / columns); g.font = '13px "Hiragino Sans", sans-serif';
   for (const [i, cell] of cells.entries()) {
     const { rig, gear } = poseAt(cell.motion, cell.u), x = (i % columns) * o.w, row = Math.floor(i / columns), y = row * o.h;
-    stage.setFrame(rig.frame); stage.setLevels(cell.levels); props.update(gear);
+    stage.setFrame(rig.frame); stage.setLevels(cell.levels); props.update(gear, rig.frame);
     stage.setCamera(cell.spot ?? frameMove(cell.motion, cell, o.w / o.h), true);
     await new Promise(done => requestAnimationFrame(done)); // 体は、この前に描かれている（先に登録した順）
     g.fillStyle = (row + (i % columns)) % 2 ? '#0c2f70' : '#0a2960'; g.fillRect(x, y, o.w, o.h);

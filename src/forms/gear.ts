@@ -143,7 +143,7 @@ const HANDLE = gear('取っ手', [
 ]);
 /** ロープ（フェイスプル・プレスダウン）。knot はケーブルとつながる所、hands は両手の握りの中心。端の玉は、握りの先に付く */
 export function rope(knot: Vec3, hands: { L: Vec3; R: Vec3 }): Gear {
-  const strand = (h: Vec3): Part[] => { const d = norm(sub(h, knot)), end = addScaled(h, d, 0.06); return [rod(knot, end, 0.014, 'cable', { hold: true }), rod(addScaled(end, d, -0.01), addScaled(end, d, 0.026), 0.026, 'dark')]; };
+  const strand = (h: Vec3): Part[] => { const d = norm(sub(h, knot)), end = addScaled(h, d, 0.06); return [rod(knot, end, 0.014, 'pad', { hold: true }), rod(addScaled(end, d, -0.01), addScaled(end, d, 0.026), 0.026, 'dark')]; };
   return gear('ロープ', [...strand(hands.L), ...strand(hands.R)]);
 }
 /** ケーブル（細いひも） */
@@ -173,9 +173,9 @@ export interface Bench extends Gear {
 export interface BenchOptions {
   /** 背もたれの角度。0 = 平ら、30〜45 = 斜め、80〜90 = 座って背を立てる */
   back?: number;
-  /** 座面の、前を上げる角度（省くと、背もたれが斜めのときだけ 12） */
+  /** 座面の、前を上げる角度（省くと、背もたれが斜めのときだけ 6） */
   tilt?: number;
-  /** 座面（平らなベンチでは台の上）の高さ。平ら 0.43、斜め 0.45 */
+  /** 座面（平らなベンチでは台の上）の高さ。省くと 0.43 */
   height?: number;
   /** クッションの幅 */
   width?: number;
@@ -196,7 +196,7 @@ const cushion = (at: Vec3, w: number, l: number, q: Quat = IDENTITY, thick = PAD
 /** ベンチ・椅子。頭は −z の側、足は ＋z の側（座ると ＋z を向く） */
 export function bench(opt: BenchOptions = {}): Bench {
   const back = opt.back ?? 0, flat = back < 5, z = opt.z ?? 0, w = opt.width ?? 0.3, name = opt.name ?? 'ベンチ';
-  const height = opt.height ?? (flat ? 0.43 : 0.45), tilt = opt.tilt ?? (flat || back > 75 ? 0 : 12), length = opt.length ?? (flat ? 1.22 : 0.82), depth = opt.depth ?? 0.4;
+  const height = opt.height ?? 0.43, tilt = opt.tilt ?? (flat || back > 75 ? 0 : 6), length = opt.length ?? (flat ? 1.22 : 0.82), depth = opt.depth ?? 0.36;
   const key = `ベンチ${[back, tilt, height, w, length, depth, z, !!opt.bare]}`, foot = (at: number, width: number): Part => strut([-width / 2, 0.03, at], [width / 2, 0.03, at], 0.06, {});
   if (flat) {
     const mid = z + 0.28 - length / 2, front = mid + length / 2 - 0.2, rear = mid - length / 2 + 0.18, under = height - PAD - BOARD;
@@ -333,7 +333,7 @@ export const dipBars = (height = 1.3, width = 0.56, z = 0): Gear => gear('ディ
   const x = width / 2, o = x + 0.08, post = (at: number): Part => strut([o, 0.03, at], [o, height - 0.1, at], 0.06);
   return [...mirrorParts([
     ...bent([[o, height - 0.1, -0.3], [x, height, -0.24], [x, height, 0.3]], 0.018, 'steel', { hold: true }), rod([x, height, 0.295], [x, height, 0.312], 0.024, 'dark'),
-    post(-0.3), strut([o, 0.03, -0.42], [o, 0.03, 0.45], 0.06), strut([o, 0.5, -0.3], [o, 0.05, 0.2], 0.045), strut([o, height - 0.34, -0.3], [x + 0.01, height - 0.045, 0.02], 0.035),
+    post(-0.3), strut([o, 0.03, -0.42], [o, 0.03, 0.45], 0.06), strut([o, 0.5, -0.3], [o, 0.05, 0.2], 0.045), strut([o, height - 0.32, -0.3], [x, height - 0.025, -0.12], 0.035),
   ]), strut([-o, 0.03, -0.36], [o, 0.03, -0.36], 0.06), strut([-o, height - 0.3, -0.3], [o, height - 0.3, -0.3], 0.05)];
 }), [0, 0, z]);
 

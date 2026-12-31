@@ -1,14 +1,15 @@
 // 器具を描く（three を使う）。形は gear.ts のデータ（棒と箱）から作るので、ここに種目ごとの形は書かない。
 // 青いガラスの体より目立たないように、暗い金属と、角に走る薄い水色の光だけで描く。
 // 1つの器具の中で、見た目の同じ部品は1つのメッシュにまとめる（描く回数を減らす）
-import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3, Vector4 } from 'three';
 import type { Gear, Look, Part, Rod } from './gear.ts';
-import type { Vec3 } from './skeleton.ts';
+import { jointIndex, restFrame } from './rig.ts';
+import type { JointName, RigFrame, Vec3 } from './skeleton.ts';
 
 export interface PropsView {
   readonly object: Group;
-  /** 器具を、この形・この場所にする（毎フレーム呼んでよい。形が同じなら、動かすだけ）。body は体の真ん中のあたりで、柱などがそこより手前に来たら透ける */
-  update(gear: readonly Gear[], body?: Vec3): void;
+  /** 器具を、この形・この場所にする（毎フレーム呼んでよい。形が同じなら、動かすだけ）。frame = 体の形（rig.frame）。重りや柱が、体の手前に重なった所だけ透ける（省くと、立った形とみなす） */
+  update(gear: readonly Gear[], frame?: RigFrame): void;
   dispose(): void;
 }
 
@@ -18,25 +19,42 @@ interface Finish { deep: Vec3; lit: Vec3; edge: number; rim: number; gloss: numb
 const FINISH: Record<Look, Finish> = {
   steel: { deep: [0.012, 0.036, 0.110], lit: [0.110, 0.240, 0.520], edge: 0.35, rim: 0.30, gloss: 0.95, fill: 1, veil: 0 },
   dark: { deep: [0.0015, 0.007, 0.034], lit: [0.008, 0.040, 0.150], edge: 0.42, rim: 0.30, gloss: 0.22, fill: 1, veil: 0 },
-  plate: { deep: [0.003, 0.014, 0.065], lit: [0.012, 0.060, 0.230], edge: 0.66, rim: 0.22, gloss: 0.10, fill: 0.34, veil: 0.72 },
+  plate: { deep: [0.0010, 0.005, 0.026], lit: [0.006, 0.030, 0.120], edge: 0.62, rim: 0.20, gloss: 0.12, fill: 0.72, veil: 0.88 },
   pad: { deep: [0.003, 0.014, 0.070], lit: [0.012, 0.056, 0.235], edge: 0.10, rim: 0.26, gloss: 0.10, fill: 1, veil: 0 },
   cable: { deep: [0.060, 0.170, 0.420], lit: [0.200, 0.430, 0.800], edge: 0, rim: 0.20, gloss: 0.10, fill: 1, veil: 0 },
 };
 const GHOST_VEIL = 0.85;
+/** 体のおもな骨の両端と、太さ（この幅に重なった器具を透かす） */
+const BONES: readonly (readonly [JointName, JointName, number])[] = [
+  ['pelvis', 'neck', 0.15], ['neck', 'head', 0.13],
+  ...(['L', 'R'] as const).flatMap(s => ([['thigh', 'shin', 0.09], ['shin', 'foot', 0.07], ['foot', 'toes', 0.06], ['arm', 'fore', 0.06], ['fore', 'hand', 0.05]] as const).map(([a, b, r]) => [`${a}${s}`, `${b}${s}`, r] as const)),
+];
 const VERTEX = /* glsl */`
 attribute float edge;
-uniform vec3 uBody;
-varying vec3 vN; varying vec3 vP; varying float vE; varying vec3 vFrom;
+varying vec3 vN; varying vec3 vP; varying float vE; varying vec3 vAt;
 void main() {
   vec4 p = modelViewMatrix * vec4(position, 1.0);
-  vN = normalMatrix * normal; vP = p.xyz; vE = edge;
-  vFrom = p.xyz - (viewMatrix * vec4(uBody, 1.0)).xyz;
+  vN = normalMatrix * normal; vP = p.xyz; vE = edge; vAt = (modelMatrix * vec4(position, 1.0)).xyz;
   gl_Position = projectionMatrix * p;
 }`;
 const FRAGMENT = /* glsl */`
 precision highp float;
-uniform vec3 uDeep; uniform vec3 uLit; uniform float uEdge; uniform float uRim; uniform float uGloss; uniform float uFill; uniform float uVeil;
-varying vec3 vN; varying vec3 vP; varying float vE; varying vec3 vFrom; // vFrom = 体から見た位置（画面の右・上・手前）
+uniform vec3 uDeep; uniform vec3 uLit; uniform float uEdge; uniform float uRim; uniform float uGloss; uniform float uFill; uniform float uVeil; uniform float uKeep;
+uniform vec4 uBones[${BONES.length * 2}]; // 骨の両端（w = 太さ）
+varying vec3 vN; varying vec3 vP; varying float vE; varying vec3 vAt;
+// カメラから見て、この点が、体の手前に重なっている度合い（0〜1）
+float overBody() {
+  vec3 ray = vAt - cameraPosition;
+  float far = length(ray), most = 0.0;
+  ray /= far;
+  for (int i = 0; i < ${BONES.length}; i++) {
+    vec3 a = uBones[i * 2].xyz - cameraPosition, u = uBones[i * 2 + 1].xyz - uBones[i * 2].xyz;
+    float r = uBones[i * 2].w, b = dot(ray, u);
+    vec3 p = a + u * clamp((b * dot(ray, a) - dot(u, a)) / max(dot(u, u) - b * b, 0.00001), 0.0, 1.0); // 視線にいちばん近い、骨の上の点
+    most = max(most, (1.0 - smoothstep(r, r + 0.07, length(cross(ray, p)))) * smoothstep(0.02, 0.12, dot(ray, p) - far));
+  }
+  return most;
+}
 void main() {
   vec3 v = normalize(-vP), n = normalize(vN);
   if (dot(n, v) < 0.0) n = -n;
@@ -45,12 +63,13 @@ void main() {
   vec3 r = reflect(-v, n);
   float strip = smoothstep(0.42, 0.62, -r.x) * (1.0 - smoothstep(0.70, 0.92, -r.x)) * smoothstep(-0.55, 0.25, r.y)
     + 0.7 * smoothstep(0.66, 0.80, r.x) * (1.0 - smoothstep(0.86, 0.98, r.x)) * smoothstep(-0.60, 0.10, r.y) + smoothstep(0.70, 0.97, r.y);
-  float near = exp(-dot(vFrom, vFrom) * 0.55); // 体の青い光が、近くの器具を照らす
+  vec3 from = vAt - (uBones[0].xyz + uBones[1].xyz) * 0.5;
+  float near = exp(-dot(from, from) * 0.55); // 体の青い光が、近くの器具を照らす
   float line = (uEdge * vE * (0.30 + 0.70 * d) + uRim * pow(f, 3.0)) * (0.45 + 0.55 * near);
   vec3 c = mix(uDeep, uLit, d * d * (0.40 + 0.75 * near)) + mix(vec3(0.05, 0.28, 1.0), vec3(0.42, 0.74, 1.0), clamp(line * 1.6, 0.0, 1.0)) * line + vec3(0.40, 0.70, 1.0) * strip * uGloss * 0.30;
   float a = clamp(uFill + line * 1.7 * (1.0 - uFill), 0.0, 1.0);
-  // 体の手前に重なる所だけ、面を透かす（角の線は薄く残す）
-  a *= 1.0 - uVeil * (1.0 - 0.72 * vE) * smoothstep(0.12, 0.42, vFrom.z) * (1.0 - smoothstep(0.42, 0.80, length(vFrom.xy * vec2(1.0, 0.55))));
+  // 体の手前に重なる所だけ、面を透かす（角の線は uKeep だけ残す）
+  if (uVeil > 0.0) a *= 1.0 - uVeil * (1.0 - uKeep * vE) * overBody();
   gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)) * a, a); // 乗算済みアルファ（体と同じ）
 }`;
 
@@ -145,13 +164,15 @@ const near = (a: readonly number[] = [], b: readonly number[] = []): boolean => 
 const samePlace = (a: Part, b: Part): boolean => (a.shape === 'rod' && b.shape === 'rod' ? near(a.from, b.from) && near(a.to, b.to) : a.shape === 'box' && b.shape === 'box' && near(a.at, b.at) && near(a.q, b.q));
 
 export function createProps(): PropsView {
-  const object = new Group(), uBody = { value: new Vector3(0, 0.9, 0) }, materials = new Map<string, ShaderMaterial>();
+  const object = new Group(), uBones = { value: BONES.flatMap(([, , r]) => [new Vector4(0, 0, 0, r), new Vector4()]) }, materials = new Map<string, ShaderMaterial>();
+  const follow = ({ p }: RigFrame): void => BONES.forEach(([a, b], i) => [a, b].forEach((j, k) => { const n = jointIndex(j) * 3, to = uBones.value[i * 2 + k]!; to.set(p[n]!, p[n + 1]!, p[n + 2]!, to.w); }));
+  follow(restFrame());
   const material = (p: Part): ShaderMaterial => {
     const key = seen(p), f = FINISH[p.look], glass = f.fill < 1, ghost = !!(p.ghost || p.veil);
     let m = materials.get(key);
     if (!m) materials.set(key, m = new ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, side: glass ? DoubleSide : FrontSide, transparent: glass || ghost, depthWrite: !glass, premultipliedAlpha: true,
-      uniforms: { uBody, uDeep: { value: f.deep }, uLit: { value: f.lit }, uEdge: { value: f.edge }, uRim: { value: f.rim }, uGloss: { value: f.gloss }, uFill: { value: f.fill }, uVeil: { value: ghost ? GHOST_VEIL : f.veil } },
+      uniforms: { uBones, uDeep: { value: f.deep }, uLit: { value: f.lit }, uEdge: { value: f.edge }, uRim: { value: f.rim }, uGloss: { value: f.gloss }, uFill: { value: f.fill }, uVeil: { value: ghost ? GHOST_VEIL : f.veil }, uKeep: { value: glass ? 0.72 : 0.3 } },
     }));
     return m;
   };
@@ -160,8 +181,8 @@ export function createProps(): PropsView {
     m.frustumCulled = false; m.renderOrder = p.look === 'plate' ? 5 : p.ghost || p.veil ? 4 : 0; // 透けるものは、体の皮ふのあとに描く
     return m;
   };
-  /** loose = 部品どうしの位置が変わる器具（ケーブル・ロープ）。まとめずに、部品ごとに動かす */
-  interface Item { group: Group; parts: readonly Part[]; loose: boolean }
+  /** changed = 部品どうしの位置が変わった（種目を替えたときなど）。loose = 続けて変わる器具（ケーブル・ロープ）。まとめずに、部品ごとに動かす */
+  interface Item { group: Group; parts: readonly Part[]; changed: boolean; loose: boolean }
   let items: Item[] = [];
   const clear = (item: Item): void => { for (const m of item.group.children) (m as Mesh).geometry.dispose(); item.group.removeFromParent(); };
   function build(parts: readonly Part[], loose: boolean): Item {
@@ -174,21 +195,21 @@ export function createProps(): PropsView {
     }
     object.add(group);
     if (loose) place(group, parts);
-    return { group, parts, loose };
+    return { group, parts, changed: false, loose };
   }
   const place = (group: Group, parts: readonly Part[]): void => parts.forEach((p, i) => { const m = group.children[i]!; m.matrixAutoUpdate = false; m.matrix.copy(matrixOf(p, p.shape === 'rod')); });
 
   return {
     object,
-    update(gear, body) {
-      if (body) uBody.value.set(...body);
+    update(gear, frame) {
+      if (frame) follow(frame);
       items.splice(gear.length).forEach(clear);
       gear.forEach((g, i) => {
         let item = items[i];
         if (!item || (item.parts !== g.parts && !sameKinds(item.parts, g.parts))) { if (item) clear(item); item = items[i] = build(g.parts, false); }
         else if (item.parts !== g.parts) {
           if (item.loose) place(item.group, g.parts);
-          else if (!g.parts.every((p, k) => samePlace(p, item!.parts[k]!))) { clear(item); item = items[i] = build(g.parts, true); }
+          else if (!g.parts.every((p, k) => samePlace(p, item!.parts[k]!))) { clear(item); item = items[i] = { ...build(g.parts, item.changed), changed: true }; }
           item.parts = g.parts;
         }
         item.group.position.set(...(g.at ?? [0, 0, 0] as const)); item.group.quaternion.set(...(g.q ?? [0, 0, 0, 1] as const));
