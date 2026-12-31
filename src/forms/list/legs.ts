@@ -11,7 +11,7 @@ export const LEGS: readonly FormSource[] = [
   },
   {
     id: 'leg-press', label: 'レッグプレス', aliases: ['45度レッグプレス', '45°レッグプレス', 'レッグプレス（45度）', 'レッグプレスマシン', 'インクラインレッグプレス', 'プレートロードレッグプレス', 'レッグプレス（マシン）'],
-    view: { yaw: 106, pitch: 26, zoom: 0.8 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
+    view: { yaw: 126, pitch: 28, zoom: 0.78 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
     cues: ['背中とお尻を、シートに付けたまま', '膝を、つま先と同じ向きに曲げる', 'かかとで押し、伸びきる前に止める'],
     mistakes: ['深く下ろしすぎて、腰が丸まる', '膝が内側に入る'],
     load: () => import('../moves/leg-press.ts'),
