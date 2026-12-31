@@ -24,7 +24,10 @@ export function useLayer(open: boolean, onClose: () => void): { shown: boolean; 
   const [me] = useState(() => ({}));
   const close = useRef(onClose);
   useLayoutEffect(() => { close.current = onClose; });
-  const shown = open && (frame?.open ?? true);
+  // 開いた形で置くと、Base UI は入る動きを付けない（ぱっと出る）。閉じた形で置いて、描かれる前に開く
+  const [placed, setPlaced] = useState(false);
+  useLayoutEffect(() => setPlaced(true), []);
+  const shown = placed && open && (frame?.open ?? true);
   const root = frame?.root;
   useLayoutEffect(() => {
     if (!shown) return;
