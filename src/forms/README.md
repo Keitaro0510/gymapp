@@ -314,10 +314,11 @@ export const at: Motion = u => {
 ```
 
 ```ts
-// 例 H3: アブローラー。ひざ立ちから体を倒し、腕が伸びる所までローラーを前へ出す（reachTo の始点は、肩の真下）。マットは膝の下だけ
+// 例 H3: アブローラー。ひざ立ちから体を倒し、腕が伸びる所までローラーを前へ出す（reachTo の始点は、肩の真下）。マットは膝の下だけ。
+// 休めの姿勢の体は腰が反っているので、腰（spine の1つめ）は、始めから終わりまで 23度丸めたままにする。小さくすると、伸びるほど腰が反って見える
 const floor = mat(-0.24, 0.8), grip = (at: Vec3) => hold(at, { width: 0.24, elbow: [0.4, 0.2, -1] });
 export const at: Motion = u => {
-  const body = kneel({ hip: mix(-4, 60, u), lean: mix(50, 76, u), spine: mix(34, 10, u), neck: 5 });
+  const body = kneel({ hip: mix(-4, 71, u), lean: mix(44, 55, u), spine: mix([23, 13, 2], [23, 9, -7], u), neck: 5 });
   const wheel = reachTo(body, [0, WHEEL_R, torso(body).at(SPOT.shoulders)[2]], [0, 0, 1], grip, 9);
   return { ...body, arms: grip(wheel), gear: [abWheel(wheel), floor], touch: [{ part: 'knee', gear: '床' }] };
 };
@@ -598,7 +599,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 |---|---|---|---|---|---|---|
 | クランチ | `crunch` | H2（上の例） | out・70/16 | `lieOnFloor({ neck: 4, spine: [12, 4, -4] })` → 骨盤はそのままで、`spine` を `[14, 22, 14]`・`neck` を 20 へ | 指先が頭の後ろに軽く触れる（頭から見て `[0.125, 1.58, -0.095]`・`close: 0.35`）・`mat` | 腰は床に付けたまま（始めに、背骨のいちばん下を丸めておくと、すき間がなくなる）。起き上がりすぎない（肩甲骨が浮くまで） |
 | レッグレイズ | `leg-raise` | H2 | out・65/14 | `lieOnFloor({ neck: -4, spine: [12, 4, -4] })` | `legs: { thigh: aim(95 → 179, -3.7), bend: 4, toward: aim(5 → 89, 12), ankle: -20 }`（`toward` を少し外へ向けると、つま先がそろう）・手は体の横（`{ upper: [0.17, -0.165, 1], bend: 6, toward: [0, 1, 0], turn: 180, wrist: 5, close: 0.1 }`）・`mat` | 床に寝る形（ぶら下がる形は、ふつう「ハンギングレッグレイズ」と呼び分ける）。腰が床から浮かない。足は、床に付く手前まで |
-| アブローラー | `ab-wheel` | H3（上の例） | back・65/8 | `kneel({ hip: −4 → 60, lean: 50 → 76, spine: 34 → 10, neck: 5 })` | `hold` 0.24・`reachTo` で肘 9・`abWheel`・膝の下だけの `mat(-0.24, 0.8)` | 腕は伸ばしたまま。腰が落ちて反らない（`spine` を＋のまま）。股関節と肩が、いっしょに開いていく |
+| アブローラー | `ab-wheel` | H3（上の例） | back・65/8 | `kneel({ hip: −4 → 71, lean: 44 → 55, spine: [23, 13, 2] → [23, 9, -7], neck: 5 })` | `hold` 0.24・`reachTo` で肘 9・`abWheel`・膝の下だけの `mat(-0.24, 0.8)` | 腕は伸ばしたまま。腰は、始めから終わりまで同じだけ丸めておく（合計だけを小さくすると、反って見える）。股関節と肩がいっしょに開いて、終わりは肩・お尻・膝がほぼ一直線（お尻が上に残らない） |
 
 ---
 
