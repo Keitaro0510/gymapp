@@ -11,12 +11,13 @@ const CENTER = CENTER_JOINTS.length;
 /**
  * 片側の関節。sh・elb・hip・kne の 1〜3 は、両どなりの骨の間を4つに分けた所。scp は、鎖骨と一緒に動いたうえで、腕を上げるほど上へ回る肩甲骨。tw1〜3 は前腕のひねりの 1/4・2/4・3/4、wr1 はひねりだけ、wr2 は手首の曲げの半分。
  * at0〜3 は、上腕の向きだけを合わせて、骨の軸まわりのひねりを 0・1/4・2/4・3/4 にした所（三角筋は鎖骨と肩甲骨から出ているので、腕をひねっても付け根は回らない。sh1〜3 も、ひねりを入れない）。
- * 指は、人差し指 idx・中指 mid・薬指 rng・小指 lit・親指 thu の、付け根 A・真ん中 B・先 C
+ * 指は、人差し指 idx・中指 mid・薬指 rng・小指 lit・親指 thu の、付け根 A・真ん中 B・先 C。
+ * asis・pubis・isch は、太ももの筋肉が付く骨盤の3か所（ANCHOR）で、場所は骨盤と、向きは太ももと一緒に動く
  */
 const SIDE = [
   'clav', 'scp', 'sh1', 'sh2', 'sh3', 'at0', 'at1', 'at2', 'at3', 'arm', 'elb1', 'elb2', 'elb3', 'fore', 'tw1', 'tw2', 'tw3', 'wr1', 'wr2', 'hand',
   'idxA', 'idxB', 'idxC', 'midA', 'midB', 'midC', 'rngA', 'rngB', 'rngC', 'litA', 'litB', 'litC', 'thuA', 'thuB', 'thuC',
-  'hip1', 'hip2', 'hip3', 'thigh', 'kne1', 'kne2', 'kne3', 'shin', 'foot', 'toes',
+  'hip1', 'hip2', 'hip3', 'thigh', 'kne1', 'kne2', 'kne3', 'shin', 'foot', 'toes', 'asis', 'pubis', 'isch',
 ] as const;
 type Side = typeof SIDE[number];
 /** 頂点の持つ番号の並び。体のデータは右半身だけなので、中央 → 右 → 左 */
@@ -26,6 +27,11 @@ export const BONES: readonly string[] = [...CENTER_JOINTS, ...SIDE.map(s => `${s
  * src/forms/rig.ts の clav（鎖骨と肩甲骨をまとめた関節）は、すくめた肩に見えないように 40度までなので、残りを足す
  */
 const bladeTurn = (e: number): number => (16 * Math.PI / 180) * Math.sin((Math.PI / 2) * Math.min(1, Math.max(0, (e - 30) / 110)));
+/**
+ * 骨盤の前の角の下（鼠径部の外の端）・恥骨・座骨の場所（左。W）。股関節を曲げると、太ももから見て、前の2つは膝の方へ、座骨は膝と反対の方へ動く。
+ * 太ももの筋肉と皮ふを、上の端はこの関節に、膝へ近づくほど太ももの骨に付けると、付け根で折りたたまれずに、全体で均等に縮む・のびる（tools/avatar/weights.py の hips）
+ */
+const ANCHOR = { asis: [0.125, 0.954, 0.06], pubis: [0.026, 0.877, 0.052], isch: [0.048, 0.84, -0.037] } as const satisfies Partial<Record<Side, Vec3>>;
 /** 右の番号 → 左の番号（真ん中の関節は同じ） */
 export const mirrorBone = (i: number): number => (i < CENTER ? i : i + SIDE.length);
 
@@ -56,7 +62,7 @@ const THUMB: readonly { name: 'thuA' | 'thuB' | 'thuC'; at?: Vec3; loose: Vec3; 
 ];
 /** FIST は、棒を握ったときの fingB の曲げ（src/forms/rig.ts の FINGER_B）。GATHER は、開いた手でも指を寄せておく分（握ったときの何倍か） */
 const FIST = 83 * Math.PI / 180, FLAT = -0.2, LOOSE = 0.3, GATHER = 0.6;
-const digits = new Map<string, Vec3>([...FINGERS.flatMap(f => f.at.map((at, i) => [f.name + 'ABC'[i]!, at] as const)), ...THUMB.flatMap(t => (t.at ? [[t.name, t.at] as const] : []))]);
+const digits = new Map<string, Vec3>([...FINGERS.flatMap(f => f.at.map((at, i) => [f.name + 'ABC'[i]!, at] as const)), ...THUMB.flatMap(t => (t.at ? [[t.name, t.at] as const] : [])), ...Object.entries(ANCHOR)]);
 /** それぞれの関節の、休めの姿勢での位置（W） */
 export const BONE_REST: readonly Vec3[] = BONES.map((bone, i) => {
   if (i < CENTER) return restOf(bone as JointName);
@@ -127,11 +133,13 @@ const sides = (['R', 'L'] as const).map(s => {
     axis: unit(sub(restOf(`hand${s}`), restOf(`fore${s}`))),
     j: { clav: j('clav'), arm: j('arm'), fore: j('fore'), twist: j('twist'), hand: j('hand'), thigh: j('thigh'), shin: j('shin'), fingA: j('fingA'), fingB: j('fingB'), thumb: j('thumb') },
     mine: (q: Q): Q => (s === 'R' ? flip(q) : q),
-    clav: b('clav'), scp: b('scp'), sh: [b('sh1'), b('sh2'), b('sh3')], at: [b('at0'), b('at1'), b('at2'), b('at3')], elb: [b('elb1'), b('elb2'), b('elb3')], tw: [b('tw1'), b('tw2'), b('tw3'), b('wr1')], wr2: b('wr2'), hip: [b('hip1'), b('hip2'), b('hip3')], kne: [b('kne1'), b('kne2'), b('kne3')],
+    clav: b('clav'), scp: b('scp'), sh: [b('sh1'), b('sh2'), b('sh3')], at: [b('at0'), b('at1'), b('at2'), b('at3')], elb: [b('elb1'), b('elb2'), b('elb3')], tw: [b('tw1'), b('tw2'), b('tw3'), b('wr1')], wr2: b('wr2'), hip: [b('hip1'), b('hip2'), b('hip3')], anchors: [b('asis'), b('pubis'), b('isch')], kne: [b('kne1'), b('kne2'), b('kne3')],
     fingers: FINGERS.map(f => ({ ...f, bones: [b(`${f.name}A`), b(`${f.name}B`), b(`${f.name}C`)] })), wrist: b('hand'), thumb: b('thuA'), elbow: b('fore'),
   };
 });
 const PELVIS = J.get('pelvis')!, CHEST = J.get('chest')!;
+/** 深く曲げたとき、ANCHOR の3か所を、太ももの前（＋）か後ろ（−）へ逃がす量（m） */
+const BULGE = [0.04, 0, -0.035] as const;
 /** 体のデータの座標での、関節の位置 */
 const AT = BONE_REST.map(v => sub(v, MODEL_OFFSET));
 
@@ -146,7 +154,7 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
   };
   for (const { from, to } of plain) put(to, turn(from), place(from));
   const chest = turn(CHEST);
-  for (const { j, bone, out: ahead, raise, blade, axis, clav: root, scp, sh, at, elb, tw, wr2, hip, kne, fingers, wrist, thumb, elbow, mine } of sides) {
+  for (const { j, bone, out: ahead, raise, blade, axis, clav: root, scp, sh, at, elb, tw, wr2, hip, anchors, kne, fingers, wrist, thumb, elbow, mine } of sides) {
     const clav = turn(j.clav), arm = turn(j.arm), fore = turn(j.fore), hand = turn(j.hand), pelvis = turn(PELVIS), thigh = turn(j.thigh), shin = turn(j.shin);
     const between = (bones: readonly number[], a: Q, rel: Q, from: number): void => bones.forEach((bone, i) => put(bone, mul(a, part(rel, (i + 1) / 4)), place(from)));
     // 上腕: 鎖骨から見た回転を、骨の向きを変える分（swing）と、骨の軸まわりのひねり（roll）に分ける
@@ -160,6 +168,9 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
     between(elb, arm, bent, j.fore);
     out[elbow * 8 + 7] = Math.min(1.1, 2 * Math.acos(Math.min(1, bent[3])) / FOLD);
     between(hip, pelvis, near(mul(inv(pelvis), thigh)), j.thigh);
+    // 深く曲げると、骨盤の3か所は太ももの骨のすぐそばまで来る。そのまま留めると付け根がくびれるので、前の角は前へ、座骨は後ろへ逃がす（押された肉がふくらむ分）
+    const deep = Math.min(1, Math.max(0, (rot(mul(inv(pelvis), thigh), [0, -1, 0])[1] - 0.1) / 0.55)), bulge = deep * deep * (3 - 2 * deep);
+    anchors.forEach((bone, i) => put(bone, thigh, add(add(place(PELVIS), rot(pelvis, sub(BONE_REST[bone]!, BONE_REST[0]!))), rot(thigh, [0, 0, bulge * BULGE[i]!]))));
     between(kne, thigh, near(mul(inv(thigh), shin)), j.shin);
     // 前腕のひねり。手までの分は180度をこえることがあるので、半分だけひねった twist から数える
     const half = angleOf(near(mul(inv(fore), turn(j.twist))), axis);
