@@ -563,7 +563,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|---|
 | ラットプルダウン | `lat-pulldown` | **見本** A | out・145/10 | `sitAt(latMachine(…).seat, { lean: -7 → -9 })` | `hold` 0.66・`latBar`・`cable`・`weight` | 後ろへ倒れて引かない。肘は体の横へ |
-| シーテッドロウ | `seated-row` | A3（上の例） | out・112/10 | `rowSeat()` ＋ `sitAt(…, { lean: 6 → -1, spine: 0 → -6 })` | `hold` 0.13・`closeGrip`・`cableStation` | 膝は軽く曲げたまま。胴の前後は小さく。みぞおちの下へ、まっすぐ水平に引く |
+| シーテッドロウ | `seated-row` | A3（上の例） | out・112/10 | `rowSeat({ knee: 25 })` ＋ `sitAt(…, { lean: 6 → 1, spine: 0 → -7 })` | `hold` 0.13・`closeGrip`・`cableStation`。引いた所は `torso(…).at([0, 1.15, 0.185], 'spine2')`。取っ手は、ケーブルと前腕の間の向きに傾ける（`aim(90 - 12 → 5)`） | 膝は軽く曲げたまま。胴の前後は小さく。肩甲骨が先に寄る。へその少し上へ、ほぼ水平に引く |
 | スタンディングケーブルロウ | `standing-cable-row` | A3 | out・118/8 | `stand({ width: 0.3, bend: 24, lean: 6 → 0, spine: -2 → -8 })` | 〃・`cableStation([0, 1.15, 1.2], …)`。引いた所は `torso(…).at([0, 1.13, 0.205], 'spine2')` | 胴を後ろへ倒して引かない。引いた所で、前腕とケーブルが1本の線 |
 | 懸垂 | `pull-up` | E（上の例） | out・150/3 | `fromHands` → `shouldersAt` | `hold` 0.62・`pullUpBar` | あごが棒の上まで。棒は顔の前を通る。脚を振らない |
 | ベントオーバーロウ | `bent-over-row` | A2（上の例） | out・62/11 | `stand({ bend: 24, lean: 55 })` | `hold` 0.54・`barbell` | 胴の角度を変えない。へその上へ。肘は後ろへ |

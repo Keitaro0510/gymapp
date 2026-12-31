@@ -16,6 +16,10 @@
 - https://www.nasm.org/resource-center/blog/training/the-biomechanics-of-the-lat-pulldown-muscles-grip-and-form … 太ももをパッドの下に入れ、足は床。胴の後ろへの傾きは少しで、動く間は変えない。先に肩甲骨を下げ、肘を下と肋骨のほうへ引く。バーは胸の上のほうまで。首の後ろには下ろさない
 - https://mikereinold.com/lat-pulldown-how-to-maximize-latissimus/ … 手幅は楽に握れる幅でよい。順手で、顔の前を通して下ろす。腰を反らして倒れこまない
 
+### シーテッドロウ
+- https://www.acefitness.org/resources/everyone/exercise-library/48/seated-row/ … 狭い取っ手を持ち、膝を曲げて足を板に置き、胸を張る。肘をあばらの近くに通して後ろへ引き、取っ手がおなかの前に来たら止めて、ゆっくり戻す
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-2 … 膝は軽く曲げたまま。胴を立てて、腕を伸ばしきった所から始める。胴を前後に振らずに、おなかへ引く
+
 ## 脚
 
 ### バーベルスクワット
