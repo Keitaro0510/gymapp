@@ -25,7 +25,7 @@ export const BACK: readonly FormSource[] = [
   },
   {
     id: 'pull-up', label: '懸垂', aliases: ['チンニング', 'プルアップ', '順手懸垂', '自重懸垂', 'けんすい', 'ワイドグリップチンニング', 'ワイドチンニング'],
-    view: { yaw: 150, pitch: 3, zoom: 1 }, tempo: { out: 1.5, hold: 0.4, back: 2, rest: 0.5, work: 'out' },
+    view: { yaw: 150, pitch: 3, zoom: 1 }, tempo: { out: 2, hold: 0.4, back: 2.4, rest: 0.5, work: 'out' },
     cues: ['肩を下げてから、引き始める', '肘を、脇腹へ引き下ろす', 'あごが、棒を越えるまで上がる'],
     mistakes: ['脚を振って、反動で上がる', '下で、腕を伸ばしきらない'],
     load: () => import('../moves/pull-up.ts'),
