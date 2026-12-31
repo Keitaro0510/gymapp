@@ -101,7 +101,7 @@ export function legCurl({ from = 8, to = 100 }: Range = {}): Machine {
 
 /** 45度のレッグプレス。角度は膝の曲げ。width = 足の間隔、out = つま先の開き、high = 足を置く高さ（板の真ん中から、頭の方へ＋） */
 export function legPress({ from = 10, to = 90, width = 0.32, out = 12, high = 0 }: Range & { width?: number; out?: number; high?: number } = {}): Machine {
-  const chair = bench({ back: 34, tilt: 16, height: 0.32, depth: 0.24, length: 0.84, width: 0.4, bare: true, name: SEAT }), body = sitOn(chair, { neck: 10 }), side = sideGrips(body, 0.33, 60);
+  const chair = bench({ back: 34, tilt: 16, height: 0.32, depth: 0.24, length: 0.84, width: 0.4, bare: true, name: SEAT }), body = sitOn(chair, { neck: -6 }), side = sideGrips(body, 0.33, 60);
   const push = norm([0, 1, 1]), across = norm([0, 1, -1]), RAIL = -0.3;
   /** 股関節から、板の方へ s・頭の方へ h の点 */
   const p = (x: number, h: number, s: number): Vec3 => addScaled(addScaled([x, body.hips[1], body.hips[2]], across, h), push, s);
