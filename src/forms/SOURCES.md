@@ -81,7 +81,7 @@
 
 ### ルーマニアンデッドリフト
 - https://www.nasm.org/resource-center/exercise-library/romanian-deadlift-barbell … 足は腰幅、手は肩幅より少し広く、腕は太もものすぐ外。肩甲骨を下げて寄せ、膝を少しゆるめたまま、お尻を後ろへ引いて、バーをすねの真ん中か、その少し上まで下ろす。間違いは、背中が丸まる・膝を曲げすぎてスクワットになる
-- https://journals.northumbria.ac.uk/index.php/gjsscmr/article/view/1595 … 床から引くデッドリフトとくらべた大学の計測。ルーマニアンのほうが、膝の曲がりが小さい（膝を 23度までにした。下ろす深さは、背中を保てる、すねの上のほうまで）
+- https://journals.northumbria.ac.uk/index.php/gjsscmr/article/view/1595 … 床から引くデッドリフトとくらべた大学の計測。ルーマニアンのほうが、膝の曲がりが小さい（膝の曲げは、始めから終わりまで 13〜15度にした。下ろす深さは、背中を保てる、膝のすぐ下まで）
 
 ### レッグエクステンション
 - https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-4 … 指導者の資格試験の教材。背中を背もたれに付け、膝をマシンの軸に合わせ、太もも・すね・足は左右で平行、座面の横を握る。膝は伸ばすが固めない。間違いは、お尻が浮く・勢いをつける・重りを落とすように戻す

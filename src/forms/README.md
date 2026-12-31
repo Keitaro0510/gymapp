@@ -587,7 +587,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | バーベルスクワット | `squat` | **見本** C | back・50/8 | `stand({ over, bend: 3 → 120, lean: 9 → 40 })` | `hold` 0.66・`barbell` | バーは足の真ん中の上。太ももが床と平行より下まで。立った所で、膝はまっすぐ |
 | レッグプレス | `leg-press` | I | back・110/14 | `legPress()` | マシンにふくまれる | 角度は膝の曲げ。始めが伸ばした所。お尻が座面から浮かない・膝を伸ばしきらない |
 | ブルガリアンスクワット | `bulgarian-split-squat` | G（上の例） | back・55/8 | `hips` を直に書く | `armsDown`・`dumbbells`・`crossBench` | 前足に乗る。立った所の前の膝は 16度くらい（曲げたまま始めない）。後ろの膝は、床のすぐ上まで |
-| ルーマニアンデッドリフト | `romanian-deadlift` | `deadlift`・C | back・120/8 | `stand({ width: 0.28, out: 12, bend: 8 → 23, lean: 3 → 80, spine: -4, neck: 0 → -14, hips: -0.045 → -0.266 })`（始めは、デッドリフトを引き切った所と同じ立ち方） | `reachTo(…, [0, -1, 0], …, 8)`。バーの前後は `keys` で、脚とのすき間がずっと 0〜2cm になる値（膝のお皿をよける）・`hold` 0.50・`thumb: [-1, -0.11, 0]`・`barbell` | 膝はほとんど動かず、お尻が後ろへ。バーは足に沿って、膝の下 5〜10cm（すねの上のほう）まで |
+| ルーマニアンデッドリフト | `romanian-deadlift` | `deadlift`・C | back・120/8 | `stand({ width: 0.28, out: 12, bend: 13 → 15, lean: 3 → 80, spine: -4, neck: 0 → -14, hips: -0.07 → -0.225 })`（始めは、膝を軽くゆるめて立つ） | `reachTo(…, [0, -1, 0], …, 8)`。バーの前後は `keys` で、脚とのすき間がずっと 0〜2cm になる値（膝のお皿をよける）・`hold` 0.50・`thumb: [-1, -0.11, 0]`・`barbell` | 膝の曲げは、始めから終わりまでほぼ同じ（下ろすにつれて増えると、しゃがんで見える）。お尻だけが後ろへ。バーは足に沿って、膝のすぐ下まで |
 | レッグエクステンション | `leg-extension` | I（上の例） | out・50/12 | `legExtension()` | マシンにふくまれる | 角度は膝の曲げ。上で止める。お尻を浮かせない |
 | レッグカール | `leg-curl` | I | out・100/4 | `legCurl()` | 〃 | 座って行う形。角度は膝の曲げ。太ももは上から押さえられている |
 | ヒップスラスト | `hip-thrust` | H（上の例） | out・115/4 | `pinTorso(…, SPOT.bladeTips, …)` | `hold` 0.66・`elbow: torso(body).dir([0.6, 0, -1])`・`barbell(bar, { pad: true })`・`crossBench` | 上で、肩から膝までが一直線。すねは床に垂直。腰を反らさない |
