@@ -28,7 +28,7 @@ async function sheet(shots: Shot[], o: { width: number; height: number; columns:
   stage.setLevels(o.levels ?? {}); g.font = '13px -apple-system'; g.fillStyle = '#cfe4ff';
   for (const [i, s] of shots.entries()) {
     const f = s.frame ?? frameOf(s.pose);
-    stage.setFrame(f); stage.setCamera({ yaw: s.yaw, pitch: s.pitch ?? 8, distance: s.distance ?? 5.9, target: s.target ?? middle(f) }, true);
+    stage.setFrame(f); stage.setCamera({ yaw: s.yaw, pitch: s.pitch ?? 8, distance: (s.distance ?? 5.9) * Math.max(1, o.height / o.width), target: s.target ?? middle(f) }, true);
     await paint();
     const x = (i % o.columns) * o.width, y = Math.floor(i / o.columns) * o.height;
     g.drawImage(box.querySelector('canvas')!, x, y, o.width, o.height); g.fillText(`${s.pose} ${s.yaw}`, x + 8, y + 18);
@@ -37,7 +37,7 @@ async function sheet(shots: Shot[], o: { width: number; height: number; columns:
 }
 
 for (const name of ['rest', ...Object.keys(POSES)]) { const b = document.createElement('button'); b.textContent = name; b.onclick = () => show(name); bar.append(b); }
-function show(name: string): void { const f = frameOf(name); stage.setFrame(f); stage.setCamera({ yaw: 30, pitch: 10, distance: 5.9, target: middle(f) }); }
+function show(name: string): void { const f = frameOf(name); stage.setFrame(f); stage.setCamera({ yaw: 30, pitch: 10, distance: 5.9 * Math.max(1, box.clientHeight / box.clientWidth), target: middle(f) }); }
 stage.setLevels(LEVELS); show(query.get('pose') ?? 'squat');
 Object.assign(window, { sheet, show, events, frameOf, makeFrame, solve, POSES, LEVELS, get stage() { return stage; }, async restart() { stage.dispose(); stage = await open(); stage.setLevels(LEVELS); show('squat'); } });
 document.body.dataset.ready = '1';

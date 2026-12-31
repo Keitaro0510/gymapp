@@ -19,7 +19,7 @@ export interface FormCamera {
   yaw: number;
   /** 見下ろす角度（度） */
   pitch: number;
-  /** カメラまでの距離（m）。縦横の短い方に、およそ 0.35 × distance の長さが写る（1.9m の全身なら 5.4） */
+  /** target からカメラまでの距離（m）。縦に、およそ 0.35 × distance の長さが写る（画角は縦に20度）。画面の縦横に合わせた距離は、呼ぶ側が決める（src/forms/camera.ts の frameMove） */
   distance: number;
   /** 画面の真ん中に写す点 */
   target: Vec3;
@@ -80,8 +80,8 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   const goal: { -readonly [k in keyof FormCamera]: k extends 'target' ? Vector3 : number } = { yaw: 25, pitch: 10, distance: 5.6, target: new Vector3(0, 0.88, 0) };
   const now = { ...goal, target: goal.target.clone() };
   let zoom = 1, zoomNow = 1, spin = 0; // 指で寄せた分と、離したあとの勢い（度／秒）
-  function place(camera: PerspectiveCamera, width: number, height: number): void {
-    const d = now.distance * zoomNow * Math.max(1, height / width), y = now.yaw * RAD, p = now.pitch * RAD;
+  function place(camera: PerspectiveCamera): void {
+    const d = now.distance * zoomNow, y = now.yaw * RAD, p = now.pitch * RAD;
     camera.position.set(now.target.x + Math.sin(y) * Math.cos(p) * d, now.target.y + Math.sin(p) * d, now.target.z + Math.cos(y) * Math.cos(p) * d);
     camera.lookAt(now.target);
     camera.near = Math.max(0.1, d - 2.6); camera.far = d + 4;
@@ -106,11 +106,11 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
       tick?.(seconds);
       body.step(seconds, false);
       const moving = follow(seconds);
-      place(stage.camera, stage.size.width, stage.size.height);
+      place(stage.camera);
       return tick !== null || moving;
     },
     before() { floor.shade(stage, props); },
-    resized(width, height) { place(stage.camera, width, height); },
+    resized() { place(stage.camera); },
   });
   const swapped: [Mesh, Material | Material[]][] = [];
   const shown: Body = {
