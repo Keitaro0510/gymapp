@@ -87,7 +87,7 @@ function OutLink({ href, icon, children }: { href: string; icon: IconName; child
 function Picker({ open, onClose, now, first, undo, onChoose }: { open: boolean; onClose(): void; now: string | null; first: MenuPart | null; undo: string | null; onChoose(id: string | null): void }) {
   const parts = [...MENU_PARTS].sort((a, b) => Number(b.id === first) - Number(a.id === first)).map(p => ({ ...p, forms: FORM_LIST.filter(f => f.part === p.id) }));
   return (
-    <Sheet open={open} onClose={onClose} title="近い動きを選ぶ" footer={undo && <GhostButton onClick={() => onChoose(null)}>{undo}</GhostButton>}>
+    <Sheet open={open} onClose={onClose} className="form-pick" title="近い動きを選ぶ" footer={undo && <GhostButton onClick={() => onChoose(null)}>{undo}</GhostButton>}>
       {parts.filter(p => p.forms.length).map(p => (
         <section key={p.id} className="mb-5">
           <h3 className="mb-2 text-14 text-ice">{p.label}</h3>

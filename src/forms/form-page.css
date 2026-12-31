@@ -63,6 +63,11 @@
   .form-memo { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 22px; text-align: left; font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; }
   .form-memo:active { transform: none; opacity: .6; }
 
+  /* 「近い動きを選ぶ」の一覧。上と下を、上の .form-text と同じように、うすく消す（消える分だけ、内がわを空けておく） */
+  .form-pick .sheet-title { padding-bottom: 6px; }
+  .form-pick .sheet-body { --fade: linear-gradient(transparent, #000 16px, #000 calc(100% - 22px), transparent); padding-block: 12px 6px; mask-image: var(--fade); -webkit-mask-image: var(--fade); }
+  .form-pick .sheet-foot { padding-top: 6px; }
+
   /* 横向きなど、縦が足りないときは、体を左・文を右に並べる */
   @media (max-height: 500px) {
     .page.form-page { max-width: 720px; }
