@@ -62,6 +62,10 @@
 - https://www.acefitness.org/resources/everyone/exercise-library/10/hammer-curl/ … 手のひらを体へ向けた、縦の握り。肩甲骨を下げて寄せ、ダンベルが肩の前に近づくまで上げる。腰を反らさない・肘を前へ出さない・手首はまっすぐ
 - https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-2 … 縦の握り。膝を軽くゆるめて立つ。体の横で肘を伸ばした所から、ダンベルが肩の高さに来るまで曲げる
 
+### EZバーカール
+- https://www.mdpi.com/2411-5142/8/1/13 … まっすぐなバーとくらべた研究。肩幅くらいの手幅で、棒の曲がりに沿った、少し内向きの握り。上腕は胴の近く。バーが太ももに触れるので、始めの肘は伸びきらない。胴を揺らさない
+- https://learn.athleanx.com/articles/how-to-do-ez-bar-curls … 足は肩幅。肩甲骨を寄せ、肘は胴の横から離さない。間違いは、肘が開く・前へ流れる、体を振る、肩が前へ丸まる
+
 ## 腹
 
 （まだない）

@@ -16,4 +16,11 @@ export const ARMS: readonly FormSource[] = [
     mistakes: ['体を反らして、反動で上げる', '途中で手のひらが上を向く'],
     load: () => import('../moves/hammer-curl.ts'),
   },
+  {
+    id: 'ez-bar-curl', label: 'EZバーカール', aliases: ['EZカール', 'EZバーベルカール', 'イージーバーカール', 'EZバーアームカール', 'Wバーカール'],
+    view: { yaw: 35, pitch: 8, zoom: 1 }, tempo: { out: 1.3, hold: 0.4, back: 1.9, rest: 0.4, work: 'out' },
+    cues: ['バーの斜めの所を、深く握る', '肘を体の横に置いて、巻き上げる', '太ももの前まで、ゆっくり下ろす'],
+    mistakes: ['肘が外へ開く', '腰を反らして、反動で上げる'],
+    load: () => import('../moves/ez-bar-curl.ts'),
+  },
 ];
