@@ -150,8 +150,10 @@ const LEG = limb(REST_LEFT.thigh, REST_LEFT.shin, REST_LEFT.foot, [1, 0, 0]);
 const FORE_AXIS = norm(ARM.b);
 const ALONG0 = norm(REST_AXES.handAlong), ACROSS0 = norm(REST_AXES.handAcross), PALM0 = norm(REST_AXES.handPalm);
 
-/** 手足をここまで伸ばせる（骨の長さの和に対する割合）。0.998 は、肘や膝が約7度だけ曲がった、見た目にはまっすぐな形 */
+/** 腕をここまで伸ばせる（骨の長さの和に対する割合）。0.998 は、肘が約7度だけ曲がった、見た目にはまっすぐな形 */
 export const MAX_STRETCH = 0.998;
+/** 脚は、膝が約3度の所まで。休めの姿勢の体は、この数え方だと膝が −3度なので、7度では、立ち切っても、横から見ると 10度曲がって見える */
+export const LEG_STRETCH = 0.9995;
 /** 肘・膝の、計算で許すいちばん深い曲げ */
 const MAX_BEND = 155;
 
@@ -381,7 +383,7 @@ function solveLeg(pelvis: Joint, goal: Leg): { side: Pick<Side, 'hipj' | 'thigh'
     const foot = placeFoot(goal), { up, out, heading } = foot, A = foot.ankle;
     footQ = foot.q; toesQ = foot.flat;
     const to = sub(A, H), d = len(to), dir = norm(to);
-    const lo = reachOf(LEG, MAX_BEND), hi = MAX_STRETCH * LEG.full;
+    const lo = reachOf(LEG, MAX_BEND), hi = LEG_STRETCH * LEG.full;
     bend = bendFor(LEG, clamp(d, lo, hi));
     miss = Math.max(0, d - hi, lo - d);
     // 膝はつま先の向きへ。まっすぐ立つときは、休めの姿勢と同じく、膝のお皿がつま先より少し内（前）を向く
