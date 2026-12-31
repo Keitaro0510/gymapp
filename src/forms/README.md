@@ -514,7 +514,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | トライセプスプレスダウン | `triceps-pushdown` | F | out・120/8 | `stand({ bend: 16, lean: 12, neck: -4 })` | `barOf(… upper: aim(6), bend: 104 → 9, turn: 180)`・`hold` 0.34・`elbow: [0.2, -1, -0.6]`・`cableBar`・`cableStation([0, 2.05, 0.42], …)`（結び目は、バーの 0.05 上） | 肘は体の横で止める。上腕を前後に動かさない |
 | スカルクラッシャー | `skull-crusher` | F3（上の例） | back・120/18 | `lieOn(bench().back, { spine: -8 })` | `ezBar`・`EZ_GRIP.narrow` | 上腕は、真上より少し頭の側で止める。バーは額の少し後ろまで。上から握る |
 
-### 足（`list/legs.ts`）
+### 脚（`list/legs.ts`）
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|---|
 | バーベルスクワット | `squat` | **見本** C | back・50/8 | `stand({ over })` | `hold` 0.76・`barbell` | バーは足の真ん中の上。太ももが床と平行より下まで |
