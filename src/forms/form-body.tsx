@@ -72,11 +72,12 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
   const light = useRef<HTMLElement>(null), dot = useRef<HTMLElement>(null), way = useRef<HTMLElement>(null), range = useRef<HTMLInputElement>(null);
   const player = useRef<Player | null>(null);
   const pose = useRef(0), finger = useRef({ x: 0, moved: false }); // いまの進み具合と、レールに触れた指
+  const drawn = useRef(false);                      // 最初の1枚が描けたか
 
   useEffect(() => {
     let gone = false, shownAt = 0, last = -1;
     const [canvas, space] = [box.current!, room.current!];
-    const end = () => { gone = true; player.current?.dispose(); player.current = null; };
+    const end = () => { gone = true; drawn.current = false; player.current?.dispose(); player.current = null; };
     const lost = () => {
       if (gone) return;
       end(); now.current.onRep(-1);
@@ -112,6 +113,7 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
       // 最初の1枚が描けてから、静止画と入れ替える。上にシートが重なっていても、1枚は描いてから止める（どけたときに、空にならないように）
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (gone) return;
+        drawn.current = true;
         if (!now.current.active) made.pause();
         shownAt = performance.now(); setMisses(0); setPhase('live');
       }));
@@ -120,7 +122,7 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
     return end;
   }, [info.id, reduced, round]);
 
-  useEffect(() => { if (active) player.current?.resume(); else player.current?.pause(); }, [active]);
+  useEffect(() => { if (!drawn.current) return; if (active) player.current?.resume(); else player.current?.pause(); }, [active]);
 
   const toggle = () => { setPlaying(!playing); player.current?.play(playing ? 0 : slow ? 0.5 : 1); };
   const pace = () => { setSlow(!slow); if (playing) player.current?.play(slow ? 1 : 0.5); };
