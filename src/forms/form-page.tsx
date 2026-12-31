@@ -11,7 +11,7 @@ import type { Overlay } from '../navigation.ts';
 import { Chip, GhostButton, Icon, PrimaryButton, Row, Sheet, SubPage, useAppState } from '../react/index.ts';
 import type { IconName } from '../react/index.ts';
 import { FormBody, NoBody } from './form-body.tsx';
-import { FORM_LIST, chooseForm, formFor } from './index.ts';
+import { FORM_LIST, chooseForm, formByName, formFor } from './index.ts';
 import type { FormInfo } from './types.ts';
 import './form-page.css';
 
@@ -22,7 +22,7 @@ function goTo(o: Overlay): void {
 
 /** 種目のフォーム（全画面）。3D の体が動いて見せる */
 export function FormPage({ ex }: { ex: string }) {
-  const named = formFor(`${ex} `); // 名前だけで決まる動き（後ろに空白を付けると、自分で選んだ分には当たらず、名前の分だけに当たる）
+  const named = formByName(ex);
   const [id, setId] = useState(() => formFor(ex)), [picking, setPicking] = useState(false), [rep, setRep] = useState(-1);
   const { exerciseInfos, partsByName } = useAppState();
   const mine = exerciseInfos.find(e => e.name === ex), parts = partsByName.get(ex);

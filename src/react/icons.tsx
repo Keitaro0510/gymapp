@@ -33,6 +33,7 @@ const ICONS = {
   // もの・状態
   note: <path d="M6 3.5h12v17H6zM9 8h6M9 12h6M9 16h3.5" />,
   play: <path d="M8 5.5v13l10.5-6.5z" />,
+  pause: <path d="M8.8 6v12M15.2 6v12" strokeWidth="2.4" />,
   timer: <><circle cx="12" cy="13.5" r="7" /><path d="M12 9.5v4l2.5 2M9.5 3h5M12 3v3.5" /></>,
   clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.5 2" /></>,
   history: <path d="M4.5 12A7.5 7.5 0 1012 4.5c-2.6 0-4.7 1.2-6.1 3M5 4v4h4M12 8v4.5l3 1.8" />,

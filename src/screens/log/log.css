@@ -16,7 +16,7 @@
 
   .log-prev { flex: none; display: flex; align-items: center; min-height: 44px; font-size: 14px; line-height: 1.5; color: var(--color-ice); font-feature-settings: "palt"; }
   .log-prev p > span { display: inline-block; margin-right: .7em; }
-  .log-prev p:first-child > span { margin-left: .5em; }
+  .log-prev p:first-child > span { margin: 0 0 0 .5em; }
   .log-prev .num { font-size: 16px; font-weight: 400; letter-spacing: 0; line-height: 1.35; font-feature-settings: normal; }
   .log-prev .top { color: #fff; font-weight: 600; }
   .log-form { flex: none; min-height: 44px; padding: 0 12px; gap: 4px; border: 0; background: none; font-size: 14px; font-weight: 400; color: var(--color-ice); }

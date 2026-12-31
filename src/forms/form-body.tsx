@@ -141,7 +141,7 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
         </div>
         : <div className="form-ctrl">
           <button type="button" className="form-play" aria-label={playing ? '止める' : '動かす'} onClick={toggle}>
-            {playing ? <svg className="icon" viewBox="0 0 24 24" width={28} height={28} aria-hidden="true"><path d="M8.8 6v12M15.2 6v12" strokeWidth="2.4" /></svg> : <Icon name="play" size={28} />}
+            <Icon name={playing ? 'pause' : 'play'} size={28} />
           </button>
           <div className="form-rail" onPointerDown={scrub} onPointerMove={scrub}>
             <i className="line" /><i ref={way} className="way"><i /></i>

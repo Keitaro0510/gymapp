@@ -71,7 +71,7 @@ const axlePost = (knee: Vec3): Gear => gear('軸の柱', [
 ]);
 
 /** レッグエクステンション。角度は膝の曲げ */
-export function legExtension({ from = 100, to = 8 }: Range = {}): Machine {
+export function legExtension({ from = 95, to = 6 }: Range = {}): Machine {
   const chair = bench({ back: 78, tilt: 1, height: 0.52, depth: 0.36, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 6 });
   const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, true), side = sideGrips(body, 0.52, 15), still = [chair, frame(chair), side.gear, axlePost(knee)];
   return {
@@ -84,7 +84,7 @@ export function legExtension({ from = 100, to = 8 }: Range = {}): Machine {
 }
 
 /** レッグカール（座って行う形）。角度は膝の曲げ。太ももは、上からパッドで押さえる */
-export function legCurl({ from = 6, to = 100 }: Range = {}): Machine {
+export function legCurl({ from = 8, to = 100 }: Range = {}): Machine {
   const chair = bench({ back: 74, tilt: 1, height: 0.58, depth: 0.36, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 8 });
   const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, false), side = sideGrips(body, 0.58, 18);
   const [, y, z] = addScaled(addScaled(body.hips, thigh, SIZE.thigh * 0.72), above(thigh), SKIN.thighFront + 0.05 - PRESS);
@@ -100,7 +100,7 @@ export function legCurl({ from = 6, to = 100 }: Range = {}): Machine {
 }
 
 /** 45度のレッグプレス。角度は膝の曲げ。width = 足の間隔、out = つま先の開き、high = 足を置く高さ（板の真ん中から、頭の方へ＋） */
-export function legPress({ from = 10, to = 92, width = 0.32, out = 12, high = 0 }: Range & { width?: number; out?: number; high?: number } = {}): Machine {
+export function legPress({ from = 10, to = 90, width = 0.32, out = 12, high = 0 }: Range & { width?: number; out?: number; high?: number } = {}): Machine {
   const chair = bench({ back: 34, tilt: 16, height: 0.32, depth: 0.24, length: 0.84, width: 0.4, bare: true, name: SEAT }), body = sitOn(chair, { neck: 10 }), side = sideGrips(body, 0.33, 48);
   const push = norm([0, 1, 1]), across = norm([0, 1, -1]), RAIL = -0.3;
   /** 股関節から、板の方へ s・頭の方へ h の点 */

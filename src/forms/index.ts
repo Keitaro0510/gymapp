@@ -20,8 +20,8 @@ export const FORM_LIST: readonly FormInfo[] = SOURCES.map(({ aliases: _, load: _
   return { ...info, part: partOf(primary), primary, secondary: parts?.secondary ?? [] };
 });
 
-/** 名前の書き方の違い（全角と半角・大文字と小文字・空白・中黒・つなぎ棒）をそろえる */
-const plain = (name: string): string => name.normalize('NFKC').toUpperCase().replace(/[\s・\-‐–—_/]/g, '');
+/** 名前の書き方の違い（全角と半角・大文字と小文字・空白・中黒・つなぎ棒・「ロー」と「ロウ」）をそろえる */
+const plain = (name: string): string => name.normalize('NFKC').toUpperCase().replace(/[\s・\-‐–—_/]/g, '').replaceAll('ロー', 'ロウ');
 const BY_NAME: ReadonlyMap<string, string> = new Map(SOURCES.flatMap(s => [s.label, ...s.aliases].map(n => [plain(n), s.id] as const)));
 
 const KEY = 'gym:form-by-ex';
