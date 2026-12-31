@@ -1,6 +1,6 @@
 # 体を球の集まりで表したデータ（src/forms/balls.ts）を作る。当たりの確かめ（src/forms/check.ts）が使う。
 # 皮ふからはみ出さない、できるだけ大きい球を、まだおおえていない皮ふがいちばん多く減る順に置いていく（右半身だけ。左は鏡）。
-# 使い方（$W は、フォーム用の体の作業フォルダ。tools/avatar/）: python -I balls.py $W/mesh $W/form.npz $W/poses.json > src/forms/balls.ts
+# 使い方（$W は、フォーム用の体の作業フォルダ。tools/avatar/）: python -I balls.py $W/form-mesh $W/form.npz $W/poses.json > $W/balls.ts && mv $W/balls.ts src/forms/balls.ts
 import json, sys
 import numpy as np
 from scipy import ndimage as ndi

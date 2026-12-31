@@ -1,6 +1,6 @@
 # 3Dの体の出典
 
-`body.glb` は、次のデータを加工して作りました。
+`body.glb`（今日の画面の体）と `form-body.glb`（種目のフォームで動く体）は、次のデータを加工して作りました。
 
 > BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International
 
@@ -15,5 +15,6 @@
 - 筋肉は、外から見える面だけを残し、三角形を減らした。アプリの14の部位に分けた
 - もとのデータに広背筋がないので、下の筋肉と骨の表面から形を起こした。腹は1枚に張り直した
 - 骨と筋肉をまとめて、すき間を埋める下地（芯）を作った
+- `form-body.glb` は、曲げられるように、もとのデータでつながっていたわきと股の皮ふを切り開いて張り直し、骨盤の底などのすき間をふさぎ、どの骨と一緒に動くか（重み）を付けた
 
-作り方のスクリプトは [tools/avatar/](../../tools/avatar/) にある。`body.glb` を配るときは、上の1行の表示をアプリの画面と README にも出す。
+作り方のスクリプトは [tools/avatar/](../../tools/avatar/) にある。`body.glb`・`form-body.glb` を配るときは、上の1行の表示をアプリの画面と README にも出す。
