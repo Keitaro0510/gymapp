@@ -248,8 +248,9 @@ export const calfBlock = (height = 0.12, rail = 1.12, edge = 0): Gear & { top: S
     ...mirrorParts([strut([0.31, 0.03, 0.42], [0.31, rail + 0.03, 0.42], 0.05), strut([0.31, 0.03, 0.02], [0.31, 0.03, 0.62], 0.05)]), strut([-0.31, 0.03, 0.6], [0.31, 0.03, 0.6], 0.05),
   ]), [0, 0, edge]), top: { point: [0, height, edge + 0.16], normal: [0, 1, 0], along: [0, 0, 1], gear: 'カーフレイズの台' }, rail: [0, rail, edge + 0.42],
 });
-/** 床に敷くマット */
-export const mat = (z = 0, length = 1.9): Gear => gear('マット', once(`マット${length}`, () => [box([0, 0.006, 0], [0.62, 0.012, length], 'pad', undefined, { ghost: true })]), [0, 0, z]);
+/** 床に敷くマット（4つに折れる、厚さ 1.5cm のもの） */
+export const mat = (z = 0, length = 1.9): Gear => gear('マット', once(`マット${length}`, () =>
+  [-1.5, -0.5, 0.5, 1.5].map(i => box([0, 0.0075, (i * length) / 4], [0.62, 0.015, length / 4 - 0.004], 'pad', undefined, { ghost: true }))), [0, 0, z]);
 
 // ---------- マシンの部品（寸法を変えて組み合わせる。組み立てたマシンは machines.ts） ----------
 
@@ -302,17 +303,17 @@ export function cableTower(pulley: Vec3, back: Vec3 = [0, 0, 1], height = 2.25):
 }
 /** 滑車の輪（みぞの付いた円板） */
 const wheel = (y: number, z = 0): Rod[] => [rod([-0.006, y, z], [0.006, y, z], 0.042, 'dark', { ghost: true }), ...mirrorParts([rod([0.006, y, z], [0.012, y, z], 0.05, 'dark', { ghost: true })]) as Rod[], rod([-0.02, y, z], [0.02, y, z], 0.012, 'steel', { ghost: true })];
-/** ラットプルダウンのマシン: 座面（heightは上の面）・太ももを押さえるパッド（thigh = パッドの下の面の高さと前後の位置）・上の滑車 */
-export function latMachine(opt: { seat: number; thigh: { y: number; z: number }; pulley: Vec3; column?: number }): Gear & { seat: Surface } {
-  const col = opt.column ?? opt.thigh.z + 0.42, [, py, pz] = opt.pulley, r = 0.055, ty = opt.thigh.y + r;
+/** ラットプルダウンのマシン: 座面（heightは上の面）・太ももを押さえるパッド（thigh = パッドの下の面の高さと前後の位置）・上の滑車・重りの束。持ち上がる重りは weight(stack, 高さ) で足す */
+export function latMachine(opt: { seat: number; thigh: { y: number; z: number }; pulley: Vec3; column?: number }): Gear & { seat: Surface; stack: Vec3 } {
+  const col = opt.column ?? opt.thigh.z + 0.42, [, py, pz] = opt.pulley, r = 0.055, ty = opt.thigh.y + r, top = py + 0.12, behind: Vec3 = [0, 0, col + 0.17];
   return {
     ...gear('マシン', once(`マシン${[opt.seat, opt.thigh.y, opt.thigh.z, opt.pulley, col]}`, () => [
       ...cushion([0, opt.seat, 0.02], 0.4, 0.36), strut([0, 0.05, 0.05], [0, opt.seat - PAD - BOARD, 0.05], 0.06, {}), strut([0, 0.03, -0.1], [0, 0.03, col], 0.06),
       ...mirrorParts([rod([0.05, ty, opt.thigh.z], [0.27, ty, opt.thigh.z], r, 'pad')]), rod([-0.29, ty, opt.thigh.z], [0.29, ty, opt.thigh.z], 0.016, 'steel', { ghost: true }),
-      strut([0, ty, opt.thigh.z], [0, ty, col], 0.05), strut([0, 0.03, col], [0, py + 0.12, col], 0.08), strut([0, py + 0.12, pz - 0.08], [0, py + 0.12, col + 0.3], 0.07),
-      ...mirrorParts([rod([0.018, py, pz], [0.018, py + 0.1, pz], 0.009, 'dark', { ghost: true })]), ...wheel(py, pz), strut([-0.3, 0.03, col], [0.3, 0.03, col], 0.06), strut([-0.24, 0.03, -0.1], [0.24, 0.03, -0.1], 0.06),
+      strut([0, ty, opt.thigh.z], [0, ty, col], 0.05), strut([0, 0.03, col], [0, top, col], 0.07), strut([0, top, pz - 0.08], [0, top, behind[2] + 0.04], 0.07),
+      ...placed(stack(behind, top)), ...mirrorParts([rod([0.018, py, pz], [0.018, py + 0.1, pz], 0.009, 'dark', { ghost: true })]), ...wheel(py, pz), strut([-0.24, 0.03, -0.1], [0.24, 0.03, -0.1], 0.06),
     ])),
-    seat: { point: [0, opt.seat, 0], normal: [0, 1, 0], along: [0, 0, 1], gear: 'マシン' },
+    seat: { point: [0, opt.seat, 0], normal: [0, 1, 0], along: [0, 0, 1], gear: 'マシン' }, stack: behind,
   };
 }
 
