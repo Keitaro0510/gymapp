@@ -66,6 +66,10 @@
 - https://www.mdpi.com/2411-5142/8/1/13 … まっすぐなバーとくらべた研究。肩幅くらいの手幅で、棒の曲がりに沿った、少し内向きの握り。上腕は胴の近く。バーが太ももに触れるので、始めの肘は伸びきらない。胴を揺らさない
 - https://learn.athleanx.com/articles/how-to-do-ez-bar-curls … 足は肩幅。肩甲骨を寄せ、肘は胴の横から離さない。間違いは、肘が開く・前へ流れる、体を振る、肩が前へ丸まる
 
+### バーベルカール
+- https://www.nasm.org/resource-center/exercise-library/barbell-bicep-curl … 足は腰幅、手のひらは前、手は肩幅より少し広く。肩甲骨を下げて寄せ、肘は体の横に置いたまま、バーを肩のほうへ巻く。下では、伸ばしきる少し手前で止める
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-2 … 逆手で、膝を軽くゆるめる。始めは太ももの前。胴と上腕は動かさない。バーを太ももで弾ませない
+
 ## 腹
 
 （まだない）

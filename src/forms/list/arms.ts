@@ -23,4 +23,11 @@ export const ARMS: readonly FormSource[] = [
     mistakes: ['肘が外へ開く', '腰を反らして、反動で上げる'],
     load: () => import('../moves/ez-bar-curl.ts'),
   },
+  {
+    id: 'barbell-curl', label: 'バーベルカール', aliases: ['バーベルアームカール', 'スタンディングバーベルカール', 'バーベルバイセップスカール', 'バイセップスカール（バーベル）', 'ストレートバーカール'],
+    view: { yaw: 35, pitch: 8, zoom: 1 }, tempo: { out: 1.3, hold: 0.4, back: 1.9, rest: 0.4, work: 'out' },
+    cues: ['肘を体の横に止めて、巻き上げる', '手首はまっすぐのまま', '太ももの前まで、ゆっくり下ろす'],
+    mistakes: ['体を後ろへ反らして上げる', '肘が前へ流れる'],
+    load: () => import('../moves/barbell-curl.ts'),
+  },
 ];
