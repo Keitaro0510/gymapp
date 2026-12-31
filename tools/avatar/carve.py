@@ -1,7 +1,7 @@
 # フォーム用の皮ふを作る: 腕と胴の間・左右の太ももの間を開く（form.npz）。
 # もとの皮ふは、腕を下ろした立ち姿で、わきは付け根より 13cm も下まで、股は 5cm 下まで、となりとくっついている。
 # そのまま曲げると、腕を上げたときに膜が張り、しゃがんだときに内もものひだが垂れる。そこで、本物の付け根の高さまで切れ目を入れて、張り直す
-# 使い方: python -I carve.py <このフォルダ> <OBJの場所> <作業フォルダ>（build.py が残した vox.npz・skin.npz を使う。2分くらい）
+# 使い方: python -I carve.py <このフォルダ> <OBJの場所> <作業フォルダ>（build.py が残した vox.npz・skin.npz と、poses.mjs が書いた poses.json を使う。2分くらい）
 import json, sys, time
 sys.path.insert(0, sys.argv[1])
 from concurrent.futures import ThreadPoolExecutor
