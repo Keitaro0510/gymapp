@@ -25,7 +25,7 @@ const X: Vec3 = [1, 0, 0], Y: Vec3 = [0, 1, 0], Z: Vec3 = [0, 0, 1];
 const SEAT = 'シート', PRESS = 0.006; // PRESS = パッドが、皮ふを押す深さ
 const SEATED: readonly Touch[] = [{ part: 'back', gear: SEAT }, { part: 'hips', gear: SEAT }];
 /** 骨の線から皮ふまでの厚み（休めの姿勢の体を輪切りにして測った値）。すねは足首のすぐ上、太ももは膝の少し上、腕は肘 */
-const SKIN = { shinFront: 0.019, shinBack: 0.061, thighFront: 0.087, thighBack: 0.063, elbowOut: 0.057 };
+const SKIN = { shinFront: 0.019, shinBack: 0.061, thighFront: 0.087, thighBack: 0.066, elbowOut: 0.057 };
 /** 横から見て、伸ばした脚の向き d の、お皿の側 */
 const above = (d: Vec3): Vec3 => norm([0, d[2], -d[1]]);
 /** 座面の前の端の近くで、太ももの裏がちょうど座面に触れる、太ももの向き */
@@ -46,14 +46,11 @@ function frame({ back, seat }: Bench, rear = -0.6): Gear {
 }
 /** 重りの束と、lift だけ持ち上がった重り */
 const weights = (at: Vec3, lift: number, height = 1.5): Gear[] => [stack(at, height), weight(at, lift)];
-/** 座面の横の握りと、それを持つ腕（肘を軽く曲げて、ちょうど届く所に付ける）。seat = 座面の高さ */
-function sideGrips(body: TorsoSpec, seat: number): { gear: Gear; arms: ArmReach } {
-  const y = seat + 0.045, x = 0.265, arms = (at: number): ArmReach => ({ grip: [x, y, at], thumb: [0, 0.05, 1], elbow: [0.5, -0.1, -1] }), shoulder = shoulderOf(body)[2];
-  const z = find(shoulder + 0.02, shoulder + 0.55, at => 22 - armOf(body, arms(at)).state.bend);
-  return {
-    gear: gear('横の握り', mirrorParts([rod([x, y, z - 0.07], [x, y, z + 0.07], 0.016, 'steel', { hold: true }), rod([x, y, z + 0.066], [x, y, z + 0.078], 0.021, 'dark'), strut([x, y, z - 0.07], [x, y - 0.13, z - 0.09], 0.03), strut([0, y - 0.13, z - 0.09], [x, y - 0.13, z - 0.09], 0.04)])),
-    arms: arms(z),
-  };
+/** 座面の横の握りと、それを持つ腕（肘を軽く曲げて、ちょうど届く所に付ける）。seat = 座面の高さ、tilt = 握りの前を上げる角度（手首がまっすぐになる向き） */
+function sideGrips(body: TorsoSpec, seat: number, tilt: number): { gear: Gear; arms: ArmReach } {
+  const y = seat + 0.045, x = 0.265, thumb = aim(90 + tilt), arms = (at: number): ArmReach => ({ grip: [x, y, at], thumb, elbow: [0.5, -0.1, -1] }), shoulder = shoulderOf(body)[2];
+  const z = find(shoulder + 0.02, shoulder + 0.55, at => 22 - armOf(body, arms(at)).state.bend), p = (s: number): Vec3 => addScaled([x, y, z], thumb, s), root: Vec3 = [x, y - 0.13, p(-0.07)[2] - 0.02];
+  return { gear: gear('横の握り', mirrorParts([rod(p(-0.07), p(0.07), 0.016, 'steel', { hold: true }), rod(p(0.066), p(0.078), 0.021, 'dark'), strut(p(-0.07), root, 0.03), strut([0, root[1], root[2]], root, 0.04)])), arms: arms(z) };
 }
 
 // ---------- 脚のマシン ----------
@@ -75,8 +72,8 @@ const axlePost = (knee: Vec3): Gear => gear('軸の柱', [
 
 /** レッグエクステンション。角度は膝の曲げ */
 export function legExtension({ from = 100, to = 8 }: Range = {}): Machine {
-  const chair = bench({ back: 78, tilt: 8, height: 0.52, depth: 0.36, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 6 });
-  const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, true), side = sideGrips(body, 0.52), still = [chair, frame(chair), side.gear, axlePost(knee)];
+  const chair = bench({ back: 78, tilt: 1, height: 0.52, depth: 0.36, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 6 });
+  const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, true), side = sideGrips(body, 0.52, 15), still = [chair, frame(chair), side.gear, axlePost(knee)];
   return {
     chair,
     at: t => {
@@ -88,8 +85,8 @@ export function legExtension({ from = 100, to = 8 }: Range = {}): Machine {
 
 /** レッグカール（座って行う形）。角度は膝の曲げ。太ももは、上からパッドで押さえる */
 export function legCurl({ from = 6, to = 100 }: Range = {}): Machine {
-  const chair = bench({ back: 74, tilt: 4, height: 0.58, depth: 0.36, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 8 });
-  const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, false), side = sideGrips(body, 0.58);
+  const chair = bench({ back: 74, tilt: 1, height: 0.58, depth: 0.36, length: 0.74, width: 0.38, bare: true, name: SEAT }), body = sitOn(chair, { neck: 8 });
+  const thigh = thighOn(chair, body), { knee } = legOf(body, { thigh, bend: 90 }), arm = shinArm(knee, thigh, false), side = sideGrips(body, 0.58, 18);
   const [, y, z] = addScaled(addScaled(body.hips, thigh, SIZE.thigh * 0.72), above(thigh), SKIN.thighFront + 0.05 - PRESS);
   const press = gear('太もものパッド', [rod([-0.175, y, z], [0.175, y, z], 0.05, 'pad'), rod([-0.3, y, z], [0.19, y, z], 0.013, 'steel', { ghost: true }), strut([-0.3, y, z], [-0.3, knee[1], knee[2]], 0.045)]);
   const still = [chair, frame(chair), side.gear, axlePost(knee), press];
@@ -104,16 +101,18 @@ export function legCurl({ from = 6, to = 100 }: Range = {}): Machine {
 
 /** 45度のレッグプレス。角度は膝の曲げ。width = 足の間隔、out = つま先の開き、high = 足を置く高さ（板の真ん中から、頭の方へ＋） */
 export function legPress({ from = 10, to = 92, width = 0.32, out = 12, high = 0 }: Range & { width?: number; out?: number; high?: number } = {}): Machine {
-  const chair = bench({ back: 34, tilt: 16, height: 0.32, depth: 0.24, length: 0.84, width: 0.4, bare: true, name: SEAT }), body = sitOn(chair, { neck: 10 }), side = sideGrips(body, 0.33);
-  const push = norm([0, 1, 1]), toe = norm([0, 1, -1]), up = scale(push, -1), RAIL = -0.3;
-  /** 股関節から、板の方へ s・つま先の方へ h の点 */
-  const p = (x: number, h: number, s: number): Vec3 => addScaled(addScaled([x, body.hips[1], body.hips[2]], toe, h), push, s);
-  const legs = (s: number): LegPlant => ({ sole: p(width / 2, high, s), out, up, toe, moving: true });
+  const chair = bench({ back: 34, tilt: 16, height: 0.32, depth: 0.24, length: 0.84, width: 0.4, bare: true, name: SEAT }), body = sitOn(chair, { neck: 10 }), side = sideGrips(body, 0.33, 48);
+  const push = norm([0, 1, 1]), across = norm([0, 1, -1]), RAIL = -0.3;
+  /** 股関節から、板の方へ s・頭の方へ h の点 */
+  const p = (x: number, h: number, s: number): Vec3 => addScaled(addScaled([x, body.hips[1], body.hips[2]], across, h), push, s);
+  // 板は、つま先の側を少し向こうへ倒す（深く曲げても、足首に無理がない）。f = 板の上の点（t = つま先の方へ、back = 板の裏へ）
+  const toe = aim(225 - 10), up = aim(-45 - 10), f = (x: number, t: number, back = 0): Vec3 => addScaled(addScaled(p(x, 0.05, 0), toe, t), up, -back);
+  const legs = (s: number): LegPlant => ({ sole: addScaled(f(width / 2, high), push, s), out, up, toe, moving: true });
   const slide = (bend: number): number => find(0.4, 0.95, s => bend - legOf(body, legs(s)).bend), a = slide(from), b = slide(to);
 
-  const sled = joined('そり', footPlate(p(0, 0, 0), up, toe, [0.62, 0.42]), gear('', [
+  const sled = joined('そり', footPlate(f(0, 0), up, toe, [0.62, 0.42]), gear('', [
     ...mirrorParts([
-      strut(p(0.35, RAIL, 0.02), p(0.35, RAIL, 0.44), 0.07), strut(p(0.35, RAIL, 0.32), p(0.25, 0.08, 0.05), 0.05), strut(p(0.25, -0.18, 0.055), p(0.25, 0.18, 0.055), 0.05),
+      strut(p(0.35, RAIL, 0.02), p(0.35, RAIL, 0.44), 0.07), strut(p(0.35, RAIL, 0.32), f(0.25, 0.02, 0.055), 0.05), strut(f(0.25, -0.18, 0.055), f(0.25, 0.18, 0.055), 0.05),
       rod(p(0.3, -0.08, 0.26), p(0.62, -0.08, 0.26), 0.025, 'steel', { ghost: true }), rod(p(0.42, -0.08, 0.26), p(0.475, -0.08, 0.26), PLATE_R, 'plate', { ghost: true }), rod(p(0.478, -0.08, 0.26), p(0.51, -0.08, 0.26), 0.037, 'dark', { ghost: true }),
     ]),
     strut(p(-0.35, RAIL, 0.1), p(0.35, RAIL, 0.1), 0.05), strut(p(-0.35, RAIL, 0.36), p(0.35, RAIL, 0.36), 0.05),
@@ -136,9 +135,9 @@ export function legPress({ from = 10, to = 92, width = 0.32, out = 12, high = 0 
 const FEET = feet({ width: 0.36, z: 0.43, out: 14 });
 
 /** チェストプレス。角度は肘の曲げ（from = 握りが胸の横、to = 前へ伸ばした所）。width = 始めの握りの間隔。握りは、足もとの軸で回る腕の先に付き、前へ行くほど少し寄る */
-export function chestPress({ from = 112, to = 12, width = 0.68 }: Range & { width?: number } = {}): Machine {
+export function chestPress({ from = 126, to = 12, width = 0.56 }: Range & { width?: number } = {}): Machine {
   const chair = bench({ back: 80, height: 0.41, length: 0.8, width: 0.32, bare: true, name: SEAT }), body = sitOn(chair), chest = torso(body).at(SPOT.barOnChest);
-  const go = norm([-0.15, 0, 1]), axis = cross(Y, go), r = 0.98, lean = 15; // lean = 始めに、腕が後ろへ倒れている角度
+  const go = norm([-0.1, 0, 1]), axis = cross(Y, go), r = 0.98, lean = 15; // lean = 始めに、腕が後ろへ倒れている角度
   const start: Vec3 = [width / 2, chest[1], chest[2] + 0.05], pivot = add(start, qRot(qAxis(axis, -lean), [0, -r, 0])), at = (deg: number): Vec3 => add(pivot, qRot(qAxis(axis, deg), [0, r, 0]));
   const arms = (deg: number): ArmReach => ({ grip: at(deg), thumb: scale(axis, -1), elbow: [1, -0.75, -0.7], wrist: 12 });
   const turnFor = (bend: number): number => find(-lean - 6, 40, deg => bend - armOf(body, arms(deg)).state.bend), a = turnFor(from), b = turnFor(to);
@@ -153,7 +152,7 @@ export function chestPress({ from = 112, to = 12, width = 0.68 }: Range & { widt
 }
 
 /** ペックデックフライ。角度は、腕の開き（0 = まっすぐ前、90 = 真横）。縦の握りが、肩の真上の軸で回る腕から下がる */
-export function pecDeck({ from = 92, to = -9 }: Range = {}): Machine {
+export function pecDeck({ from = 82, to = -9 }: Range = {}): Machine {
   const chair = bench({ back: 86, height: 0.41, length: 0.8, width: 0.3, bare: true, name: SEAT }), body = sitOn(chair), [x, top, z] = shoulderOf(body, [1, 0, 0.2]);
   const y = top - 0.09, r = 0.58, bar = top + 0.42, pivot: Vec3 = [x, y, z];
   const arms = (deg: number): ArmReach => { const c = Math.cos(deg * DEG), s = Math.sin(deg * DEG); return { grip: add(pivot, [r * s, 0, r * c]), thumb: Y, elbow: [c, -0.35, -s] }; };
@@ -196,13 +195,13 @@ export function cableStation(pulley: Vec3, start: Vec3): (tie: Vec3) => Gear[] {
 }
 
 /** シーテッドロウの、低い座面と足の板。body・legs は、膝を軽く曲げて座った形（knee = 膝の曲げ、lean = 胴の傾き）。ケーブルは cableStation(pulley, …) で足す */
-export function rowSeat({ knee = 32, lean = 0 }: { knee?: number; lean?: number } = {}): { gear: readonly Gear[]; seat: Surface; body: TorsoSpec; legs: LegPlant; pulley: Vec3 } {
+export function rowSeat({ knee = 26, lean = 0 }: { knee?: number; lean?: number } = {}): { gear: readonly Gear[]; seat: Surface; body: TorsoSpec; legs: LegPlant; pulley: Vec3 } {
   const height = 0.42, chair = bench({ height, width: 0.36, length: 0.86, bare: true, name: SEAT }), body = sitAt(chair.seat, { lean });
-  const up = norm([0, 0.32, -1]), toe = norm([0, 1, 0.32]), legs = (z: number): LegPlant => ({ sole: [0.13, 0.42, z], out: 8, up, toe }), z = find(0.5, 0.95, s => knee - legOf(body, legs(s)).bend);
-  const plates = joined('足の板', ...[0.13, -0.13].map(x => footPlate([x, 0.41, z], up, toe, [0.17, 0.32])));
+  const up = norm([0, 0.32, -1]), toe = norm([0, 1, 0.32]), legs = (z: number): LegPlant => ({ sole: [0.13, 0.35, z], out: 8, up, toe }), z = find(0.5, 0.95, s => knee - legOf(body, legs(s)).bend);
+  const plates = joined('足の板', ...[0.13, -0.13].map(x => footPlate([x, 0.34, z], up, toe, [0.17, 0.32])));
   const base = gear('枠', [
     strut([0, 0.03, -0.5], [0, 0.03, z + 0.5], 0.07), strut([-0.25, 0.03, -0.46], [0.25, 0.03, -0.46]), strut([0, 0.03, -0.36], [0, height - 0.09, -0.36]), strut([0, 0.03, 0.12], [0, height - 0.09, 0.12]),
-    strut([-0.18, 0.3, z + 0.06], [0.18, 0.3, z + 0.06], 0.05), strut([0, 0.03, z + 0.06], [0, 0.3, z + 0.06]),
+    strut([-0.18, 0.25, z + 0.06], [0.18, 0.25, z + 0.06], 0.05), strut([0, 0.03, z + 0.06], [0, 0.25, z + 0.06]),
   ]);
-  return { gear: [chair, base, plates], seat: chair.seat, body, legs: legs(z), pulley: [0, 0.6, z + 0.42] };
+  return { gear: [chair, base, plates], seat: chair.seat, body, legs: legs(z), pulley: [0, 0.75, z + 0.42] };
 }
