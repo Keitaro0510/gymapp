@@ -2,6 +2,9 @@
    .form-light・.part の光・.way は、form-body.tsx が毎コマ動かす（transform と opacity だけ） */
 @layer components {
   .form-page .page-body { display: flex; flex-direction: column; overflow: hidden; }
+  /* もどるボタンの入れ物（透明な帯）は、指を下の体へ通す。上の指が題にかかっていても、2本の指で広げられる */
+  .form-page .page-head { pointer-events: none; }
+  .form-page .page-head button { pointer-events: auto; }
 
   /* ---------- 舞台 ---------- */
   .form-stage { position: relative; flex: none; display: flex; flex-direction: column; height: 61%; }
