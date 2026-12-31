@@ -386,9 +386,10 @@ for _ in range(3):
     if 0.94 < got / N_MUS < 1.02: break
     scale *= (N_MUS / got) ** 1.15; dec = run(scale); got = sum(len(m.faces) for m in dec.values()); log('try', got)
 log('muscles decimated', len(dec), got)
-if FORM:   # 大円筋（FJ1507）は、広背筋のすぐ下（1〜3mm）を通るので、腕を上げると、境がぎざぎざになり、隠れていた暗い面が顔を出す。広背筋の下では、手前から深くもぐらせる
-    m, q = dec['FJ1507'], dec['LAT']; v = np.array(m.vertices); c, d, t = trimesh.proximity.closest_point(q, v); n = q.face_normals[t]; up = ((v - c) * n).sum(1)
-    m.vertices = v - n * (6 * smoothstep(3, 0, up) * (np.abs(up) > 0.8 * d) * (d < 14))[:, None]
+if FORM:   # ほかの筋肉のすぐ下（1〜3mm）を通る所は、境がぎざぎざになり、隠れていた面が顔を出す。手前から深くもぐらせる: 大円筋（FJ1507）は、広背筋の下（腕を上げると見える）。大胸筋の下の端（FJ1446 の、高さ 1165mm より下）は、腹の下（光っている腹の上の、青い切れ端になる）
+    for k, l, z in ('FJ1507', 'LAT', 9999), ('FJ1446', 'FJ1452', 1145):
+        m, q = dec[k], dec[l]; v = np.array(m.vertices); c, d, t = trimesh.proximity.closest_point(q, v); n = q.face_normals[t]; up = ((v - c) * n).sum(1)
+        m.vertices = v - n * (6 * smoothstep(3, 0, up) * (np.abs(up) > 0.8 * d) * (d < 14) * smoothstep(z + 20, z, v[:, 2]))[:, None]
 fine_core = Fine(core); n0 = 24000; FINE_CORE = None
 if FORM: N_CORE += 2500; v = core.vertices; FINE_CORE = 1 + 40 * smoothstep(-178, -196, v[:, 0]) * smoothstep(836, 800, v[:, 2])   # 手は細かく（指が、ひとかたまりに見えないように）
 for _ in range(3):
@@ -590,6 +591,11 @@ if FORM:   # 筋肉にすっかりおおわれている所ほど 255。曲げた
     sc = trimesh.util.concatenate(list(rough.values())); sc = RayMeshIntersector(trimesh.util.concatenate([sc, mirrored(sc)])); out = np.zeros(len(V), bool)
     for d_ in dirs_n(90): i = np.where(N @ d_ > 0.3)[0]; out[i[~sc.intersects_any(V[i] + N[i] * 0.3, np.broadcast_to(d_, (len(i), 3)))]] = True
     cover = 255 * smoothstep(1, 12, cKDTree(V[out]).query(V)[0])
+    # 溝のそばで、芯が筋肉の面（縁から 2mm より中）の上へ 0.数mm 出ると、光っている筋肉の上の、暗い点に見える。そこも、4mm だけ奥にあることにする（手は、筋が芯に溶けこむ形なので、そのまま）
+    q = trimesh.util.concatenate(list(dec.values())); u_, c_ = np.unique(np.sort(q.edges, 1), axis=0, return_counts=True); a, b = q.vertices[u_[c_ == 1].T]; f_ = core_d.faces
+    p = np.einsum('kj,fjc->fkc', np.vstack([np.eye(3), (1 - np.eye(3)) / 2, np.full((1, 3), 1 / 3)]), V[f_]).reshape(-1, 3); c, l_, t = trimesh.proximity.closest_point(q, p); n = q.face_normals[t]; up = ((p - c) * n).sum(1)
+    on = (up > -.3) & (up > .9 * l_ - .6) & (l_ < 6) & ((n * np.repeat(core_d.face_normals, 7, 0)).sum(1) > .5) & (cKDTree(np.vstack([a + (b - a) * s_ for s_ in np.linspace(0, 1, 9)])).query(c)[0] > 2) & ((p[:, 0] > -178) | (p[:, 2] > 836))
+    k = np.unique(f_[on.reshape(-1, 7).any(1)]); cover[k] = np.maximum(cover[k], 16); log('core above muscles', on.sum(), len(k))
 band = z
 if FORM:   # 筋肉のない広い面（太ももの横の腸脛靱帯・鼠径部・膝の皿）。描くとき、少し明るくし、横を向いた面には、かすかな縦の筋を入れる（src/avatar/body.ts）
     up = V[:, 2] - np.interp(-V[:, 0], *BELLY); groin = smoothstep(15, 0, up) * smoothstep(-65, -30, up) * smoothstep(15, 35, -V[:, 0]) * smoothstep(145, 125, -V[:, 0]) * smoothstep(-90, -110, V[:, 1])
