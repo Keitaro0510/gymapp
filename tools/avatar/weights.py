@@ -86,6 +86,10 @@ def lattice(F, G):
         m = np.min([at_field(F, P[p] + H * t * np.eye(3)[k]) for t in np.linspace(0, 1, 5)], 0) > -0.2; r.append(p[m]); c.append(q[m]); ax.append(np.full(m.sum(), k))
     return ix, P, *map(np.concatenate, (r, c, ax))
 def graph(r, c, n): return sp.csr_matrix((np.ones(2 * len(r)), (np.r_[r, c], np.r_[c, r])), shape=(n, n))
+def around(F, n):   # 頂点ごとの、となりの頂点の平均を出す行列
+    e = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); link = graph(*e.T, n); return sp.diags(1 / np.maximum(np.asarray(link.sum(1)).ravel(), 1)) @ link
+def slit(v):   # 皮ふの、わきの切れ目の前の端ほど 1
+    a, b = np.array([-175., -131, 1263]), np.array([-165., -140, 1244]); t = np.clip((v - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)[:, None]; return ss(50, 24, np.linalg.norm(v - a - t * (b - a), axis=1))
 
 def solve(OBJ, F, out):
     G = 2; H = h * G; ix, P, r, c, _ = lattice(F, G); N = len(P); W = graph(r, c, N); deg = np.asarray(W.sum(1)).ravel(); lab = np.zeros(N, int)
@@ -227,9 +231,13 @@ class Weights:
         if self.fix:   # 肩のお手本に合わせた分
             read, dW = self.fix; k = np.linalg.norm((v - self.at['armR']) * [1, 1, .85], axis=1) < 262; W[k] = np.clip(W[k] + read(v[k]) @ dW, 0, None)
         return four(W / W.sum(1, keepdims=True))
-    def top4(self, v, skin=False):
-        """番号4つと、重み（合計がちょうど255）"""
-        W = self(v, skin); W[:, [self.ix[b + 'R'] for b in ('clav', 'scp', 'sh1', 'sh2', 'sh3')]] *= ss(0, 14, np.abs(v[:, 0]))[:, None]   # 正中では、肩の側の動きを 0 にする（腕を上げると、左右の僧帽筋の間が、背骨に沿って細く裂ける）
+    def top4(self, v, skin=False, F=None):
+        """番号4つと、重み（合計がちょうど255）。F: 皮ふの面。渡すと、わきの切れ目の前の端の重みを、となりの点とならす（切れ目の先の点だけが腕の側に付いていて、腕を開くと、つののようにとがる）"""
+        W = self(v, skin)
+        if F is not None:
+            for _ in range(16): W += .5 * slit(v)[:, None] * (around(F, len(v)) @ W - W)
+            W = four(W)
+        W[:, [self.ix[b + 'R'] for b in ('clav', 'scp', 'sh1', 'sh2', 'sh3')]] *= ss(0, 14, np.abs(v[:, 0]))[:, None]   # 正中では、肩の側の動きを 0 にする（腕を上げると、左右の僧帽筋の間が、背骨に沿って細く裂ける）
         o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w[w < 0.006] = 0; w /= w.sum(1, keepdims=True)
         q = np.floor(w * 255).astype(int); rem = 255 - q.sum(1); fr = np.argsort(-(w * 255 - q), 1)
         for k in range(4): m = rem > k; q[np.where(m)[0], fr[m, k]] += 1
@@ -253,7 +261,7 @@ class Weights:
                 'shinR': ss(75, 40, np.abs(turn)) * ss(350, 385, z) * ss(640, 500, z)}
         body = []
         for m in ('muscles', 'core'): r = lambda e, t: np.fromfile('%s/%s.%s' % (D, m, e), t).reshape(-1, 4); v = np.load('%s/%s.npz' % (D, m)); body.append((v['V'].astype(float), v['F'].astype(int), r('jnt', np.uint8).astype(int), r('wts', np.uint8) / 255, r('fix', np.int8).astype(float)))
-        e = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); link = graph(*e.T, len(V)); link = sp.diags(1 / np.maximum(np.asarray(link.sum(1)).ravel(), 1)) @ link; made = {b: [] for b in zone}
+        link = around(F, len(V)); made = {b: [] for b in zone}
         for t in [a for t in self.folded for a in (t, t[np.r_[:C, C + S:self.n, C:C + S]] * [1, -1, -1, 1, -1, 1, 1, 1])]:   # 左脚を曲げた姿勢は、左右を入れかえて読む
             if max(t[self.ix[b], 7] for b in zone) < .3: continue
             q = []
@@ -272,7 +280,7 @@ class Weights:
     def fixes(self, V, N, F, slope, j, q, hold, wide, smooth, aim, more=()):   # more: snug のお手本。smooth: お手本（効かせる関節）ごとの、面をならす所。aim: お手本の、面の向きを読む場所と、行き先を読む場所（ふつうは、どちらも V）
         """骨4つの重みで作れない形を足す分: お手本とのずれと、お手本の法線。どちらも、骨の回転を重みで混ぜた向きから見たもの（src/avatar/skin.ts の bend）。
         姿勢ごとの効き具合は、表の移動の w に入っている。全部の姿勢を合わせて、いちばんずれが小さくなる1つの形を求める"""
-        e = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); link = graph(*e.T, len(V)); link = sp.diags(1 / np.maximum(np.asarray(link.sum(1)).ravel(), 1)) @ link
+        link = around(F, len(V))
         fix, nor = np.zeros((2, len(V), 4)); X, own = (np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1) for v in (V / 1000, N)); w = q / 255
         for read, made, area, bone in [*self.made, *more]:
             f = area(V)[:, None]; near = f[:, 0] > 0; S, to = (read(v[near]) if read else None for v in aim.get(bone, (V, V))); d, n, o, total = np.zeros_like(X), np.zeros_like(X), 0, 0; plain = np.zeros_like(X)
@@ -295,11 +303,11 @@ class Weights:
     def write(self, D, name, V, N, F):
         """メッシュ1つの、法線・番号・重み・重みの変わり方を、pack.mjs が読む形で書き出す"""
         N = np.array(N, float); f = np.abs(N[:, 1]) < 0.004; N[f, 1] = np.where(N[f, 1] > 0, 0.004, -0.004); N /= np.linalg.norm(N, axis=1, keepdims=True)   # 接線の決め方が変わる境（W の z=0）に、ちょうど乗らないように
-        j, q = self.top4(V, name == 'skin'); i = j.astype(int); slope = self.along(V, N, F); W = np.zeros((len(V), self.n)); np.add.at(W, (np.arange(len(V))[:, None], i), q / 255)
+        j, q = self.top4(V, name == 'skin', F if name == 'skin' else None); i = j.astype(int); slope = self.along(V, N, F); W = np.zeros((len(V), self.n)); np.add.at(W, (np.arange(len(V))[:, None], i), q / 255)
         a, b = [np.round(np.sign(v) * np.sqrt(np.clip(np.abs(v) / GRAD, 0, 1)) * 127).astype(np.int8) for v in slope(lambda a, b: W[b[:, None], i[a]] - W[a[:, None], i[a]])]
         x, y, z = V.T; body = W[:, [self.ix[b] for b in ('spine1', 'spine2', 'chest', 'clavR', 'scpR', 'sh1R')]].sum(1)
         hold = ss(.3, .8, body) * ss(1120, 1170, z) * ss(1340, 1300, z) * ss(-130, -90, y); wide = .16 if name == 'skin' else .155   # 腕を上げると、肩甲骨の下のかどが、あばらの幅より外へ出て、広背筋の上のかどが角（つの）のように見える。出すぎる分をおさえる
-        flat = {self.ix['clavR']: (ss(-75, -35, y) * ss(1090, 1150, z) * ss(1430, 1390, z) * ss(175, 135, np.abs(x)) * ss(6, 30, np.abs(x)))[:, None], self.ix['foreR']: ss(80, 50, np.linalg.norm(V - self.at['foreR'], axis=1))[:, None]} if name == 'skin' else {}   # 肩甲骨といっしょに回る皮ふの、折れ目（背中に、明るい帯に見える）と、曲げた肘の細かいしわ（輪郭の光が、ぎざぎざになる）をならす
+        flat = {self.ix['clavR']: np.maximum(ss(-75, -35, y) * ss(1090, 1150, z) * ss(1430, 1390, z) * ss(175, 135, np.abs(x)) * ss(6, 30, np.abs(x)), slit(V))[:, None], self.ix['foreR']: ss(80, 50, np.linalg.norm(V - self.at['foreR'], axis=1))[:, None]} if name == 'skin' else {}   # 肩甲骨といっしょに回る皮ふの、折れ目（背中に、明るい帯に見える）と、わきの切れ目の前の端のとがりと、曲げた肘の細かいしわ（輪郭の光が、ぎざぎざになる）をならす
         to = bony(self.F, V, name == 'core'); aim = {} if name == 'skin' else {self.ix['foreR']: (to if name == 'core' else V, to)}   # 筋肉は、芯の下へもぐる所でも、面の向きは変えない（境に、影の線が出ないように）
         if name == 'muscles': aim[self.ix['clavR']] = V, V + under(D, V, F)
         c, d = self.fixes(V, N, F, slope, i, q, hold, wide, flat, aim, self.snug(D, V, F, i, q / 255) if name == 'skin' else ())
