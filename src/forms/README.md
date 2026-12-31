@@ -291,8 +291,8 @@ export const at: Motion = u => ({
 // 深く曲げた所では、バーが太ももに入るので、始めだけ腹の側へずらす
 const box = crossBench({ height: 0.4, z: -0.145 }), [, HY, HZ] = SPOT.barOnHips, thick = BAR_PAD_R - 0.014;   // バーに巻いた筒の分だけ離す
 export const at: Motion = u => {
-  const body = pinTorso({ lean: mix(-41, -88, u), spine: mix(4, 0, u), neck: mix(16, 34, u) }, SPOT.bladeTips, add(box.edge, [0, 0, mix(0.01, -0.025, u)]));
-  const bar = torso(body).at([0, HY + mix(0.05, 0, u), HZ + thick + mix(0.02, 0, u)], 'pelvis');
+  const body = pinTorso({ lean: mix(-42, -88, u), spine: mix(4, 0, u), neck: mix(16, 34, u) }, SPOT.bladeTips, add(box.edge, [0, 0, mix(0.01, -0.025, u)]));
+  const bar = torso(body).at([0, HY + mix(0.06, 0, u), HZ + thick + mix(0.02, 0, u)], 'pelvis');
   return {
     ...body, legs: feet({ width: 0.36, z: 0.79, out: 18 }), arms: hold(bar, { width: 0.66, elbow: [1, -0.4, -0.6] }),
     gear: [box, barbell(bar, { pad: true })], touch: [{ part: 'back', gear: box.name }, { part: 'hips', gear: 'バーベル' }],
@@ -401,9 +401,9 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | 手足が、行き先に届いているか | 0.5cm |
 | 握り: 棒とのずれ・向き・すべり・棒の端からのはみ出し | 1cm・20度・2cm・1.5cm |
 | 床や台に置いた足: 浮き・沈み・動き | 0.5cm |
-| `touch` に書いた所の、すき間（お尻は、背もたれではなく座面から）・ついた手と膝のすべり | 2.5cm・2cm |
+| `touch` に書いた所の、すき間（お尻は、背もたれではなく座面から）・ついた手と膝のすべり | 2cm |
 | 器具が体に入る深さ | かたい所 1.5cm・肉の厚い所 2cm・体を預けたクッション 4cm |
-| 体どうし | 2cm（深く曲げた太ももと腹・わきは 3.5cm） |
+| 体どうし | 2cm（深く曲げた太ももと腹・わきは 3cm） |
 | 手に持った器具が、ほかの器具・床に入る深さ | 1cm・0.5cm |
 | ケーブルの端と、つながる器具のすき間 | 2cm |
 | 関節の角度 | 人に無理のない範囲。肘 6〜155度・膝 6〜150度、手首 反り60・掌の側45（握っているとき）、前腕 −10〜190度、足首 曲げ42・伸ばし65、背中 反り35・丸め70 など |
