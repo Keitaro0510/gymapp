@@ -50,7 +50,7 @@ export async function createPlayer(box: HTMLElement, { info, at }: Move, o: Play
   let light = time.at(0).effort;      // いま見せている光（途中の姿勢へ飛んでも、急に変わらないように、なめらかに追う）
   function show(u: number): void {
     const { rig, gear } = poseAt(at, u, frame);
-    stage.setFrame(rig.frame); stage.setLevels(glow(info, light)); props.update(gear);
+    stage.setFrame(rig.frame); stage.setLevels(glow(info, light)); props.update(gear, rig.frame);
     o.onBeat(u, light, rep);
   }
   /** a を b へ、なめらかに近づける。near より近ければ b */
