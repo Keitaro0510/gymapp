@@ -39,7 +39,8 @@ for (const [name, pose] of [...Object.entries(POSES), ...sweep()]) {
   for (const s of ['L', 'R']) if (rig.arm[s].miss > 0.02 || rig.leg[s].miss > 0.02) console.warn(`${name}: 手足が届いていない（${s} 腕 ${rig.arm[s].miss.toFixed(3)} 脚 ${rig.leg[s].miss.toFixed(3)}）`);
   poses[name] = table(rig.frame);
 }
-// balls.py には、RigFrame の関節の位置と回転も渡す
-const rigs = [...Object.values(POSES), ...[...sweep()].map(([, pose]) => pose), ...bends()].map(pose => { const { frame } = solve(pose); return { t: table(frame), p: short(frame.p), q: short(frame.q) }; });
+// balls.py には、RigFrame の関節の位置と回転も渡す。股と膝の、皮ふを筋肉へ寄せる補正（skin.ts の folded）は、効かせない（筋肉のない袋だけを寄せるのに、そこにある球が丸ごと上がって、座面とのすき間を、本物の皮ふより 1cm 近く大きく見積もる）
+const plain = t => { for (const b of ['thighL', 'thighR', 'shinL', 'shinR']) t[BONES.indexOf(b) * 8 + 7] = 0; return t; };
+const rigs = [...Object.values(POSES), ...[...sweep()].map(([, pose]) => pose), ...bends()].map(pose => { const { frame } = solve(pose); return { t: plain(table(frame)), p: short(frame.p), q: short(frame.q) }; });
 writeFileSync(process.argv[2], JSON.stringify({ bones: BONES, rest: BONE_REST, poses, joints: JOINTS, jointRest: JOINTS.map(restOf), fix: FIX, rigs }));
 console.log(BONES.length, '関節', Object.keys(poses).length, '姿勢');

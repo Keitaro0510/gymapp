@@ -118,6 +118,11 @@ const raised = (out: number, up: number, ahead: number): number => Math.min(1.1,
 
 /** 肘の補正の形は、休めの姿勢からの曲げの角度に比例して効かせる。この角度（ラジアン）で 1 */
 const FOLD = (130 * Math.PI) / 180;
+/**
+ * 股と膝の補正の形（皮ふを、離れた筋肉へ寄せる分）の効き具合。angle は曲げの角度（ラジアン）。立っているとき（15度まで）は 0 で、体は変わらない。
+ * 姿勢ごとのお手本（tools/avatar/weights.py の snug）にいちばん近くなる強さを求めて、式に当てはめた。127度で 1
+ */
+const folded = (angle: number): number => Math.min(1.1, 0.3 + (0.7 * Math.max(0, angle) * 180) / (127 * Math.PI)) * ease((angle * 180) / (45 * Math.PI) - 1 / 3);
 
 /** 関節ごとに、回転（x,y,z,w）と移動（x,y,z,補正の形の効き具合）の8つずつ。体のデータの点 v は、回転(v)＋移動 に動く（結果は W）。幅が 関節の数 × 2 の、浮動小数点のテクスチャとして渡す */
 export const boneTable = (): Float32Array => new Float32Array(BONES.length * 8);
@@ -134,7 +139,7 @@ const sides = (['R', 'L'] as const).map(s => {
     j: { clav: j('clav'), arm: j('arm'), fore: j('fore'), twist: j('twist'), hand: j('hand'), thigh: j('thigh'), shin: j('shin'), fingA: j('fingA'), fingB: j('fingB'), thumb: j('thumb') },
     mine: (q: Q): Q => (s === 'R' ? flip(q) : q),
     clav: b('clav'), scp: b('scp'), sh: [b('sh1'), b('sh2'), b('sh3')], at: [b('at0'), b('at1'), b('at2'), b('at3')], elb: [b('elb1'), b('elb2'), b('elb3')], tw: [b('tw1'), b('tw2'), b('tw3'), b('wr1')], wr2: b('wr2'), hip: [b('hip1'), b('hip2'), b('hip3')], anchors: [b('asis'), b('pubis'), b('isch')], kne: [b('kne1'), b('kne2'), b('kne3')],
-    fingers: FINGERS.map(f => ({ ...f, bones: [b(`${f.name}A`), b(`${f.name}B`), b(`${f.name}C`)] })), wrist: b('hand'), thumb: b('thuA'), elbow: b('fore'),
+    fingers: FINGERS.map(f => ({ ...f, bones: [b(`${f.name}A`), b(`${f.name}B`), b(`${f.name}C`)] })), wrist: b('hand'), thumb: b('thuA'), elbow: b('fore'), hipBone: b('thigh'), kneeBone: b('shin'),
   };
 });
 const PELVIS = J.get('pelvis')!, CHEST = J.get('chest')!;
@@ -154,7 +159,7 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
   };
   for (const { from, to } of plain) put(to, turn(from), place(from));
   const chest = turn(CHEST);
-  for (const { j, bone, out: ahead, raise, blade, axis, clav: root, scp, sh, at, elb, tw, wr2, hip, anchors, kne, fingers, wrist, thumb, elbow, mine } of sides) {
+  for (const { j, bone, out: ahead, raise, blade, axis, clav: root, scp, sh, at, elb, tw, wr2, hip, anchors, kne, fingers, wrist, thumb, elbow, hipBone, kneeBone, mine } of sides) {
     const clav = turn(j.clav), arm = turn(j.arm), fore = turn(j.fore), hand = turn(j.hand), pelvis = turn(PELVIS), thigh = turn(j.thigh), shin = turn(j.shin);
     const between = (bones: readonly number[], a: Q, rel: Q, from: number): void => bones.forEach((bone, i) => put(bone, mul(a, part(rel, (i + 1) / 4)), place(from)));
     // 上腕: 鎖骨から見た回転を、骨の向きを変える分（swing）と、骨の軸まわりのひねり（roll）に分ける
@@ -169,9 +174,12 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
     out[elbow * 8 + 7] = Math.min(1.1, 2 * Math.acos(Math.min(1, bent[3])) / FOLD);
     between(hip, pelvis, near(mul(inv(pelvis), thigh)), j.thigh);
     // 深く曲げると、骨盤の3か所は太ももの骨のすぐそばまで来る。そのまま留めると付け根がくびれるので、前の角は前へ、座骨は後ろへ逃がす（押された肉がふくらむ分）
-    const deep = Math.min(1, Math.max(0, (rot(mul(inv(pelvis), thigh), [0, -1, 0])[1] - 0.1) / 0.55)), bulge = deep * deep * (3 - 2 * deep);
+    const down = rot(mul(inv(pelvis), thigh), [0, -1, 0]), deep = Math.min(1, Math.max(0, (down[1] - 0.1) / 0.55)), bulge = deep * deep * (3 - 2 * deep);
     anchors.forEach((bone, i) => put(bone, thigh, add(add(place(PELVIS), rot(pelvis, sub(BONE_REST[bone]!, BONE_REST[0]!))), rot(thigh, [0, 0, bulge * BULGE[i]!]))));
-    between(kne, thigh, near(mul(inv(thigh), shin)), j.shin);
+    out[hipBone * 8 + 7] = folded(Math.atan2(down[2], -down[1]));
+    const kneeling = near(mul(inv(thigh), shin));
+    between(kne, thigh, kneeling, j.shin);
+    out[kneeBone * 8 + 7] = folded(2 * Math.acos(Math.min(1, kneeling[3])));
     // 前腕のひねり。手までの分は180度をこえることがあるので、半分だけひねった twist から数える
     const half = angleOf(near(mul(inv(fore), turn(j.twist))), axis);
     tw.forEach((bone, i) => put(bone, mul(fore, about(axis, (half * (i + 1)) / 2)), place(i < 3 ? j.fore : j.hand)));

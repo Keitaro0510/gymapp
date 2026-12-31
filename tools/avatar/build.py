@@ -675,7 +675,7 @@ if FORM:   # 筋肉にすっかりおおわれている所ほど 255。曲げた
     k = np.unique(f_[on.reshape(-1, 7).any(1)]); cover[k] = np.maximum(cover[k], 16); log('core above muscles', on.sum(), len(k))
     # 筋肉のすぐ下（5mm まで）で、縁から 14mm より中の所も。休めの姿勢ではかくれていても、大きく曲げると、筋肉の真ん中から、黒い点になって顔を出すことがある
     on |= (up < 0) & (-up > .9 * l_ - .6) & (l_ < 5) & (rim_ > 14) & same_; k = np.unique(f_[on.reshape(-1, 7).all(1)]); cover[k] = np.maximum(cover[k], 48); log('core under muscles', len(k)); cover = cover * (1 - elbow(V))   # 肘の先は、曲げると筋肉の上へ出すので、奥へ下げない
-    cover *= 1 - (V[:, 0] > -130) * (np.abs(V[:, 2] - 1290) < 110) * (V[:, 1] < -20) * (N[:, 0] > -.1) * (N[:, 1] > -.6)   # 胸の奥の、まん中を向いた壁も、下げない。左右の大胸筋の間から奥が見え、下げると、その向こうで光っている筋肉が、胸の谷間の赤い点に見える
+    cover *= 1 - (V[:, 0] > -140) * (np.abs(V[:, 2] - 1240) < 160) * (V[:, 1] < -20) * (N[:, 0] > -.1) * (N[:, 1] > -.6)   # 胸の奥の、まん中を向いた壁も、下げない。左右の大胸筋の間から奥が見え、下げると、その向こうで光っている筋肉が、胸の谷間の赤い点に見える
 band = z
 if FORM:   # 筋肉のない広い面（太ももの横の腸脛靱帯・鼠径部・膝の皿）と、筋肉の切れ目から芯がのぞく所（前鋸筋の先の間・鎖骨・肩甲骨のとげ・肘の先）。描くとき、少し明るくし、横を向いた面には、かすかな縦の筋を入れる（src/avatar/body.ts）
     up = V[:, 2] - np.interp(-V[:, 0], *BELLY); groin = smoothstep(15, 0, up) * smoothstep(-65, -30, up) * smoothstep(15, 35, -V[:, 0]) * smoothstep(145, 125, -V[:, 0]) * smoothstep(-90, -110, V[:, 1])
@@ -689,15 +689,13 @@ if FORM:
 else: aoc = shade(V, N)
 pack('core', V, N, core_d.faces, r1, r2, cover, near[:, 0], near[:, 1], band, aoc, z, z)
 V, N = np.asarray(sk_d.vertices), fine_skin(np.asarray(sk_d.vertices), 3.5)
-if FORM: a_ = (smoothstep(-105, -140, V[:, 1]) * smoothstep(1410, 1440, V[:, 2]))[:, None]; N = N * (1 - a_) + fine_skin(V, 10.0, 160) * a_; matte = a_[:, 0] * smoothstep(1590, 1545, V[:, 2])   # 顔は、映りこみが割れないように、向きをなだらかにし、映りこみそのものも弱める（matte）
+if FORM: a_ = (smoothstep(-105, -140, V[:, 1]) * smoothstep(1410, 1440, V[:, 2]))[:, None]; N = N * (1 - a_) + fine_skin(V, 10.0, 160) * a_; matte = np.maximum(a_[:, 0] * smoothstep(1590, 1545, V[:, 2]), smoothstep(95, 45, np.linalg.norm(V - [-125, -148, 915], axis=1)))   # 顔は、映りこみが割れないように、向きをなだらかにし、映りこみそのものも弱める（matte）。腰骨の前の出っぱりも、映りこみが、うずまきのような線になるので弱める
 N[np.abs(V[:, 0]) < 0.01, 0] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
-rim = np.ones(len(V))   # 縁の光の強さ
-if FORM:   # 曲げると細かく折れて、白い点や、はしごのような印になる所（点 a から b まで、半径 r）は消す: 股の、下から前へ回りこむ面と、わきの切れ目の前の端
-    for a, b, r in (([0, -60, 742], [0, -175, 840], 42), ([-175, -131, 1263], [-165, -140, 1244], 24)):
-        a, b = np.array(a, float), np.array(b, float); t = np.clip((V - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)[:, None]
-        rim = np.minimum(rim, 1 - np.exp(-(np.linalg.norm(V - a - t * (b - a), axis=1) / r) ** 4))
-    rim *= .3 + .7 * smoothstep(4, 22, cKDTree(z_['fold']).query(V)[0])   # わきの切れ目のふちは、腕を上げると、体の横を下りる白い線になるので、弱める
+rim, cut = np.ones(len(V)), np.zeros(len(V))   # 縁の光の強さと、わきの切れ目のふち（1。描くとき、いちばん外の輪郭でない所だけ、縁の光を消す。src/avatar/body.ts）
+if FORM:   # 曲げると細かく折れて、白い点や、はしごのような印になる所（点 a から b まで、半径 r）: 股の、下から前へ回りこむ面は消す。わきの切れ目の前の端は、切れ目のふちと同じに扱う
+    def spot(a, b, r): a, b = np.array(a, float), np.array(b, float); t = np.clip((V - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)[:, None]; return np.exp(-(np.linalg.norm(V - a - t * (b - a), axis=1) / r) ** 4)
+    rim = 1 - spot([0, -60, 742], [0, -175, 840], 42); cut = np.maximum(.7 * smoothstep(22, 4, cKDTree(z_['fold']).query(V)[0]), spot([-175, -131, 1263], [-165, -140, 1244], 24))
 o, d = nearest2(V, None); z = np.zeros(len(V))
-pack('skin', V, N, sk_d.faces, o[:, 0], o[:, 1], z, np.exp(-(np.maximum(d[:, 0] - 5, 0) / 20.0) ** 2), np.exp(-(np.maximum(d[:, 1] - 5, 0) / 20.0) ** 2) * 0.7, z, rim, z, z, matte if FORM else None)
+pack('skin', V, N, sk_d.faces, o[:, 0], o[:, 1], z, np.exp(-(np.maximum(d[:, 0] - 5, 0) / 20.0) ** 2), np.exp(-(np.maximum(d[:, 1] - 5, 0) / 20.0) ** 2) * 0.7, cut, rim, z, z, matte if FORM else None)
 json.dump(dict(regions=REGIONS, muscles={q['id']: [q['k'], q['r']] for q in M}, center={REGIONS[r]: np.vstack([q['m'].vertices for q in M if q['r'] == r]).mean(0).round(1).tolist() for r in range(len(REGIONS))}), open(OUT + '/meta.json', 'w'))
 log('done')

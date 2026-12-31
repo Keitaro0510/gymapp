@@ -78,20 +78,38 @@ def fit(b, tables, made, B):   # B: もとの重み
 # ---------- わきの後ろ: 腕を上げると、皮ふが、二の腕の裏で袋のように張ってから急に折れ、すぐ下で広背筋の上の角がとがって出る。後ろから見た輪郭が、二の腕からわき腹まで1本のなめらかな線になるように、姿勢ごとに、皮ふの面をならす ----------
 # ならす範囲は、腕の側（arm）と、広背筋の角（lat）。真ん中と半径（休めの姿勢の元の座標、mm）。ならした分だけ、近くの筋肉もいっしょに動かす（腕の側は、皮ふが筋肉に近づくだけの余裕があるので、浅い所だけ）
 PIT = dict(arm=((-178, -18, 1215), (60, 55, 108)), lat=((-122, 0, 1206), (50, 40, 62)))
+def on(v, c, r): return ss(1, .5, np.linalg.norm((v - c) / np.array(r), axis=1))
 def tidy(b, ts, made, wide=90):   # wide: ならす幅（mm）
-    z = np.load(D + '/form.npz'); V, F = z['V'].astype(float), z['T'].astype(int); on = lambda v, c, r: ss(1, .5, np.linalg.norm((v - c) / np.array(r), axis=1))
+    z = np.load(D + '/form.npz'); V, F = z['V'].astype(float), z['T'].astype(int)
     k = np.max([on(V, *a) for a in PIT.values()], 0); e = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); e = e[(k[e] > 0).any(1)]; use, e = np.unique(e, return_inverse=True); e = e.reshape(-1, 2); V, k = V[use], k[use]
     link = graph(*e.T, len(V)); link = sp.diags(1 / np.asarray(link.sum(1)).ravel()) @ link; step = (wide / np.linalg.norm(V[e[:, 0]] - V[e[:, 1]], axis=1).mean()) ** 2; flat = sp.linalg.splu((sp.identity(len(V)) + sp.diags(step * k) @ (sp.identity(len(V)) - link)).tocsc())
     d, i = cKDTree(V).query(b.P, k=16); w = np.exp(-(d / 9) ** 2) + 1e-9; l = on(b.P, *PIT['lat']); w = w / w.sum(1, keepdims=True) * ss(26 + 20 * l, 4 + 14 * l, d[:, 0])[:, None]
     carry = sp.csr_matrix((w.ravel(), i.ravel(), np.arange(b.N + 1) * 16), shape=(b.N, len(V))); read = Sampler(weights.F, b.P, b.r, b.c, H)(V)
     return np.stack([(x + min(1, t[ix['clavR'], 7]) * (carry @ (flat.solve(p) - p))).astype(np.float32) for t, x in zip(ts, made) for p in [(read @ x).astype(float)]])   # 腕の上がりに比例して
+# 広背筋の上のかどは、休めの姿勢では皮ふの 15mm 下にあるのに、腕を上げると皮ふの外まで押し出されて、わきの後ろに、三角のひれのようにとがって出る（輪郭の白い線も、そこだけ切れる）。
+# 姿勢ごとに、皮ふからの深さが、休めの姿勢の KEEP 倍（DEEP mm まで）より浅くならないように、中へ戻す。深さの順は変わらないので、筋肉どうしは入れかわらない
+KEEP, DEEP = .65, 16
+def keep(b, ts, made):
+    z = np.load(D + '/form.npz'); V, F = z['V'].astype(float), z['T'].astype(int); near = lambda v, grow=1: np.max([on(v, c, np.array(r) * grow) for c, r in PIT.values()], 0)
+    f = F[(near(V, 1.3) > 0)[F].all(1)]; use, f = np.unique(f, return_inverse=True); f = f.reshape(-1, 3); read = Sampler(weights.F, b.P, b.r, b.c, H)(V[use]); deep = at_field(weights.F, b.P); k = near(b.P); m = np.where((k > 0) & (deep > 0) & (deep < 45))[0]
+    need, mean, out = np.minimum(KEEP * deep[m], DEEP) / 1000, sp.diags(1 / np.maximum(b.deg, 1)) @ b.near, []
+    for t, x in zip(ts, made):
+        x = x.astype(float)
+        for _ in range(12):
+            p = read @ x; n = np.zeros_like(p); c = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]); [np.add.at(n, f[:, i], c) for i in range(3)]; n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+            i = cKDTree(p).query(x[m])[1]; far = need - ((p[i] - x[m]) * n[i]).sum(1); u = np.zeros_like(x); mine = (far < .02) & (np.linalg.norm(V[use][i] - b.P[m], axis=1) < deep[m] + 25)   # mine: わきのすき間の、向かい側の皮ふではない
+            u[m] = -n[i] * (np.maximum(far, 0) * mine * k[m] * min(1, t[ix['clavR'], 7]))[:, None]
+            for _ in range(5): u = .5 * u + .5 * (mean @ u)   # 下の層も、いっしょに押す
+            x += u
+        out.append(x.astype(np.float32))
+    return np.stack(out)
 
 if not ELBOW:
     use = [k for k in tables if '肘' not in k]; ts = [tables[k] for k in use]
     b = Soft(weights.at['armR'], 268, ((TRUNK, trunk, 3), (BLADE[:1], only('clavR'), 12), (BLADE[1:], only('scpR'), 12), (ARM[:1], lambda p, w: w, 60)), True)   # 胴・鎖骨・肩甲骨・上腕骨。あばらと肩甲骨は、少しすべる
     made = b.shapes(ts); log('肩のお手本', len(use), '姿勢', b.N, '点')
     i = [ix[k] for k in BONES]; B = b.W0[:, i]; B /= np.maximum(B.sum(1, keepdims=True), 1e-6); w = fit(b, ts, made, B)
-    fade = np.clip((248 - b.far) / 40, 0, 1)[:, None]; dW = np.zeros_like(b.W0); dW[:, i] = w; dW = (dW - b.W0) * fade * fade * (3 - 2 * fade); b.save('shoulder', use, tidy(b, ts, made), dW=dW.astype(np.float32), bones=list(ix))
+    fade = np.clip((248 - b.far) / 40, 0, 1)[:, None]; dW = np.zeros_like(b.W0); dW[:, i] = w; dW = (dW - b.W0) * fade * fade * (3 - 2 * fade); b.save('shoulder', use, keep(b, ts, tidy(b, ts, made)), dW=dW.astype(np.float32), bones=list(ix))
     weights = Weights(OBJ, D)
 use = [k for k in tables if '肘' in k]; at = [f'at{k}R' for k in range(4)]; tw = ['tw1R', 'tw2R', 'tw3R', 'wr1R']
 b = Soft(weights.at['foreR'], 150, ((ARM[:1], only('armR', *at), 60), (ARM[1:3], only('foreR', *tw), 60)))   # 上腕骨・前腕の2本

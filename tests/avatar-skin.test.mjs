@@ -6,6 +6,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { BONES, BONE_REST, FIX, GRAD, boneTable, fillBones, mirrorBone } from '../src/avatar/skin.ts';
 import { FORM_LIST, loadMove } from '../src/forms/index.ts';
 import { poseAt } from '../src/forms/motion.ts';
+import { distanceTo, placed } from '../src/forms/gear.ts';
+import { IDENTITY, qInv, qRot } from '../src/forms/math.ts';
 import { restFrame, solve } from '../src/forms/rig.ts';
 import { JOINTS, MODEL_OFFSET, restOf } from '../src/forms/skeleton.ts';
 
@@ -109,14 +111,20 @@ test('どの種目でも、動きの途中で、肩と上腕の補助の関節�
   }
 });
 
-test('補正の形の効き具合: 休めの姿勢で 0、腕をいっぱいに上げると 1 くらい、肘は曲げの角度に比例する', () => {
+test('補正の形の効き具合: 休めの姿勢で 0、腕をいっぱいに上げると 1 くらい、肘は曲げの角度に比例する。股と膝は、少し曲げただけでは 0 で、深くしゃがむと 1 くらい', () => {
   const on = (pose, name) => tableOf(pose)[BONES.indexOf(name) * 8 + 7], arms = a => solve({ ...stand, arms: { toward: [0, 0, 1], turn: 90, bend: 20, ...a } }).frame;
   assert.ok(on(restFrame(), 'clavL') < 0.06 && on(restFrame(), 'foreL') < 0.01);
   assert.ok(on(arms({ upper: [0.15, 1, 0.1] }), 'clavR') > 0.9);
   assert.ok(on(arms({ upper: [0.1, -1, -1] }), 'clavR') < 0.05, '腕を後ろへ引くときは、使わない');
   const bent = [60, 100, 140].map(bend => on(arms({ upper: [0.1, -1, 0], bend }), 'foreL'));
   assert.ok(bent[0] > 0.3 && bent[0] < bent[1] && bent[1] < bent[2] && bent[2] <= 1.1, `${bent}`);
-  tableOf(arms({ upper: [0.15, 1, 0.1], bend: 120 })).forEach((v, k) => { if (k % 8 === 7 && !['clavL', 'clavR', 'foreL', 'foreR'].includes(BONES[(k - 7) / 8])) assert.equal(v, 0, BONES[(k - 7) / 8]); });
+  tableOf(arms({ upper: [0.15, 1, 0.1], bend: 120 })).forEach((v, k) => { if (k % 8 === 7 && !/^(clav|fore|thigh|shin)[LR]$/.test(BONES[(k - 7) / 8])) assert.equal(v, 0, BONES[(k - 7) / 8]); });
+  for (const name of ['thighL', 'thighR', 'shinL', 'shinR']) {
+    assert.equal(on(restFrame(), name), 0, `${name}: 立っているときの体は、変えない`);
+    let before = 0;
+    for (let down = 0; down <= 0.4601; down += 0.02) { const v = on(solve({ hips: [0, 0.88 - down, -0.44 * down], lean: 74 * down, arms: { upper: [0.1, -1, 0.2], bend: 20, toward: [0, 0, 1], turn: 90 }, legs: { sole: [0.17, 0, 0.04] } }).frame, name); assert.ok(v >= before - 1e-6 && v - before < 0.2, `${name} 腰を ${down.toFixed(2)}m 下げたとき ${before} → ${v}`); before = v; }
+    assert.ok(before > 0.85 && before <= 1.1, `${name} しゃがみきったとき ${before}`);
+  }
 });
 
 test('前腕を内へいっぱいにひねっても、ひねりが途中で逆に回らない', () => {
@@ -187,9 +195,10 @@ test('フォーム用の体のデータ: 頂点は右半身と真ん中の関節
   for (const mesh of json.meshes) {
     const at = mesh.primitives[0].attributes, joints = values(at._JNT);
     values(at._BON).forEach((w, i) => { assert.equal(w[0] + w[1] + w[2] + w[3], 255, `${mesh.name} ${i}`); w.forEach((v, k) => { if (v) used.add(joints[i][k]); }); });
-    // 補正の形: 肩の分は鎖骨、肘の分は前腕の関節の動きで効く。補正のない頂点は、ずれも印も 0
-    const change = values(at._FXN);
-    values(at._FIX).forEach((d, i) => { assert.ok([0, BONES.indexOf('clavR'), BONES.indexOf('foreR')].includes(d[3]), `${mesh.name} ${i}: ${d[3]}`); if (!d[3]) assert.deepEqual([...d, ...change[i]], [0, 0, 0, 0, 0, 0, 0, 0], `${mesh.name} ${i}`); });
+    // 補正の形: 肩の分は鎖骨、肘の分は前腕、皮ふの股と膝の分は太ももとすねの関節の動きで効く。補正のない頂点は、ずれも印も 0
+    const change = values(at._FXN), drivers = [0, ...['clavR', 'foreR', ...(mesh.name === 'skin' ? ['thighR', 'shinR'] : [])].map(n => BONES.indexOf(n))], fixes = values(at._FIX);
+    for (const n of drivers) assert.ok(fixes.some(d => d[3] === n) || (mesh.name === 'core' && n === BONES.indexOf('clavR')), `${mesh.name}: ${BONES[n]} の補正がある`);
+    fixes.forEach((d, i) => { assert.ok(drivers.includes(d[3]), `${mesh.name} ${i}: ${d[3]}`); if (!d[3]) assert.deepEqual([...d, ...change[i]], [0, 0, 0, 0, 0, 0, 0, 0], `${mesh.name} ${i}`); });
     const melt = values(at._REG).map(r => r[3]), some = melt.filter(v => v > 0).length / melt.length;
     if (mesh.name === 'muscles') assert.ok(melt.includes(255) && some > 0.02 && some < 0.3, `首の上の端・手の中・手首でだけ、筋肉が芯に溶けこむ ${some}`);
     if (mesh.name === 'skin') assert.ok(melt.includes(255) && some > 0.01 && some < 0.3, `顔でだけ、皮ふの映りこみを弱める ${some}`);
@@ -206,6 +215,8 @@ test('フォーム用の体のデータ: 正中の頂点は、肩の側の関節
     const at = json.meshes[mesh].primitives[0].attributes, joints = values(at._JNT), weights = values(at._BON);
     const middle = values(at.POSITION).map((p, i) => [i, new DataView(p.buffer, p.byteOffset).getInt16(0, true) / 32767 * scale[0] + translation[0]]).filter(([, x]) => Math.abs(x) < 0.002);
     assert.ok(middle.length > 50, `${name}: ${middle.length}`);
+    // 股の補正の形も、正中では使わない（片脚だけを深く曲げても、股の正中が裂けない）
+    const fix = values(at._FIX); for (const [i] of middle) assert.notEqual(fix[i][3], BONES.indexOf('thighR'), `${name} ${i}`);
     for (const [i] of middle) assert.ok(weights[i].reduce((s, w, k) => s + (/^(clav|scp|sh\d)/.test(BONES[joints[i][k]]) ? w : 0), 0) < 6, `${name} ${i}`);
   }
 });
@@ -220,6 +231,26 @@ test('フォーム用の体のデータ: 大臀筋は、股の下からお尻の
     const y = over.map(v => v.y), height = Math.max(...y) - Math.min(...y);
     assert.ok(height > 0.035, `重なる高さ ${(height * 1000).toFixed(0)}mm`);
   }
+});
+
+test('座る種目では、本物の皮ふのお尻が、座面から 9mm 以内にある（check.ts の球には、股の皮ふを筋肉へ寄せる補正が入っていないので、ここで見る）', async () => {
+  await MeshoptDecoder.ready;
+  const { mesh, scale, translation } = json.nodes.find(n => n.name === 'skin'), at = json.meshes[mesh].primitives[0].attributes, [joints, weights, fixes] = [at._JNT, at._BON, at._FIX].map(values);
+  const hips = values(at.POSITION).map((p, i) => { const v = new DataView(p.buffer, p.byteOffset); return { i, p: [0, 2, 4].map((o, k) => v.getInt16(o, true) / 32767 * scale[k] + translation[k]) }; }).filter(({ p: [x, y, z] }) => x > -0.19 && y > 0.64 && y < 1 && z < 0.06);
+  // src/avatar/skin.ts の bend と同じ: 関節ごとに動かした点を重みで混ぜ、補正の形は、混ぜた回転で回して足す
+  const bend = (t, { i, p }) => {
+    const out = [0, 0, 0], first = t.subarray(joints[i][0] * 8, joints[i][0] * 8 + 4), turn = [0, 0, 0, 0];
+    joints[i].forEach((j, k) => { const w = weights[i][k] / 255, q = t.subarray(j * 8, j * 8 + 4), sign = q.reduce((s, v, n) => s + v * first[n], 0) < 0 ? -w : w; moved(t, j, p).forEach((v, n) => { out[n] += w * v; }); q.forEach((v, n) => { turn[n] += sign * v; }); });
+    const l = Math.hypot(...turn), push = qRot(turn.map(v => v / l), [...new Int8Array(fixes[i].buffer, fixes[i].byteOffset, 3)].map(v => v / 127 * FIX * t[fixes[i][3] * 8 + 7]));
+    return fixes[i][3] ? out.map((v, n) => v + push[n]) : out;
+  };
+  const flat = p => p.shape === 'box' && Math.abs(qRot(qInv(p.q ?? IDENTITY), [0, 1, 0])[p.size.indexOf(Math.min(...p.size))]) > 0.7, gaps = {};
+  for (const { id } of FORM_LIST) for (const u of [0, 1]) {
+    const { rig, gear, scene } = poseAt((await loadMove(id)).at, u), on = scene.touch?.find(t => t.part === 'hips'), seats = gear.filter(g => g.name === on?.gear).flatMap(placed).filter(flat);
+    if (seats.length) { const t = tableOf(rig.frame); gaps[`${id} ${u}`] = Math.min(...hips.map(v => { const p = bend(t, v); return Math.min(...seats.map(s => distanceTo(s, p))); })) * 1000; }
+  }
+  assert.ok(Object.keys(gaps).length >= 20, `座る・寝る種目: ${Object.keys(gaps)}`);
+  for (const [name, gap] of Object.entries(gaps)) assert.ok(gap < 9 && gap > -20, `${name}: 座面とのすき間 ${gap.toFixed(1)}mm`);
 });
 
 test('重みの変わり方と、補正の形の目盛りが、データの作り方とシェーダーで同じ', () => {
