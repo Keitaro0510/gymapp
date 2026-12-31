@@ -97,10 +97,10 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   }
   // 指でずらした分。画面の縦の長さを 1 として、絵を右と下へ動かす。reach は、体が動く所（関節）の箱
   const pan = new Vector2(), panNow = new Vector2(), panTo = new Vector2(), reach = new Box3(), corner = new Vector3();
-  /** ずらしを、体が画面から消えない所まで（体の箱が、画面の真ん中にかかる所まで）にする。part は、そのうちのどれだけを許すか */
+  /** ずらしを、体が画面から消えない所まで（真ん中から体の箱の端までの、8割まで）にする。part は、そのうちのどれだけを許すか */
   function keepIn(p: Vector2, part: number): Vector2 {
     if (!part) return p.set(0, 0);
-    const { fov, matrixWorldInverse } = stage.camera, unit = part / (2 * zoom * Math.tan((fov / 2) * RAD));
+    const { fov, matrixWorldInverse } = stage.camera, unit = (part * 0.8) / (2 * zoom * Math.tan((fov / 2) * RAD));
     let left = 0, right = 0, top = 0, low = 0;
     for (let i = 0; i < 8; i++) {
       corner.set((i & 1 ? reach.max : reach.min).x, (i & 2 ? reach.max : reach.min).y, (i & 4 ? reach.max : reach.min).z).applyMatrix4(matrixWorldInverse); // カメラから見た場所
