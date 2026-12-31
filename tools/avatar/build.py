@@ -203,7 +203,7 @@ def resheet(m):
     w.remove_unreferenced_vertices(); return w
 parts['FJ1452'] = resheet(parts['FJ1452']); parts.pop('FJ1448', None); log('abs sheet', len(parts['FJ1452'].faces))
 if FORM:   # ここから先は、わきと股を開いた皮ふ（carve.py）で作る
-    from weights import GLUTE, Weights, graph, matrices
+    from weights import GLUTE, Weights, graph, knob, matrices
     z_ = np.load(FORM + '/form.npz'); skin = trimesh.Trimesh(z_['V'], z_['T'], process=False); Fskin = z_['F']; W = Weights(OBJ, FORM); wall = trimesh.Trimesh(z_['wall'], z_['T'], process=False)
     # 手: 手首で切りそろえずに、腱を指の付け根まで続け、手の中の筋肉（光らせない）を足す
     for k in HAND: MUSCLES[k] = (None, 'spindle', {}, 2.0); parts[k] = load(k)
@@ -211,15 +211,12 @@ if FORM:   # ここから先は、わきと股を開いた皮ふ（carve.py）�
     def beyond(x, y, z):   # 指の付け根の関節から、指の先の方へ何 mm か（親指は、付け根から2つめの関節から）。手でない所は、大きな負の数
         u = 0.88 * (np.interp(x, KNUCKLE[:, 0], KNUCKLE[:, 2]) - z) - 0.47 * (y + 140); a, b = THUMB_[0], unit3(THUMB_[2] - THUMB_[0]); p = [q - o for q, o in zip((x, y, z), a)]
         t = sum(q * o for q, o in zip(p, b)); r = np.sqrt(np.maximum(sum(q * q for q in p) - t * t, 0)); return np.where((x < -170) & (z < 850), np.where((r < 17) & (x < -292), t, u), -999.0)
-    KNOB = np.array([[-236, -64, 1047], [-208, -50, 1042], [-181, -64, 1046.]])   # 肘の骨の出っぱり: 外・後ろ（肘頭）・内
-    def knob(x, y, z):   # 肘の骨の出っぱりをつないだ線からの遠さ（mm）
-        def seg(a, e): t = np.clip(sum((q - o) * k for q, o, k in zip((x, y, z), a, e)) / (e @ e), 0, 1); return np.sqrt(sum((q - o - t * k) ** 2 for q, o, k in zip((x, y, z), a, e)))
-        return np.minimum(seg(KNOB[0], KNOB[1] - KNOB[0]), seg(KNOB[1], KNOB[2] - KNOB[1]))
     def ribs(x, y, z):   # わき腹の、前鋸筋（FJ1459）の先が、指のように並ぶ所で 1
         a = np.degrees(np.arctan2(-x, -(y + 95))); return smoothstep(58, 66, a) * smoothstep(104, 96, a) * smoothstep(1085, 1102, z) * smoothstep(1255, 1235, z) * smoothstep(-172, -164, x)
     RIDGE = cKDTree(np.vstack([bones['FJ3362'].vertices, np.linspace((-92, -2, 1316), (-142, -30, 1336), 30)]))
     def ridge(v): return smoothstep(18, 8, RIDGE.query(v)[0])   # 鎖骨と、肩甲骨のとげ（三角筋と僧帽筋の間）に沿った所で 1
     def bare(v): return np.maximum(ribs(*v.T), ridge(v))   # 筋肉の切れ目から、下の芯がのぞく所
+    def elbow(v): return smoothstep(42, 34, knob(*v.T)) * (v[:, 0] < -160)   # 肘の先の、曲げると芯が筋肉の上へ出てくる所（weights.py の bony）
 else: np.savez(os.path.join(OUT, '..', 'skin.npz'), V=skin.vertices, T=skin.faces, LV=lat.vertices, LT=lat.faces)   # carve.py が使う
 
 # ---------- 芯 ----------
@@ -246,8 +243,6 @@ def make_core():
             b = tuple(slice(max(int((p - 1.2 * q - o) / h), 0), int((p + 1.2 * q - o) / h)) for p, q, o in zip(c, r, lo)); x, y, z = X[b[0]], Y[:, b[1]], Z[:, :, b[2]]
             if up: q = (z - np.interp(-x, *BELLY)) / abs(up); d = d + more * np.clip(q if up > 0 else 1 - q, 0, 1)
             a = np.minimum(Fskin[b] - d, r[0] * (1 - np.sqrt(((x - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2))); F[b] = np.maximum(F[b], a) + np.maximum(8 - np.abs(F[b] - a), 0) ** 2 / 32
-    if FORM:   # 肘の先: 本物は、骨の上に皮ふと腱が張るだけで、筋肉がない。筋肉の端を並べたままだと、深く曲げたとき、裂けたリボンと穴に見えるので、骨の出っぱりを、皮ふの 3.5mm 内側の、なめらかな面にする（離れるほど深くして、筋肉の下へもぐらせる）
-        b = (slice(30, 93), slice(None), slice(520, 620)); a = Fskin[b] - 3.5 - np.maximum(knob(X[b[0]], Y, Z[:, :, b[2]]) - 16, 0) ** 2 / 45; F[b] = np.maximum(F[b], a) + np.maximum(8 - np.abs(F[b] - a), 0) ** 2 / 32
     F = np.minimum(F, Fskin - (2.6 - 0.6 * (hand > 0) if FORM else 2.6))
     if FORM: b = (slice(0, 84), slice(None), slice(360, 476)); fingers = ndi.gaussian_filter(F[b].astype(np.float32), 0.6)
     F = ndi.gaussian_filter(F.astype(np.float32), 1.1)
@@ -349,7 +344,6 @@ def trim(m, s, level=0.3):   # フォーム用の cull。s を面に沿ってな
     for _ in range(4): x = 0.5 * x + 0.5 * (W_ @ x) / deg
     x -= level; _, g = sp.csgraph.connected_components(W_.multiply((x < 0)[:, None]).multiply((x < 0)[None]), directed=False)
     x[(x < 0) & (np.bincount(g)[g] < 12)] = 1e-3   # 小さな穴は、ふさぐ
-    x = np.where(v[:, 0] < -160, np.minimum(x, (knob(*v.T) - 26) * .05), x)   # 肘の骨の出っぱりから 26mm の線で切る（芯にもぐる所。そろえて切らないと、筋肉の端が、したたるようにぎざぎざになる）
     t = x[f] >= 0; k = t.sum(1); r = np.arange(len(f)); i = np.where(k == 1, t.argmax(1), (~t).argmax(1)); a, b, c = (f[r, (i + j) % 3] for j in range(3)); m1, m2 = k == 1, k == 2; cut = m1 | m2
     e = np.sort(np.r_[np.c_[a, b][cut], np.c_[a, c][cut]], 1); e, inv = np.unique(e, axis=0, return_inverse=True); inv = inv.ravel() + n; ab, ac = -np.ones((2, len(f)), int); ab[cut], ac[cut] = np.split(inv, 2)
     u = (x[e[:, 0]] / (x[e[:, 0]] - x[e[:, 1]]))[:, None]; v = np.vstack([v, v[e[:, 0]] * (1 - u) + v[e[:, 1]] * u])
@@ -411,7 +405,7 @@ if FORM:   # ほかの筋肉のすぐ下（1〜3mm）を通る所は、境がぎ
 fine_core = Fine(core); n0 = 24000; FINE_CORE = None
 if FORM: N_CORE += 2500; v = core.vertices; FINE_CORE = 1 + 40 * smoothstep(-178, -196, v[:, 0]) * smoothstep(850, 800, v[:, 2]) + 12 * smoothstep(38, 24, knob(*v.T))   # 手は細かく（指が、ひとかたまりに見えないように）。肘の先も
 for _ in range(3):
-    q = decimate(core, n0, 3.0, FINE_CORE); core_d = snap(cull(q, seen([q], dec.values())[0], 1, 3 if FORM else 2, 60, 160)); g = len(core_d.faces); log('core try', n0, g)
+    q = decimate(core, n0, 3.0, FINE_CORE); s_ = seen([q], dec.values())[0]; s_ = s_ + (elbow(q.triangles_center) > 0) if FORM else s_; core_d = snap(cull(q, s_, 1, 3 if FORM else 2, 60, 160)); g = len(core_d.faces); log('core try', n0, g)
     if g < N_CORE * 1.05: break
     n0 = int(n0 * N_CORE / g)
 sk = cut_half(skin); taubin(sk, 6); fine_skin = Fine(sk)
@@ -513,12 +507,11 @@ def vnormals(m):   # 同じ位置の頂点（複製）をまとめて、角度�
     n[np.abs(v[:, 0]) < 0.01, 0] = 0   # 正中の継ぎ目で、左右の法線をそろえる
     return n / np.linalg.norm(n, axis=1, keepdims=True)
 
-def fade(k, v, t):   # フォームだけ。筋肉の端が、切り口や段に見える所で、芯に溶けこませる: 首の上の端・手の中・手首・肘の先・鎖骨の縁
+def fade(k, v, t):   # フォームだけ。筋肉の端が、切り口や段に見える所で、芯に溶けこませる: 首の上の端・手の中・手首・鎖骨の縁
     x, y, z = v.T; a = np.zeros(len(v))
     if k == 'FJ1595': a = smoothstep(1436, 1478, z)   # 胸鎖乳突筋
     elif full[k].vertices[:, 2].max() > 1380 and z.min() > 1100: a = smoothstep(1380, 1418, z)
     a = np.maximum(a, 0.45 * (x < -170) * smoothstep(870, 794, z))   # 手の中は、うっすらと
-    a = np.maximum(a, (x < -160) * smoothstep(40, 27, knob(x, y, z)))   # 肘の先
     if k in ('FJ1447', 'FJ1468', 'FJ1513'):   # 大胸筋の上の部分と三角筋の、鎖骨・肩甲骨のとげに沿った縁（骨の 10mm 下まで）: 浮いたまま切れていると、ちぎった紙のように見える
         u_, c_ = np.unique(np.sort(dec[k].edges, 1), axis=0, return_counts=True); b = dec[k].vertices[np.unique(u_[c_ == 1])]; b = b[(ridge(b) > 0) & (b[:, 2] > RIDGE.data[RIDGE.query(b)[1], 2] - 10)]; a = np.maximum(a, smoothstep(8, 1, cKDTree(b).query(v)[0]))
     if k == 'FJ1486': a = np.maximum(a, smoothstep(1045, 1020, z))   # 上腕筋の下の端: 深く曲げると、前腕の筋肉の間から、赤く光って見える
@@ -609,7 +602,7 @@ if FORM:   # 大円筋（FJ1507）の、広背筋の下にかくれた所は、�
     m = next(q['m'] for q in M if q['k'] == 'LAT'); k, l = (np.where(ID == next(q['id'] for q in M if q['k'] == n))[0] for n in ('FJ1507', 'LAT')); c, d, t = trimesh.proximity.closest_point(m, V[k]); up = ((V[k] - c) * m.face_normals[t]).sum(1)
     on = (up < -.5) & (np.abs(up) > .7 * d) & (d < 30); k, l = k[on], l[cKDTree(V[l]).query(c[on])[1]]
     for x in (R, r2, d2, ME, ED, aom, melt): x[k] = x[l]
-pack('muscles', V, N, F, np.where(R == NONE, 0, R), r2, ID, np.where(R == NONE, 0, (0.30 + 0.70 * ME) * (0.45 + 0.55 * ED)), np.exp(-(d2 / 9.0) ** 2) * 0.30, ME + (1 - ME) * low, aom, S_, T_, melt, glute)
+pack('muscles', V, N, F, np.where(R == NONE, 0, R), r2, ID, np.where(R == NONE, 0, (0.30 + 0.70 * ME) * (0.45 + 0.55 * ED)), np.exp(-(d2 / 9.0) ** 2) * 0.30, ME + (1 - ME) * low, aom, S_, T_, melt * (1 - bare(V)) if FORM else melt, glute)
 def finen(m, fine, sig):
     v = np.asarray(m.vertices); a = vnormals(m); b = fine(v, sig); b[(a * b).sum(1) < 0.2] = 0; n = a * 0.25 + b; n[np.abs(v[:, 0]) < 0.01, 0] = 0; return n / np.linalg.norm(n, axis=1, keepdims=True)
 V, N = np.asarray(core_d.vertices), finen(core_d, fine_core, 4.0)
@@ -625,14 +618,14 @@ if FORM:   # 筋肉にすっかりおおわれている所ほど 255。曲げた
     on = (up > -.3) & (up > .9 * l_ - .6) & (l_ < 6) & (rim_ > 2) & same_
     k = np.unique(f_[on.reshape(-1, 7).any(1)]); cover[k] = np.maximum(cover[k], 16); log('core above muscles', on.sum(), len(k))
     # 筋肉のすぐ下（5mm まで）で、縁から 14mm より中の所も。休めの姿勢ではかくれていても、大きく曲げると、筋肉の真ん中から、黒い点になって顔を出すことがある
-    on |= (up < 0) & (-up > .9 * l_ - .6) & (l_ < 5) & (rim_ > 14) & same_; k = np.unique(f_[on.reshape(-1, 7).all(1)]); cover[k] = np.maximum(cover[k], 48); log('core under muscles', len(k))
+    on |= (up < 0) & (-up > .9 * l_ - .6) & (l_ < 5) & (rim_ > 14) & same_; k = np.unique(f_[on.reshape(-1, 7).all(1)]); cover[k] = np.maximum(cover[k], 48); log('core under muscles', len(k)); cover = cover * (1 - elbow(V))   # 肘の先は、曲げると筋肉の上へ出すので、奥へ下げない
 band = z
 if FORM:   # 筋肉のない広い面（太ももの横の腸脛靱帯・鼠径部・膝の皿）と、筋肉の切れ目から芯がのぞく所（前鋸筋の先の間・鎖骨・肩甲骨のとげ・肘の先）。描くとき、少し明るくし、横を向いた面には、かすかな縦の筋を入れる（src/avatar/body.ts）
     up = V[:, 2] - np.interp(-V[:, 0], *BELLY); groin = smoothstep(15, 0, up) * smoothstep(-65, -30, up) * smoothstep(15, 35, -V[:, 0]) * smoothstep(145, 125, -V[:, 0]) * smoothstep(-90, -110, V[:, 1])
     knee = np.exp(-(cKDTree(bones['FJ3381'].vertices).query(V)[0] / 12) ** 4) * smoothstep(0, .5, -N[:, 1])
-    band = np.maximum(np.exp(-(cKDTree(core_only['FJ1423'].vertices).query(V)[0] / 9) ** 2) * smoothstep(0, .5, -N[:, 0]), np.maximum(np.maximum(.8 * np.maximum(groin, knee), bare(V)), .75 * smoothstep(36, 26, knob(*V.T)) * (V[:, 0] < -160)))
+    band = np.maximum(np.exp(-(cKDTree(core_only['FJ1423'].vertices).query(V)[0] / 9) ** 2) * smoothstep(0, .5, -N[:, 0]), np.maximum(np.maximum(.8 * np.maximum(groin, knee), bare(V)), .95 * elbow(V)))
 aoc = shade(V, N); near = np.exp(-(d[:, :2] / 13.0) ** 2) * [0.8, 0.5]
-if FORM: aoc = deep(V, aoc); near *= (1 - .85 * ribs(*V.T))[:, None]; near *= 1 - (o[:, :2] == REGIONS.index('biceps')) * ((V[:, 0] < -160) * smoothstep(1075, 1050, V[:, 2]) * smoothstep(-105, -85, V[:, 1]))[:, None]   # 肘の後ろと前腕では、奥の二頭筋・上腕筋の色を映さない（前腕の筋肉の間から、赤く見える）
+if FORM: aoc = np.maximum(deep(V, aoc), .8 * elbow(V)); near *= (1 - .85 * ribs(*V.T))[:, None]; near *= 1 - (o[:, :2] == REGIONS.index('biceps')) * ((V[:, 0] < -160) * smoothstep(1075, 1050, V[:, 2]) * smoothstep(-105, -85, V[:, 1]))[:, None]   # 肘の後ろと前腕では、奥の二頭筋・上腕筋の色を映さない（前腕の筋肉の間から、赤く見える）
 pack('core', V, N, core_d.faces, o[:, 0], o[:, 1], cover, near[:, 0], near[:, 1], band, aoc, z, z)
 V, N = np.asarray(sk_d.vertices), fine_skin(np.asarray(sk_d.vertices), 3.5)
 if FORM: a_ = (smoothstep(-105, -140, V[:, 1]) * smoothstep(1410, 1440, V[:, 2]))[:, None]; N = N * (1 - a_) + fine_skin(V, 10.0, 160) * a_; matte = a_[:, 0] * smoothstep(1590, 1545, V[:, 2])   # 顔は、映りこみが割れないように、向きをなだらかにし、映りこみそのものも弱める（matte）
