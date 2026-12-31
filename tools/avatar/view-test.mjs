@@ -51,6 +51,7 @@ await check('用意できたら、いまの向き・濃さ・選択を渡して�
   await page.waitForTimeout(800);
   assert.equal(await page.evaluate(() => document.querySelector('img[src*="still-"]').checkVisibility({ visibilityProperty: true })), false, '静止画は隠れる');
   await set({ side: 'front', flash: { muscles: ['chest'], key: 1 } });
+  await page.waitForTimeout(50);
   assert.deepEqual((await calls(page, 0, 'turnTo')).at(-1), ['turnTo', 'front']);
   assert.deepEqual(await calls(page, 0, 'flash'), [['flash', ['chest']]]);
   assert.equal(await page.evaluate(() => window.made.length), 1);

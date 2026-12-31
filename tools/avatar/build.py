@@ -213,9 +213,10 @@ def make_core():
     head = smoothstep(1392, 1432, Z)
     ins = 70 - np.maximum(np.maximum(hand, foot) * (70 - 3.2), head * (70 - 6.0))
     F = np.maximum(Fcore - 3.2, Fskin - ins)
-    if FORM:   # 骨盤の底（もとのデータでは空洞で、深く曲げると後ろから穴が見える）を、皮ふの 14mm 内側の面でふさぐ
-        b = tuple(slice(*((np.array(p) - o) / h).astype(int)) for p, o in zip(((-50, 16), (-152, 16), (748, 876)), lo)); x, y, z = X[b[0]], Y[:, b[1]], Z[:, :, b[2]]
-        a = np.minimum(Fskin[b] - 14, 44 * (1 - np.sqrt((x / 44) ** 2 + ((y + 76) / 74) ** 2 + ((z - 808) / 58) ** 2))); F[b] = np.maximum(F[b], a) + np.maximum(8 - np.abs(F[b] - a), 0) ** 2 / 32
+    if FORM:   # もとのデータでは空洞の所を、皮ふの d mm 内側までの丸い詰め物でふさぐ: 骨盤の底（深く曲げると、後ろから穴が見える）と、下腹の中（横から、脚の付け根のすき間ごしに、向こう側が透ける）
+        for c, r, d in (((0, -76, 808), (44, 74, 58), 14), ((0, -130, 900), (55, 60, 85), 20)):
+            b = tuple(slice(max(int((p - 1.2 * q - o) / h), 0), int((p + 1.2 * q - o) / h)) for p, q, o in zip(c, r, lo)); x, y, z = X[b[0]], Y[:, b[1]], Z[:, :, b[2]]
+            a = np.minimum(Fskin[b] - d, r[0] * (1 - np.sqrt(((x - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2))); F[b] = np.maximum(F[b], a) + np.maximum(8 - np.abs(F[b] - a), 0) ** 2 / 32
     F = np.minimum(F, Fskin - 2.6)
     F = ndi.gaussian_filter(F.astype(np.float32), 1.1)
     k0 = int((1380 - lo[2]) / h); Fh = ndi.gaussian_filter(F[:, :, k0:], 4.0); w_ = smoothstep(1398, 1440, Z[:, :, k0:]); F[:, :, k0:] = F[:, :, k0:] * (1 - w_) + Fh * w_   # 頭の中は、目鼻を作らずなめらかに
