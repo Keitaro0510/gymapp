@@ -58,6 +58,10 @@
 - https://www.acefitness.org/resources/everyone/exercise-library/44/seated-biceps-curl/ … 肘を前に出さない。手首はまっすぐ、肩はすくめない、腰は反らさない。始めは手のひらを体のほうへ向け、前腕が水平になる前に、上へ回しきる形もある（これを選んだ。始めから前へ向けると、ダンベルが太ももに当たる）
 - https://www.nasm.org/resource-center/exercise-library/barbell-bicep-curl … 足は腰幅。肘は体の横に置いたまま、肩のほうへ巻く。下では、伸ばしきる少し手前で止める。間違いは、体の反動を使う・肘が動く
 
+### ハンマーカール
+- https://www.acefitness.org/resources/everyone/exercise-library/10/hammer-curl/ … 手のひらを体へ向けた、縦の握り。肩甲骨を下げて寄せ、ダンベルが肩の前に近づくまで上げる。腰を反らさない・肘を前へ出さない・手首はまっすぐ
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-2 … 縦の握り。膝を軽くゆるめて立つ。体の横で肘を伸ばした所から、ダンベルが肩の高さに来るまで曲げる
+
 ## 腹
 
 （まだない）
