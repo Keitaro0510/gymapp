@@ -22,10 +22,13 @@ export const LIMIT = {
   grip: 1, gripTurn: 20, gripSlide: 2,
   /** 床や台に置いた足の、浮き沈みと動き */
   foot: 0.5,
-  /** touch に書いた所のすき間。球の体は皮ふより 0.5〜1cm 小さいので、その分を入れて */
-  touch: 2,
-  /** 器具が体に入る深さ。球の体と皮ふのずれが 1cm くらいある。肉の厚い所（soft）は、押されてへこむ分も。pad は、体を預けたクッションが沈む分 */
-  hard: 1.5, soft: 2, pad: 3.5,
+  /** touch に書いた所のすき間。皮ふで 2cm くらい（平らな所では、球のほうが 0.5cm ほど小さい） */
+  touch: 2.5,
+  /**
+   * 器具が体に入る深さ。球の体と皮ふのずれが 1cm くらいあるので、触れただけで出ない値にする。soft は、押されるとへこむ肉の厚い所。
+   * pad は、体を預けたクッション。皮ふで 3cm（厚み 7cm の半分弱）まで。曲げた腰のまわりでは、球が 1cm ほど深く出る
+   */
+  hard: 1.5, soft: 2, pad: 4,
   /** 体どうし。太ももと胴（lap）は深く曲げると、上腕と胴（armpit）は腕を下ろすと、本物でも押し合ってつぶれる */
   self: 2, lap: 3.5, armpit: 3.5,
   /** 器具が床に入る深さ・手に持った器具が、ほかの器具に入る深さ */
@@ -265,6 +268,8 @@ function checkFeet(book: Notebook, samples: readonly Sample[]): void {
       const { pieces } = samples[i]!, bad = { float: [] as [string, number, string][], sink: [] as [string, number, string][], move: [] as [string, number, string][] };
       for (const end of ends) {
         const name = end === 'tip' ? 'つま先' : 'かかと', base = under(samples[first]!.pieces, legs[first]![end]).piece, { piece, gap } = under(pieces, l[end]);
+        // 足の甲を台に乗せた足（ブルガリアンスクワットの後ろの足）は、足の裏が宙を向く。台は甲の側にあるので、touch で見る
+        if (gap > LIMIT.foot && under(pieces, addScaled(l[end], norm(l.plant!.up ?? [0, 1, 0]), 0.06)).gap < gap - 3) continue;
         if (gap > LIMIT.foot) bad.float.push([name, gap, piece.name]);
         else if (-gap > LIMIT.foot) bad.sink.push([name, -gap, piece.name]);
         else {
@@ -298,7 +303,7 @@ function checkSupport(book: Notebook, samples: readonly Sample[], hanging: boole
       }
     }
   });
-  const named = new Set(touch.map(t => t.gear)), cushions = new Set(pieces.filter(p => p.part.look === 'pad' && !p.part.ghost).map(p => p.name));
+  const named = new Set(touch.map(t => t.gear)), grips = new Set(pieces.filter(p => p.part.hold).map(p => p.name)), cushions = new Set(pieces.filter(p => p.part.look === 'pad' && !p.part.ghost && !grips.has(p.name)).map(p => p.name));
   for (const name of cushions) if (!named.has(name)) book.say(`「${name}」に体が触れるはずなのに、touch に書かれていない`);
   if (touch.length || cushions.size || hanging) return false;
   const lying = angles.trunk.lean < -30, feet = SIDES.some(s => rig.leg[s].plant), leaning = SIDES.some(s => rig.arm[s].close < 0.5 && under(pieces, rig.arm[s].grip).gap < 3);
