@@ -301,24 +301,25 @@ export const at: Motion = u => {
 ```
 
 ```ts
-// 例 H2: クランチ。骨盤は床に付けたまま（lieOnFloor の結果をそのまま使い）、背骨だけを丸める。手は、頭から見た場所（耳の横）に添える
-const flat = lieOnFloor({ neck: 8 }), floor = mat(-0.4);
+// 例 H2: クランチ。骨盤は床に付けたまま（lieOnFloor の結果をそのまま使い）、背骨だけを丸める。手は、頭から見た場所（頭の後ろ）に、指先を軽く添える。
+// 寝るときに背骨のいちばん下を丸めておく（12, 4, -4）と、骨盤が後ろへ傾いて、腰と床のすき間がなくなる
+const flat = lieOnFloor({ neck: 4, spine: [12, 4, -4] }), legs = feet({ width: 0.3, z: 0.46, out: 10 }), floor = mat(-0.4);
 export const at: Motion = u => {
-  const body = { ...flat, spine: [mix(0, 6, u), mix(0, 17, u), mix(0, 15, u)] as Vec3, neck: mix(8, 20, u) }, head = torso(body);
+  const body = { ...flat, spine: [mix(12, 14, u), mix(4, 22, u), mix(-4, 14, u)] as Vec3, neck: mix(4, 20, u) }, { at: on, dir } = torso(body);
   return {
-    ...body, legs: feet({ width: 0.3, z: 0.48, out: 10 }), gear: [floor], touch: [{ part: 'hips', gear: '床' }],
-    arms: { grip: head.at([0.14, 1.6, -0.05], 'head'), thumb: head.dir([0, -1, 0], 'head'), elbow: head.dir([1, 0.2, 0], 'head'), close: 0.2, r: 0 },
+    ...body, legs, gear: [floor], touch: [{ part: 'hips', gear: '床' }],
+    arms: { grip: on([0.125, 1.58, -0.095], 'head'), thumb: dir([-0.15, -1, 0.25], 'head'), elbow: dir([1, 0.2, 0], 'head'), close: 0.35, r: 0 },
   };
 };
 ```
 
 ```ts
-// 例 H3: アブローラー。ひざ立ちから体を倒し、腕が伸びる所までローラーを前へ出す（reachTo の始点は、肩の真下）
-const grip = (at: Vec3) => hold(at, { width: 0.24, elbow: [0.4, 0.2, -1] });
+// 例 H3: アブローラー。ひざ立ちから体を倒し、腕が伸びる所までローラーを前へ出す（reachTo の始点は、肩の真下）。マットは膝の下だけ
+const floor = mat(-0.24, 0.8), grip = (at: Vec3) => hold(at, { width: 0.24, elbow: [0.4, 0.2, -1] });
 export const at: Motion = u => {
   const body = kneel({ hip: mix(-4, 60, u), lean: mix(50, 76, u), spine: mix(34, 10, u), neck: 5 });
   const wheel = reachTo(body, [0, WHEEL_R, torso(body).at(SPOT.shoulders)[2]], [0, 0, 1], grip, 9);
-  return { ...body, arms: grip(wheel), gear: [abWheel(wheel)], touch: [{ part: 'knee', gear: '床' }] };
+  return { ...body, arms: grip(wheel), gear: [abWheel(wheel), floor], touch: [{ part: 'knee', gear: '床' }] };
 };
 ```
 
