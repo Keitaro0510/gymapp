@@ -17,12 +17,13 @@ test('姿勢の言葉: 始めと終わりで、大きく変わる所だけを言
 });
 
 test('姿勢の言葉: 体を倒して腕を垂らしているだけなら、腕を上げたとは言わない', async () => {
-  assert.doesNotMatch(await words('deadlift'), /腕/);
+  for (const id of ['deadlift', 'romanian-deadlift']) assert.doesNotMatch(await words(id), /腕/, id);
 });
 
-test('姿勢の言葉: かかとは、ほかが動かない種目だけ。背中・腕・動かない種目', () => {
+test('姿勢の言葉: かかとは、ほかが動かない種目だけ。背中・腕・動かない種目', async () => {
   const calf = u => stand({ y: 0.12, bend: 5, heel: mix(-14, 40, u) }), floor = { ...lieOnFloor(), legs: feet({ width: 0.3, z: 0.44 }) };
   assert.equal(describeMove(u => ({ ...calf(u), arms: armsDown() })), '始めは、かかとを下ろす。終わりは、かかとを上げる');
+  assert.equal(await words('calf-raise'), '始めは、かかとを下ろす。終わりは、かかとを上げる'); // 棒に添えた手の肘が大きく曲がると、肘のことだけになる
   assert.equal(describeMove(u => ({ ...floor, spine: mix(0, 50, u), arms: armsDown() })), '始めは、背中を伸ばす。終わりは、背中を丸める');
   assert.equal(describeMove(u => ({ ...stand(), arms: { upper: aside(mix(10, 88, u)), bend: 16, toward: [0, 0, 1], turn: 90 } })), '始めは、腕を下ろす。終わりは、腕を横に広げる');
   assert.equal(describeMove(() => ({ ...stand(), arms: armsDown() })), '');

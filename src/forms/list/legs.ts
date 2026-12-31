@@ -33,7 +33,7 @@ export const LEGS: readonly FormSource[] = [
   },
   {
     id: 'leg-extension', label: 'レッグエクステンション', aliases: ['レッグエクステンションマシン', 'マシンレッグエクステンション', 'レッグイクステンション', 'シーテッドレッグエクステンション', 'レッグエクステ'],
-    view: { yaw: 50, pitch: 12, zoom: 1 }, tempo: { out: 1.3, hold: 0.5, back: 2, rest: 0.3, work: 'out' },
+    view: { yaw: 54, pitch: 10, zoom: 0.94 }, tempo: { out: 1.3, hold: 0.5, back: 2, rest: 0.3, work: 'out' },
     cues: ['背中とお尻を、シートに付けたまま', '上で一度止めて、太ももをしめる', '重りを落とさず、ゆっくり戻す'],
     mistakes: ['お尻が座面から浮く', '反動をつけて、けり上げる'],
     load: () => import('../moves/leg-extension.ts'),
@@ -41,7 +41,7 @@ export const LEGS: readonly FormSource[] = [
   {
     id: 'leg-curl', label: 'レッグカール', aliases: ['シーテッドレッグカール', 'レッグカールマシン', 'マシンレッグカール', 'レッグカール（座って）', 'シーテッドレッグカールマシン'],
     view: { yaw: 100, pitch: 4, zoom: 1 }, tempo: { out: 1.3, hold: 0.5, back: 2, rest: 0.3, work: 'out' },
-    cues: ['太ももを、パッドでしっかり押さえる', 'かかとを、お尻の下へ引き込む', '膝が伸びきる手前まで、ゆっくり戻す'],
+    cues: ['太ももを、パッドでしっかり押さえる', 'かかとを、お尻の下へ引き込む', '膝がほぼ伸びるまで、ゆっくり戻す'],
     mistakes: ['腰が反って、お尻が浮く', '途中までしか曲げない'],
     load: () => import('../moves/leg-curl.ts'),
   },
