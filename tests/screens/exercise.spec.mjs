@@ -356,7 +356,7 @@ test('種目が1つもないときは、選んで始められる', async ({ page
 });
 
 test.describe('幅の違う iPhone と、長い名前', () => {
-  for (const [width, height] of [[360, 640], [375, 667], [430, 932]]) {
+  for (const [width, height] of [[320, 568], [360, 640], [375, 667], [430, 932]]) {
     test(`${width}×${height} で、はみ出さない`, async ({ page, server }) => {
       const long = 'ワンハンドダンベルロウ（ベンチに手をついて）';
       server.tables.gym_exercises = server.tables.gym_exercises.map(e => (e.name === 'ベンチプレス' ? { ...e, name: long, secondary_muscles: ['lats', 'upper_back', 'biceps', 'triceps', 'hamstrings'] } : e));
