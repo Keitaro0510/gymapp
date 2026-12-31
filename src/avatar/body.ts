@@ -262,10 +262,16 @@ ${COMMON}
 ${HEAT_VERTEX}
 ${BEND}
 varying vec3 vN; varying vec3 vP;
+#ifdef SKINNED
+varying float vOpen;   // しわの奥ほど 0
+#endif
 void main() {
   heat();
   vec3 at = position, nor = normal;
   bend(at, nor);
+#ifdef SKINNED
+  vOpen = smoothstep(0.1, 0.65, open);
+#endif
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
   vN = normalMatrix * nor; vP = mv.xyz;
   gl_Position = projectionMatrix * mv;
@@ -275,11 +281,17 @@ const SKIN_FRAGMENT = /* glsl */`
 ${COMMON}
 varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
 varying vec3 vN; varying vec3 vP;
+#ifdef SKINNED
+varying float vOpen;
+#endif
 void main() {
   vec3 n = normalize(vN), v = normalize(-vP);
   float ndv = clamp(dot(n, v), 0.0, 1.0);
   float f = 1.0 - ndv;
   float rim = pow(f, 3.4), wide = pow(f, 1.6);
+#ifdef SKINNED
+  rim *= 0.25 + 0.75 * vOpen; wide *= 0.4 + 0.6 * vOpen;   // しわの奥の縁の光は、まぶしい線になるので弱める
+#endif
   // スタジオの細長い照明が映り込んだような、やわらかい光沢
   vec3 r = reflect(-v, n);
   float boxL = smoothstep(0.42, 0.62, -r.x) * (1.0 - smoothstep(0.70, 0.92, -r.x)) * smoothstep(-0.55, 0.25, r.y);

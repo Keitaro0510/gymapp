@@ -14,6 +14,8 @@ export interface StageOptions {
   /** 1枚描いたあと */
   drawn?(): void;
   resized?(width: number, height: number): void;
+  /** 動き続ける画面（フォーム）で true にすると、遅い端末では、画素の細かさとぼかしを自動で落とす */
+  adapt?: boolean;
   /** WebGL が使えなくなった（途中で失われた・見た目のプログラムが動かない） */
   lost(): void;
 }
@@ -53,6 +55,10 @@ void main() {
   g = 1.0 - exp(-g);
   gl_FragColor = vec4(g, max(g.r, max(g.g, g.b)) * 0.35);
 }`;
+
+/** 描く細かさの段。[画素の比の上限, にじみを描く画面の縮小]。ふつうは最初の段のまま */
+const QUALITY = [[2, 4], [1.5, 5], [1.1, 6]] as const;
+const SLOW = 21; // 1コマがこれより長い（ms）と、かくついて見える（60コマ／秒なら 16.7）
 
 /** GPU がなく、CPU だけで描いている（仮想の機械など）。1コマに何百ミリ秒もかかり、ほかの操作まで止まるので、3D は使わない */
 function isSoftware(gl: WebGL2RenderingContext): boolean {
@@ -102,9 +108,20 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     dirty = true;
     if (!raf && active()) { last = performance.now(); raf = requestAnimationFrame(loop); }
   }
+  let level = 0, tuned = !options.adapt, heavy = 0, times: number[] = [];
+  /** 続けて描いた1コマの時間を集め、遅ければ1段軽くする。軽くしても速くならないとき（電池の節約で、もともと1秒30コマのときなど）は、元に戻して終わる */
+  function tune(ms: number): void {
+    if (tuned || times.push(ms) < 48) return;
+    const usual = times.slice(8).sort((x, y) => x - y)[20]!; // 切りかえた直後の8コマは数えない
+    times = [];
+    if (heavy && usual > heavy * 0.85) { level--; tuned = true; resize(); }
+    else if (usual < SLOW || level === QUALITY.length - 1) tuned = true;
+    else { heavy = usual; level++; resize(); }
+  }
   function loop(now: number): void {
     raf = 0;
     if (!active()) return;
+    if (now - last < 200) tune(now - last);
     const seconds = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
     last = now;
     const forced = dirty; dirty = false;
@@ -133,10 +150,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     const w = container.clientWidth, h = container.clientHeight;
     if (disposed || w < 1 || h < 1) return; // 隠れている間は、大きさを変えない
     size.width = w; size.height = h;
-    const ratio = Math.min(globalThis.devicePixelRatio || 1, 2);
+    const [finest, small] = QUALITY[level]!, ratio = Math.min(globalThis.devicePixelRatio || 1, finest);
     renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    const bw = Math.max(8, Math.round((w * ratio) / 4)), bh = Math.max(8, Math.round((h * ratio) / 4));
+    const bw = Math.max(8, Math.round((w * ratio) / small)), bh = Math.max(8, Math.round((h * ratio) / small));
     for (const t of [heat, a, b]) t.setSize(bw, bh);
     for (const t of [c, d]) t.setSize(Math.max(4, bw >> 2), Math.max(4, bh >> 2));
     options.resized?.(w, h);

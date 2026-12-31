@@ -1,12 +1,22 @@
-// 代表の姿勢を、関節ごとの回転と移動の表にして書き出す（weights.py・build.py が読む）。 node poses.mjs <出力先.json>
+// 代表の姿勢と、腕をいろいろな向きへ動かした姿勢を、関節ごとの回転と移動の表にして書き出す（weights.py・soft.py・build.py が読む）。
+// node poses.mjs <出力先.json>
 import { writeFileSync } from 'node:fs';
 import { restFrame, solve } from '../../src/forms/rig.ts';
 import { BONES, BONE_REST, boneTable, fillBones } from '../../src/avatar/skin.ts';
 import { POSES } from './poses.ts';
 
+/** 腕を上げる角度 e（0 が真下）と、向き a（0 が真横、90 が前、−35 が後ろ）を、まんべんなく。soft.py が、肩の形のお手本を作る */
+function* sweep() {
+  for (const e of [35, 65, 90, 115, 140, 160, 175]) for (const a of [-35, 0, 45, 90, 115]) {
+    if ((a < 0 && e > 100) || (a > 100 && e > 130)) continue;
+    const s = Math.sin(e * Math.PI / 180), k = a * Math.PI / 180;
+    const toward = e < 60 ? [0, 0, 1] : e < 130 ? (a > 60 ? [-0.6, 0.6, 0] : [0, 0.5, 1]) : [-0.4, 0.2, 1];
+    yield [`arm${e}/${a}`, { ...POSES.stand, arms: { upper: [s * Math.cos(k), -Math.cos(e * Math.PI / 180), s * Math.sin(k)], bend: 35, toward, turn: 90 } }];
+  }
+}
 const table = frame => { const t = boneTable(); fillBones(frame, t); return [...t].map(v => Math.round(v * 1e6) / 1e6); };
 const poses = { rest: table(restFrame()) };
-for (const [name, pose] of Object.entries(POSES)) {
+for (const [name, pose] of [...Object.entries(POSES), ...sweep()]) {
   const rig = solve(pose);
   for (const s of ['L', 'R']) if (rig.arm[s].miss > 0.02 || rig.leg[s].miss > 0.02) console.warn(`${name}: 手足が届いていない（${s} 腕 ${rig.arm[s].miss.toFixed(3)} 脚 ${rig.leg[s].miss.toFixed(3)}）`);
   poses[name] = table(rig.frame);

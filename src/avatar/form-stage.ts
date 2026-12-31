@@ -101,7 +101,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   // ---- 描く ----
   const black = new MeshBasicMaterial({ color: 0x000000 });
   const stage: Stage = createStage(container, {
-    lost,
+    lost, adapt: true,
     frame(seconds) {
       tick?.(seconds);
       body.step(seconds, false);
