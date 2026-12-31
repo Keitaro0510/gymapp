@@ -175,7 +175,9 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       body?.dispose();
       for (const t of [heat, a, b, c, d]) t.dispose();
       blurLook.dispose(); glowLook.dispose(); quad.geometry.dispose();
-      renderer.dispose(); renderer.forceContextLoss(); // すぐに手放す（文脈の数には上限がある）
+      renderer.dispose();
+      canvas.width = canvas.height = 1; // iPhone は、文脈を手放しても、描いていた面（1枚 30MB ほど）をしばらく持ち続ける。小さくしてから手放す
+      renderer.forceContextLoss(); // すぐに手放す（文脈の数には上限がある）
       canvas.remove();
     },
   };

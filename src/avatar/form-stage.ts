@@ -62,7 +62,9 @@ export async function createFormStage(container: HTMLElement, options: FormStage
   let told = false;
   const lost = () => { if (!told) { told = true; options.onLost(); } };
   try {
-    return build(container, options, await loadFormParts(), lost);
+    const parts = await loadFormParts();
+    if (!container.isConnected) throw new Error('読んでいる間に閉じた'); // 見えない体を作らない
+    return build(container, options, parts, lost);
   } catch {
     lost();
     return { props: new Group(), setFrame() {}, setLevels() {}, aim() {}, setCamera() {}, onFrame() {}, resize() {}, pause() {}, resume() {}, dispose() {} };

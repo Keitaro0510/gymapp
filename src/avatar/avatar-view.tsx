@@ -58,7 +58,7 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
   const stage = useRef<HTMLDivElement>(null), avatar = useRef<Avatar | null>(null), callouts = useRef<CalloutsHandle>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [live, setLive] = useState(false);     // 3D を見せている
-  const [again, setAgain] = useState(false);   // 途中で失われて、作り直している（1回だけ）
+  const [again, setAgain] = useState(0);       // 途中で失われて、作り直した回数
   const [settled, setSettled] = useState<Side | null>(p.side); // 止まっている向き。回っている間は null
   const flashUntil = useRef(0);
 
@@ -75,7 +75,7 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
   useEffect(() => {
     const box = stage.current;
     if (!box) return;
-    let gone = false, drawn = false, shown = false, made: Avatar | null = null, timer = 0;
+    let gone = false, drawn = false, shownAt = 0, made: Avatar | null = null, timer = 0;
     const visible = watch(box, on => { if (on && !now.current.covered) made?.resume(); else made?.pause(); });
     const end = () => {
       gone = true; clearTimeout(timer); visible.stop();
@@ -83,7 +83,7 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
       setLive(false); setSettled(now.current.side);
     };
     const head = (s: Side) => { if (!gone && s !== asked.current) { asked.current = s; now.current.onSide(s); } };
-    const show = () => { if (gone) return; shown = true; setLive(true); setSettled(now.current.side); };
+    const show = () => { if (gone) return; shownAt = performance.now(); setLive(true); setSettled(now.current.side); };
     const start = async () => {
       const load = import('./avatar.ts');
       load.catch(() => { /* 下の await で受ける */ });
@@ -96,7 +96,8 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
         onTurnStart: () => { if (drawn) setSettled(null); },
         onHead: head,
         onSettle: s => { head(s); if (drawn) setSettled(s); },
-        onLost: () => { if (gone) return; end(); if (shown && !again) setAgain(true); },
+        // iPhone は、裏にいる間に 3D を片付けることがある。何度でも作り直すが、作り直してすぐにまた失われたら、静止画のままにする
+        onLost: () => { if (gone) return; end(); if (shownAt && (!again || performance.now() - shownAt > 5000)) setAgain(again + 1); },
         onMove: () => {
           // 最初の1枚が描けたら、入れ替える（静止画が光っている間は、終わるまで待つ）
           if (!drawn) { drawn = true; timer = window.setTimeout(show, Math.max(0, flashUntil.current - performance.now())); }
