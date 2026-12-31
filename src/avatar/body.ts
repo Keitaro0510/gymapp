@@ -196,6 +196,9 @@ void main() {
 #else
   vA = vec4(0.0, 0.0, 0.0, _wgt.w);
   vId = 0.0;
+#ifdef SKINNED
+  vA.xz = vec2(position.z * 1000.0, _wgt.z);   // 太ももの横（腸脛靱帯）。x=前後の位置（mm） z=その所なら 1
+#endif
 #endif
   vec3 at = position, nor = normal;
   bend(at, nor); warm(at);
@@ -247,6 +250,11 @@ void main() {
   col *= 0.88 + 0.24 * strand;
 #else
   vec3 col = mix(deep * 0.75, mid * 0.60, d1 * d1 * (0.4 + 0.6 * ao));
+#ifdef SKINNED
+  // 太ももの横は、筋肉のない広い面で、暗くのっぺりして見える。縦に、かすかな筋を入れ、まわりの筋肉との明るさの差を小さくする
+  strand = mix(0.5, n1(vA.x * 0.085), 0.5) + (n1(vA.x * 0.26 + 9.0) - 0.5) * 0.5 * (1.0 - smoothstep(0.8, 2.5, fwidth(vA.x)));
+  col = mix(col, mix(deep, mid * 0.92, d1 * d1 * (0.45 + 0.55 * ao)) * (0.72 + 0.56 * strand), vA.z);
+#endif
 #endif
   col += hi * (fr * 0.50 + side * 0.10 + sp * 0.16) * (0.25 + 0.75 * ao);
   col = mix(deep * 0.45, col, 0.18 + 0.82 * ao);
