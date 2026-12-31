@@ -290,7 +290,7 @@ def prep(k, m):
     if FORM and k in ('FJ1418', 'FJ1438', 'FJ1442'):   # おしりと、ももの横の筋肉が、腸脛靱帯の下へ入る縁: 浅い角度ですれ違うと、三角形のあらさでギザギザになるので、手前から急にもぐらせる
         v += grad(Fcore, v) * (4 * smoothstep(.6, 3, at(Fcore, v)) * smoothstep(-70, -100, v[:, 0]))[:, None]
     if FORM: v += swell(v)
-    if FORM and k == 'FJ1419': v += grad(Fskin, v) * (12 * smoothstep(846, 822, v[:, 2]))[:, None]   # 中臀筋の下の先: 立ち姿では大臀筋にかくれる暗い所が、しゃがむと、お尻の外の縁に点のように出る
+    if FORM and k == 'FJ1419': v += grad(Fskin, v) * (12 * smoothstep(846, 822, v[:, 2]))[:, None]   # 中臀筋の下の先: 大臀筋の外の縁のそばに、浮いた切れ端が出ないように
     if FORM and k in ('FJ1433', 'FJ1442', 'FJ1443'):   # ももの前の筋肉の下の端: 膝の皿の上をまわるアーチの線で、丸くもぐらせる
         u = v[:, 2] - np.maximum(404 - ((v[:, 0] + 86) / 30) ** 2 * 10, 394); v += grad(Fskin, v) * (9 * smoothstep(8, -6, u) * (v[:, 1] < -60))[:, None]
     for _ in range(2):
@@ -633,6 +633,7 @@ if FORM:
     k = np.where(hem.query(np.vstack([V, c]))[0] < 45)[0]; b = knit(np.vstack([V, c])[k], a[k], smoothstep(.1, .5, a[k, -2])); near = hem.query(np.vstack([V, c])[k])[0] < 16; k, b = k[near], b[near]; m = k < n
     t = np.argsort(-b[:, :-2], 1)[:, :2]; w = np.take_along_axis(b, t, 1); aom[k[m]] = b[m, -2]; aoc[k[~m] - n] = b[~m, -2]; MEAT[k[m]] = b[m, -1]; R[k[m]], r2[k[m]] = t[m].T; W1[k[m]], W2[k[m]] = w[m].T; KNIT = k[~m] - n, t[~m], w[~m]
     V[on & (np.abs(V[:, 0]) < .01), 0] = .8   # 正中は、左右を少し重ねて、曲げたときに細い線が見えないようにする
+    on = ID == next(q['id'] for q in M if q['k'] == 'FJ1419'); aom[on] = np.maximum(aom[on], .85)   # 中臀筋の、立ち姿では大臀筋にかくれる縁。暗いままだと、しゃがんだり前に倒れたりしたとき、お尻の外の縁に、暗い点になって出てくる
 pack('muscles', V, N, F, R, r2, ID, W1, W2, MEAT, aom, S_, T_, melt)
 V, N = np.asarray(core_d.vertices), finen(core_d, fine_core, 4.0)
 if FORM: N = calm(V, N)
