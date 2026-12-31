@@ -145,7 +145,7 @@ export function chestPress({ from = 126, to = 12, width = 0.56 }: Range & { widt
   const go = norm([-0.1, 0, 1]), axis = cross(Y, go), lean = 20; // lean = 始めに、腕が後ろへ倒れている角度
   // 握りは、肩の 14cm 下（胸の真ん中の、少し下）。これより高いと、前腕を床と平行にそろえたときに、肘が肩の高さへ近づく
   const start: Vec3 = [width / 2, chest[1] - 0.03, chest[2] + 0.03], r = (start[1] - 0.04) / Math.cos(lean * DEG), pivot = add(start, qRot(qAxis(axis, -lean), [0, -r, 0])), at = (deg: number): Vec3 => add(pivot, qRot(qAxis(axis, deg), [0, r, 0]));
-  const arms = (deg: number): ArmReach => ({ grip: at(deg), thumb: scale(axis, -1), elbow: [1, -0.6, -0.8], wrist: 28 }); // 手首を反らして、手のひらの付け根を、握りの真後ろへ
+  const arms = (deg: number): ArmReach => ({ grip: at(deg), thumb: scale(axis, -1), elbow: [1, -0.6, -0.8], wrist: 14 }); // 手首を少し反らして、握りの軸を、前腕の線に近づける
   const turnFor = (bend: number): number => find(-lean - 6, 40, deg => bend - armOf(body, arms(deg)).state.bend), a = turnFor(from), b = turnFor(to);
 
   const hand = add(pivot, [0, r, 0]), out = (y: number): Vec3 => addScaled(add(pivot, [0, y, 0]), axis, 0.1);
