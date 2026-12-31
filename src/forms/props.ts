@@ -206,7 +206,8 @@ export function createProps(): PropsView {
       gear.forEach((g, i) => {
         let item = items[i];
         if (!item || (item.parts !== g.parts && !sameKinds(item.parts, g.parts))) { if (item) clear(item); item = items[i] = build(g.parts, false); }
-        else if (item.parts !== g.parts) {
+        else if (item.parts === g.parts) item.changed = false; // 種目を替えただけで、続けては変わっていない
+        else {
           if (item.loose) place(item.group, g.parts);
           else if (!g.parts.every((p, k) => samePlace(p, item!.parts[k]!))) { clear(item); item = items[i] = { ...build(g.parts, item.changed), changed: true }; }
           item.parts = g.parts;
