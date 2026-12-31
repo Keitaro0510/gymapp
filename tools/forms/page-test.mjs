@@ -162,12 +162,18 @@ await check('動きを減らす設定: 自動では動かず、始めと終わ�
   await button('動かす').click(); await page.waitForTimeout(1200); assert.ok(await at() > 0.1);
 }, { reduced: true });
 
-await check('1コマの時間（390×844、画素2倍。GPU が描き終わるまで）', async ({ page }) => {
-  await page.waitForTimeout(1500);
-  await page.evaluate(() => { window.probe.times = []; window.probe.timing = true; }); await page.waitForTimeout(5000);
-  const t = (await page.evaluate(() => window.probe.times)).sort((a, b) => a - b), pick = q => t[Math.floor(t.length * q)].toFixed(1);
-  assert.ok(t.length > 60);
-  return `真ん中 ${pick(0.5)}ms・遅い方から5% ${pick(0.95)}ms・いちばん遅い ${t.at(-1).toFixed(1)}ms・${t.length}コマ`;
+await check('1コマの時間。全部の種目（390×844、画素2倍。GPU が描き終わるまで）', async ({ page, live }) => {
+  const ids = await page.evaluate(() => import('/src/forms/index.ts').then(m => m.FORM_LIST.map(f => f.id))), rows = [];
+  for (const id of ids) {
+    await page.evaluate(() => window.demo.closeOverlay()); await page.waitForSelector('.form-stage', { state: 'detached' });
+    await page.evaluate(to => import('/src/forms/index.ts').then(m => { m.chooseForm('はかる種目', to); window.demo.openOverlay({ kind: 'form', ex: 'はかる種目' }); }), id);
+    await live(); await page.waitForTimeout(1200);
+    await page.evaluate(() => { window.probe.times = []; window.probe.timing = true; }); await page.waitForTimeout(2500);
+    const t = (await page.evaluate(() => { window.probe.timing = false; return window.probe.times; })).sort((a, b) => a - b), at = q => t[Math.min(t.length - 1, Math.floor(t.length * q))];
+    assert.ok(t.length > 30, `${id}: ${t.length}コマ`);
+    rows.push({ id, half: at(0.5), slow: at(0.95), text: `${id} ${at(0.5).toFixed(1)}ms（遅い方から5% ${at(0.95).toFixed(1)}・いちばん遅い ${at(1).toFixed(1)}）` });
+  }
+  return `重い順に ${rows.sort((a, b) => b.half - a.half).slice(0, 6).map(r => r.text).join('、')}`;
 });
 
 await tools.close();

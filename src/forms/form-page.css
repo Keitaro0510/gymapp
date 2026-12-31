@@ -8,7 +8,7 @@
   .form-stage > * { position: relative; }
   /* 体のうしろの光。力を出すときに、少し明るくなる */
   .form-light { position: absolute; inset: 4% 0 0; pointer-events: none; opacity: .65; will-change: opacity; background: radial-gradient(64% 46% at 50% 50%, rgb(58 136 255 / .6), transparent); }
-  .form-canvas { position: absolute; inset: 0; opacity: 0; mask-image: linear-gradient(#000 86%, transparent); -webkit-mask-image: linear-gradient(#000 86%, transparent); }
+  .form-canvas { --fade: linear-gradient(transparent calc(var(--head, 0px) - 20px), #000 calc(var(--head, 0px) + 14px), #000 86%, transparent); position: absolute; inset: 0; opacity: 0; mask-image: var(--fade); -webkit-mask-image: var(--fade); }
   .live .form-canvas { opacity: 1; transition: opacity .5s; }
 
   .form-head { flex: none; pointer-events: none; padding: calc(12px + var(--safe-t)) 20px 0 56px; }
@@ -21,7 +21,7 @@
   .form-head .part i i { position: absolute; inset: -8px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 120 60 / .95), transparent); opacity: .4; will-change: opacity; }
   .form-head .part small { font-size: 13px; font-weight: 400; color: var(--color-mist); }
 
-  .form-room { flex: 1; min-height: 0; margin: 4px 0 6px; pointer-events: none; }
+  .form-room { flex: 1; min-height: 0; margin: 10px 0 6px; pointer-events: none; }
   /* 3D が来るまでの、静止画の体。薄く、息をするように */
   .form-still { position: absolute; inset: 0; transition: opacity .28s, visibility 0s .3s; }
   .form-still > div { height: 100%; animation: form-wait 2.2s ease-in-out infinite alternate; }

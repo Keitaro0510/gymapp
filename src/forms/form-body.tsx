@@ -126,7 +126,7 @@ export function FormBody({ ex, info, near, covered, onRep }: FormBodyProps): JSX
       <header className="form-head">
         <Title ex={ex} />
         {near && <p className="near">近い動き　{info.label}</p>}
-        <p className="part"><i><i ref={dot} /></i>{MUSCLE_LABEL[info.primary]}{info.secondary.length > 0 && <small>補助　{info.secondary.map(m => MUSCLE_LABEL[m]).join('・')}</small>}</p>
+        <p className="part"><i><i ref={dot} /></i>{MUSCLE_LABEL[info.primary]}{info.secondary.length > 0 && <small>補助　{info.secondary.slice(0, 2).map(m => MUSCLE_LABEL[m]).join('・')}{info.secondary.length > 2 && ' ほか'}</small>}</p>
       </header>
       <div ref={room} className="form-room" role="img" aria-label={`${info.label}の動き。${words}`}>
         <div className="form-still"><div><StillBody side={sideFor([info.primary])} levels={lit(info.primary, info.secondary)} /></div></div>

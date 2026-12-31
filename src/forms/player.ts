@@ -40,6 +40,7 @@ export async function createPlayer(box: HTMLElement, { info, at }: Move, o: Play
   /** 体が room に収まるカメラ。canvas が room より広い分だけ離れて、狙いをずらす */
   function fit(): FormCamera {
     const h = box.clientHeight || 1, room = o.room.clientHeight || h, spot = frameMove(at, info.view, box.clientWidth / room || 1);
+    box.style.setProperty('--head', `${o.room.offsetTop}px`); // 高いマシンの柱は、題のうしろで消える（form-page.css）
     const distance = spot.distance * h / room, metersPerPx = 2 * distance * Math.tan(10 * DEG) / h, [x, y, z] = spot.target;
     return { ...spot, distance, target: [x, y - (h / 2 - o.room.offsetTop - room / 2) * metersPerPx, z] };
   }
