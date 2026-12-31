@@ -4,7 +4,7 @@
 import type { Quat, Vec3 } from './skeleton.ts';
 import { add, addScaled, cross, dist, flip, len, lerp, norm, qAxis, qFlip, qFrame, qMul, qRot, scale, sub, DEG, IDENTITY } from './math.ts';
 
-/** 見た目。steel = 明るい金属（握る所）、dark = 暗い金属（枠・重り）、plate = 半透明の丸い重り、pad = クッション、cable = 細いひも */
+/** 見た目。steel = 明るい金属（握る所）、dark = 暗い金属（枠・重り）、plate = 丸い重り（体の手前に重なった所だけ、透けて輪だけになる）、pad = クッション、cable = 細いひも */
 export type Look = 'steel' | 'dark' | 'plate' | 'pad' | 'cable';
 
 interface PartBase {
@@ -303,7 +303,7 @@ export function cableTower(pulley: Vec3, back: Vec3 = [0, 0, 1], height = 2.25):
 }
 /** 滑車の輪（みぞの付いた円板） */
 const wheel = (y: number, z = 0): Rod[] => [rod([-0.006, y, z], [0.006, y, z], 0.042, 'dark', { ghost: true }), ...mirrorParts([rod([0.006, y, z], [0.012, y, z], 0.05, 'dark', { ghost: true })]) as Rod[], rod([-0.02, y, z], [0.02, y, z], 0.012, 'steel', { ghost: true })];
-/** ラットプルダウンのマシン: 座面（heightは上の面）・太ももを押さえるパッド（thigh = パッドの下の面の高さと前後の位置）・上の滑車・重りの束。持ち上がる重りは weight(stack, 高さ) で足す */
+/** ラットプルダウンのマシン: 座面（seat = 上の面の高さ）・太ももを押さえるパッド（thigh = パッドの下の面の高さと、前後の位置）・上の滑車（pulley）・重りの束。持ち上がる重りは weight(stack, 高さ) で足す */
 export function latMachine(opt: { seat: number; thigh: { y: number; z: number }; pulley: Vec3; column?: number }): Gear & { seat: Surface; stack: Vec3 } {
   const col = opt.column ?? opt.thigh.z + 0.42, [, py, pz] = opt.pulley, r = 0.055, ty = opt.thigh.y + r, top = py + 0.12, behind: Vec3 = [0, 0, col + 0.17];
   return {
