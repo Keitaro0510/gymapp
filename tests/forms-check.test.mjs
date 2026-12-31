@@ -6,7 +6,7 @@ import { checkMove } from '../src/forms/check.ts';
 import { barbell, bench, cable, cableBar, dumbbell, footPlate, mirrored, pullUpBar, rope, step } from '../src/forms/gear.ts';
 import { loadMove } from '../src/forms/index.ts';
 import { add, addScaled, norm, sub } from '../src/forms/math.ts';
-import { aim, armsDown, dumbbells, feet, fromHands, hold, lieOn, lieOnFloor, mix, reachTo, sitOn, stand, torso, touchAt, SPOT } from '../src/forms/motion.ts';
+import { aim, armsDown, dumbbells, feet, fromHands, hold, kneel, lieOn, lieOnFloor, mix, reachTo, sitOn, stand, torso, touchAt, SPOT } from '../src/forms/motion.ts';
 
 const TEMPO = { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' };
 const say = (at, tempo = TEMPO) => checkMove({ info: { tempo }, at });
@@ -50,6 +50,12 @@ quiet('懸垂の棒にぶら下がって、膝を上げる（足も touch もな
   const arms = hold([0, 2.2, 0], { width: 0.62, elbow: [0.5, -1, 0] }), body = fromHands(arms, [0, -1, 0], { lean: 4 }, 12);
   return u => ({ ...body, arms, legs: { thigh: aim(mix(5, 85, u)), bend: mix(15, 80, u) }, gear: [pullUpBar(2.2)] });
 })());
+/** 四つんばい（床は硬いので、手のひらを 2cm 浮かせて置く）。hands・knees = 途中で前へずれる長さ */
+const crawl = ({ hands = 0, knees = 0 } = {}) => u => {
+  const body = kneel({ hip: mix(0, 8, u), lean: 86, spine: 10, z: -0.2 + knees * u });
+  return { ...body, arms: { ...touchAt([0.2, 0, 0.4 + hands * u], [0, -1, 0], [-1, 0, 0.3], [1, 0, -0.6]), r: 0.02 }, touch: [{ part: 'knee', gear: '床' }, { part: 'hand', gear: '床' }] };
+};
+quiet('四つんばいで、体を前後に動かす', crawl());
 quiet('45度の板を、足で押す（足は、動く板と一緒に動く）', (() => {
   const seat = bench({ back: 45, tilt: 0 }), body = sitOn(seat), up = norm([0, 1, -1]), toe = norm([0, 1, 1]), from = [0.16, 0.86, 0.62];
   return u => { const sole = addScaled(from, up, mix(-0.12, 0, u)); return { ...body, arms: armsDown({ out: 30, bend: 30 }), legs: { sole, up, toe, out: 8, moving: true }, touch: [{ part: 'back', gear: seat.name }, { part: 'hips', gear: seat.name }], gear: [seat, footPlate([0, sole[1], sole[2]], up, toe)] }; };
@@ -109,6 +115,8 @@ finds('寝ているのに、touch がない', press({ touch: [] }), '「ベン�
 finds('touch の名前を間違えた', press({ touch: [...PRESS_TOUCH.slice(1), { part: 'hips', gear: 'ベンチ台' }] }), 'touch に書いた「ベンチ台」という器具が、この動きにない（器具: ベンチ・バーベル）');
 finds('お尻がベンチから浮く', press({ scene: u => ({ legs: feet({ width: 0.56, z: 0.4, out: 22 }), hips: add(lying.hips, [0, 0.05 * u, 0]), lean: lying.lean - 7 * u }) }), /^お尻が、触れているはずのベンチから [345]\.?\d?cm 離れている（2\.5cmまで。/);
 finds('背もたれには触れているが、お尻が座面から浮いている', u => { const seat = bench({ back: 82, tilt: 0 }), body = sitOn(seat); return { ...body, hips: addScaled(body.hips, norm(seat.back.along), mix(0, 0.08, u)), arms: armsDown({ out: 25, bend: 40 }), legs: { thigh: aim(88), bend: 80 }, touch: [{ part: 'hips', gear: seat.name }, { part: 'back', gear: seat.name }], gear: [seat] }; }, /^お尻が、触れているはずのベンチから [345](\.\d)?cm 離れている（2\.5cmまで。/);
+finds('床についた手がすべる', crawl({ hands: 0.05 }), /^左右の手が、床の上で 5cm すべる（2cmまで。u=0\.\d+〜1。最大は u=1）$/);
+finds('床についた膝がすべる', crawl({ knees: 0.05 }), /^左右の膝が、床の上で 5cm すべる（2cmまで。/);
 finds('床にあおむけなのに、支えが書かれていない', () => ({ ...lieOnFloor(), arms: { upper: [0.6, 0, 1], bend: 20, toward: [0, 1, 0], turn: 0 }, legs: { thigh: aim(90), bend: 10 } }), '体があおむけに倒れているのに、touch');
 finds('宙に浮いている', () => ({ hips: [0, 1.2, 0], legs: { thigh: [0, -1, 0], bend: 20 }, arms: armsDown() }), '体を支えるものがない');
 finds('重いバーを、体から遠くに持つ', () => { const bar = [0, 1.3, 0.5]; return { ...STILL, arms: hold(bar, { width: 0.5, elbow: [1, -1, 0] }), gear: [barbell(bar)] }; }, /^重心が、足の裏から前へ \d+(\.\d)?cm 外れていて、立っていられない（器具は 65kg として）（ずっと）$/);
