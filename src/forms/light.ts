@@ -6,7 +6,7 @@ import type { Vec3 } from './skeleton.ts';
 
 export type Spot = 'collar' | 'chestUpper' | 'chestLower' | 'trapUpper' | 'trapMiddle' | 'absLower' | 'absUpper' | 'brachioradialis' | 'deltSide' | 'gluteMax' | 'hamBack';
 export interface Aim {
-  /** 左・右それぞれの、強さの倍率（省くと 1）。片手・片脚の種目で、休んでいる側を弱める */
+  /** 左・右それぞれの、強さの倍率（省くと 1）。片手・片脚の種目で、休んでいる側を弱める。見えにくい補助を、両側とも少し強める */
   sides?: readonly [left: number, right: number];
   /** 部位の中の、よく働く所（省くと、部位の全体） */
   spot?: Spot;
