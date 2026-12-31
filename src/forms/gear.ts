@@ -222,7 +222,9 @@ export function bench(opt: BenchOptions = {}): Bench {
   const fw: Vec3 = [0, Math.sin(tilt * DEG), Math.cos(tilt * DEG)], ns: Vec3 = [0, Math.cos(tilt * DEG), -Math.sin(tilt * DEG)];
   return {
     ...gear(name, once(key, () => {
-      const parts = [...cushion(addScaled(hinge, up, length / 2 + 0.03), w, length, qAxis([1, 0, 0], back)), ...cushion(addScaled(hinge, fw, depth / 2 + 0.02), w + 0.04, depth, qAxis([1, 0, 0], -tilt))];
+      // 寝かせたベンチでは、お尻が角のすぐ上に来る。合わせ目のすき間の上に座らないように、座面を後ろへのばし、背もたれは少し上から始める
+      const low = back < 60 && !opt.bare, seatFrom = low ? -0.045 : 0.02, seatTo = depth + 0.02, backFrom = low ? 0.055 : 0.03;
+      const parts = [...cushion(addScaled(hinge, up, length / 2 + backFrom), w, length, qAxis([1, 0, 0], back)), ...cushion(addScaled(hinge, fw, (seatFrom + seatTo) / 2), w + 0.04, seatTo - seatFrom, qAxis([1, 0, 0], -tilt))];
       if (opt.bare) return parts;
       const knee: Vec3 = [0, height - PAD - 0.06, z + 0.06], rest = addScaled(addScaled(hinge, up, length * 0.52), nb, -PAD - BOARD - 0.03), rear: Vec3 = [0, 0.03, Math.min(rest[2], hinge[2] - 0.35)], front: Vec3 = [0, 0.03, z + 0.2];
       return [...parts, strut(front, [0, 0.03, rear[2] - 0.02], 0.06, {}), strut([0, 0.03, z + 0.12], knee, 0.06, {}), strut(knee, addScaled(addScaled(hinge, up, 0.06), nb, -PAD - 0.04), 0.05, {}), strut(rear, rest, 0.05, {}), strut(addScaled(rest, up, -0.26), addScaled(rest, up, 0.2), 0.045, {}), foot(front[2], 0.36), foot(rear[2], 0.52)];
