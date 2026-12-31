@@ -47,6 +47,10 @@
 - https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-4 … 指導者の資格試験の教材。座って背中を付け、足首をパッドに乗せ、膝をマシンの軸に合わせる。パッドを座面の下まで巻き込み、戻すときは膝を固めない。間違いは、お尻と腰が浮く
 - https://pmc.ncbi.nlm.nih.gov/articles/PMC7969179/ … 座る形とうつ伏せの形を12週間くらべた大学の研究。座る形（股関節の曲げ 90度）のほうが、うつ伏せ（30度）より、もも裏の筋肉が大きくなった（+14% と +9%）。膝は 0〜90度。ここでは座る形にした
 
+### ヒップスラスト
+- https://us.humankinetics.com/blogs/excerpt/barbell-glute-hip-thrust … 台の高さは 30〜40cm。背中の真ん中を台に、足は腰幅、バーはパッドを巻いて骨盤の上に乗せる。かかとで押し、体が床と平行になるまで上げる。あごを引き、お尻をしめる
+- https://bretcontreras.com/how-to-hip-thrust/ … 肩甲骨の下の端を台に当てて支点にし、すべらせない。バーは足の付け根のしわの上。足は、上げきった所ですねが床に垂直になる所に置く。腰を反らさない
+
 ## 肩
 
 ### ダンベルサイドレイズ

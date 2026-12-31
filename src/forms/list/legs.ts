@@ -45,6 +45,13 @@ export const LEGS: readonly FormSource[] = [
     load: () => import('../moves/leg-curl.ts'),
   },
   {
+    id: 'hip-thrust', label: 'ヒップスラスト', aliases: ['バーベルヒップスラスト', 'ヒップスラスト（バーベル）', 'バーベルヒップスラスト（ベンチ）'],
+    view: { yaw: 115, pitch: 4, zoom: 1 }, tempo: { out: 1.3, hold: 0.6, back: 2, rest: 0.4, work: 'out' },
+    cues: ['肩から膝が、一直線になるまで上げる', 'あごを引いたまま、お尻をしめる', 'かかとで床を押す'],
+    mistakes: ['上で腰を反らす', 'つま先で押して、すねが傾く'],
+    load: () => import('../moves/hip-thrust.ts'),
+  },
+  {
     id: 'deadlift', label: 'デッドリフト', aliases: ['バーベルデッドリフト', 'コンベンショナルデッドリフト', '床引きデッドリフト'],
     view: { yaw: 115, pitch: 10, zoom: 0.92 }, tempo: { out: 1.6, hold: 0.5, back: 1.8, rest: 0.8, work: 'out' },
     cues: ['バーを、すねに近づけて構える', '足で床を押して、引き始める', '背中は平らなまま、体に沿わせる'],
