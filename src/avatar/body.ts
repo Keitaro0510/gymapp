@@ -64,7 +64,7 @@ function mirror(g: BufferGeometry, scale: Vector3, offset: Vector3): BufferGeome
         let x = a.getX(i), y = a.getY(i), z = a.getZ(i);
         if (name === 'position') {
           x = x * scale.x + offset.x; y = y * scale.y + offset.y; z = z * scale.z + offset.z;
-          if (x > -0.00012 && x < 0.0005) x = 0; // 真ん中の継ぎ目をぴったり合わせる（フォームの体の大臀筋だけは、0.8mm ずつ重ねてある）
+          if (x > -0.00012 && x < 0.0007) x = 0; // 真ん中の継ぎ目をぴったり合わせる（フォームの体の大臀筋だけは、0.8mm ずつ重ねてある）
         }
         const j = i * 3, k = (i + n) * 3;
         o[j] = x; o[j + 1] = y; o[j + 2] = z;

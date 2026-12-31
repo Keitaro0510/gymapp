@@ -291,8 +291,8 @@ def prep(k, m):
         v += grad(Fcore, v) * (4 * smoothstep(.6, 3, at(Fcore, v)) * smoothstep(-70, -100, v[:, 0]))[:, None]
     if FORM: v += swell(v)
     if FORM and k == 'FJ1419': v += grad(Fskin, v) * (12 * smoothstep(846, 822, v[:, 2]))[:, None]   # 中臀筋の下の先: 立ち姿では大臀筋にかくれる暗い所が、しゃがむと、お尻の外の縁に点のように出る
-    if FORM and k in ('FJ1433', 'FJ1442'):   # 膝の皿にかかる所: 角がとがらないように、丸くもぐらせる
-        v += grad(Fskin, v) * (7 * smoothstep(-3, 5, v[:, 2] - 368 + ((v[:, 0] + 86) / 21) ** 2 * 10) * (v[:, 2] < 392))[:, None]
+    if FORM and k in ('FJ1433', 'FJ1442', 'FJ1443'):   # ももの前の筋肉の下の端: 膝の皿の上をまわるアーチの線で、丸くもぐらせる
+        u = v[:, 2] - np.maximum(404 - ((v[:, 0] + 86) / 30) ** 2 * 10, 394); v += grad(Fskin, v) * (9 * smoothstep(8, -6, u) * (v[:, 1] < -60))[:, None]
     for _ in range(2):
         s = at(Fskin, v); bad = s < 2.4
         if bad.any(): v[bad] += grad(Fskin, v[bad]) * (2.4 - s[bad])[:, None]
