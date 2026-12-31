@@ -24,6 +24,10 @@
 - https://www.acefitness.org/resources/everyone/exercise-library/335/standing-row/ … 足は腰幅で、膝を軽く曲げ、背中はまっすぐ。親指を上にして手のひらを向かい合わせ、肘を脇の近くに保って引き、手がおなかの前に来たら止めて、ゆっくり戻す
 - https://www.backfitpro.com/medical-scientific-articles/2009/%5B80%5DFenwick,C.M.J.%282009%29Comparison-of-different-rowing-exercises%5BJ.Strength-and-Cond.%5D.pdf … ロウを比べた研究。ケーブルが、引く手の高さで床とほぼ平行になるように置く。背骨は自然なまま、胴をひねらず、まっすぐ胴へ引く
 
+### 懸垂
+- https://www.acefitness.org/resources/everyone/exercise-library/191/pull-ups/ … 手のひらを前へ向け、親指も回して握る。脚を後ろで組み、お腹を締める。肩を下げてから、肘を体の横に沿って真下へ引き下ろす。あごが棒の高さに来るまで。体は振らず、腕が伸びきるまで戻る
+- https://www.nasm.org/resource-center/exercise-library/pull-up … 手は肩幅より少し広く。先に肩甲骨を下げ、寄せながら肘を下へ。あごが棒を越えるまで。間違いは、反動を使う・途中までしか動かない
+
 ## 脚
 
 ### バーベルスクワット

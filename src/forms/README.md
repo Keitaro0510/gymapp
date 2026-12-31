@@ -565,7 +565,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | ラットプルダウン | `lat-pulldown` | **見本** A | out・145/10 | `sitAt(latMachine(…).seat, { lean: -7 → -9 })` | `hold` 0.66・`latBar`・`cable`・`weight` | 後ろへ倒れて引かない。肘は体の横へ |
 | シーテッドロウ | `seated-row` | A3（上の例） | out・112/10 | `rowSeat({ knee: 25 })` ＋ `sitAt(…, { lean: 6 → 1, spine: 0 → -7 })` | `hold` 0.13・`closeGrip`・`cableStation`。引いた所は `torso(…).at([0, 1.15, 0.185], 'spine2')`。取っ手は、ケーブルと前腕の間の向きに傾ける（`aim(90 - 12 → 5)`） | 膝は軽く曲げたまま。胴の前後は小さく。肩甲骨が先に寄る。へその少し上へ、ほぼ水平に引く |
 | スタンディングケーブルロウ | `standing-cable-row` | A3 | out・118/8 | `stand({ width: 0.3, out: 10, bend: 22, … })` を1回だけ解き、`lean: 4 → 1`・`spine: -1 → -6` だけを変える（お尻と脚は動かない） | 〃・`cableStation([0, 1.15, 1.2], …)`。引いた所は `torso(…).at([0, 1.11, 0.185], 'spine2')` | 胴を後ろへ倒して引かない。引いた所で、前腕とケーブルが1本の線 |
-| 懸垂 | `pull-up` | E（上の例） | out・150/3 | `fromHands` → `shouldersAt` | `hold` 0.62・`pullUpBar` | あごが棒の上まで。棒は顔の前を通る。脚を振らない |
+| 懸垂 | `pull-up` | E（上の例） | out・150/3 | `fromHands` → `shouldersAt`（`lean: -2 → -8, spine: -1 → -11`）。足首は後ろで組む（`{ L, R }` で膝の曲げを 88 と 73 に分け、`toward` を内へ） | `hold` 0.63・`pullUpBar`。`thumb: [-1, 0.13 → -0.2 → 0, 0]` で、棒を手のひらに斜めに渡す（前腕の傾きの半分。手首が横へ折れない） | あごが棒の上まで。棒は顔の前を通る。脚を振らない |
 | ベントオーバーロウ | `bent-over-row` | A2（上の例） | out・62/11 | `stand({ bend: 24, lean: 55 })` | `hold` 0.54・`barbell` | 胴の角度を変えない。へその上へ。肘は後ろへ |
 | ワンハンドダンベルロウ | `one-arm-dumbbell-row` | G2（上の例） | out・65/14 | `{ L, R }` | `bench`・`dumbbell` | 背中は床と平行で、ひねらない。手はまっすぐ上でなく、腰の横へ |
 | デッドリフト | `deadlift` | **見本** D | out・115/10 | `fromHands(腕, [0, 1, …])` | `hold` 0.52・`barbell`（床の高さ `PLATE_R`） | バーは、すねと太もものすぐ前をまっすぐ |
