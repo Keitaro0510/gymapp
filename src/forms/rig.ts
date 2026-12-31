@@ -295,12 +295,13 @@ function solveArm(chest: Joint, goal: Arm, blades: Blades): { side: Pick<Side, '
     };
     const lo = reachOf(ARM, MAX_BEND), hi = MAX_STRETCH * ARM.full;
     placeShoulder([0, -1, 0]);
-    let f = norm(sub(goal.grip, S)); // 前腕の向きの、最初の見当
-    placeShoulder(f);
+    // 前腕の向き f と、上腕の向き u（肩の位置が決まる）。はじめの見当は、どちらも手の方
+    let f = norm(sub(goal.grip, S)), u = f, f0: Vec3 = f, u0: Vec3 = f, df0: Vec3 = [0, 0, 0], du0 = df0;
     armQ = IDENTITY; handQ = IDENTITY; bend = 0;
-    // 手の向き → 手首の位置 → 肘 → 前腕の向き → 手の向き … と、肩の動きを、くり返して合わせる。
-    // 最後に肘を解き直すので、手はいつも行き先にぴったり来る
-    for (let i = 0; i < 14; i++) {
+    // 手の向き → 手首の位置 → 肘 → 前腕の向き → 手の向き … と、肩の動きを、くり返して合わせる。肘は毎回解くので、手はいつも行き先にぴったり来る。
+    // 手首を反らすと行ったり来たりし、真上に伸ばすとゆっくりしか近づかないので、直前の2回の進み方から、行き着く所を見積もって進む
+    for (let i = 0; i < 12; i++) {
+      placeShoulder(u);
       handQ = handFor(f);
       const wrist = sub(goal.grip, qRot(handQ, off));
       const to = sub(wrist, S), d = len(to), dir = norm(to);
@@ -309,9 +310,10 @@ function solveArm(chest: Joint, goal: Arm, blades: Blades): { side: Pick<Side, '
       const w = add(ARM.a, lower(ARM, bend));
       const pole = across(goal.elbow, dir) ?? anyAcross(dir);
       armQ = qFrame(w, ARM.flex, dir, cross(pole, dir));
-      const upper = qRot(armQ, ARM.a), fore = qRot(armQ, lower(ARM, bend));
-      f = norm(fore);
-      if (i < 13) placeShoulder(norm(upper));
+      const f1 = norm(qRot(armQ, lower(ARM, bend))), u1 = norm(qRot(armQ, ARM.a)), df = sub(f1, f), du = sub(u1, u), ddf = sub(df, df0), ddu = sub(du, du0);
+      const k = i ? clamp((dot(df, ddf) + dot(du, ddu)) / (dot(ddf, ddf) + dot(ddu, ddu) || 1), -1, 0.9) : 0;
+      f = norm(addScaled(f1, sub(f1, f0), -k)); u = norm(addScaled(u1, sub(u1, u0), -k));
+      f0 = f1; u0 = u1; df0 = df; du0 = du;
     }
   } else {
     const upper = norm(goal.upper);
