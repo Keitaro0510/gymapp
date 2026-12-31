@@ -69,11 +69,11 @@ function Points({ info, on }: { info: FormInfo; on: CueNo }) {
   </>;
 }
 
-/** 自分のメモ。書きかえるのは種目のページ（onEdit で行く） */
+/** やり方のメモ（種目のページにあるものと同じ）。書きかえるのは種目のページ（onEdit で行く） */
 function Memo({ notes, onEdit }: { notes: string; onEdit(): void }) {
   return (
     <button type="button" className="form-memo" onClick={onEdit}>
-      <span className="flex items-center gap-1 text-13 text-mist">自分のメモ<Icon name="edit" size={15} /></span>
+      <span className="flex items-center gap-1 text-13 text-mist">やり方のメモ<Icon name="edit" size={15} /></span>
       <span className={notes ? 'whitespace-pre-wrap' : 'text-ice'}>{notes || 'メモを書く'}</span>
     </button>
   );

@@ -63,14 +63,14 @@ test('使う部位・コツ・間違いが、待たずに読める。体を回�
   expect((await page.locator('.form-stage').boundingBox()).y).toBe(stage.y); // 読んでいる間も、体は見えている
 });
 
-test('自分のメモと動画。メモは種目のページで書き、もどれる。行き来しても画面が積み重ならない', async ({ page, server }) => {
+test('やり方のメモと動画。メモは種目のページで書き、もどれる。行き来しても画面が積み重ならない', async ({ page, server }) => {
   Object.assign(server.tables.gym_exercises.find(e => e.name === SQUAT), { notes: '足幅は肩幅より少し広く。\nベルトは4つ目の穴。', video_url: 'https://example.com/squat' });
   await open(page);
   await openForm(page, SQUAT);
   await expect(form(page).getByRole('link', { name: '動画を開く' })).toHaveAttribute('href', 'https://example.com/squat');
   await expect(form(page).getByRole('link', { name: 'YouTube で検索' })).toHaveAttribute('href', /youtube\.com\/results\?search_query=%E3%83%90/);
   for (const link of await form(page).getByRole('link').all()) await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-  await form(page).getByRole('button', { name: /ベルトは4つ目の穴/ }).click();
+  await form(page).getByRole('button', { name: /^やり方のメモ.*ベルトは4つ目の穴/s }).click(); // 種目のページと、同じ名前
   await expect(page.getByLabel('やり方のメモ')).toHaveValue(/足幅は肩幅/);
   await button(page, `${SQUAT}のフォームを見る`).click(); // すぐ下のフォームへ、もどる
   await expect(page.getByLabel('やり方のメモ')).toHaveCount(0);
