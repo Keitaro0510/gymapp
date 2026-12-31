@@ -99,13 +99,13 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   const pan = new Vector2(), panNow = new Vector2(), panTo = new Vector2(), reach = new Box3(), corner = new Vector3();
   /** ずらしを、体が画面から消えない所まで（体の箱が、画面の真ん中にかかる所まで）にする。part は、そのうちのどれだけを許すか */
   function keepIn(p: Vector2, part: number): Vector2 {
-    if (reach.isEmpty()) return p.set(0, 0); // まだ体の形を受け取っていない
-    const y = now.yaw * RAD, t = now.pitch * RAD, unit = part / (2 * now.distance * zoom * Math.tan((stage.camera.fov / 2) * RAD));
+    if (!part) return p.set(0, 0);
+    const { fov, matrixWorldInverse } = stage.camera, unit = part / (2 * zoom * Math.tan((fov / 2) * RAD));
     let left = 0, right = 0, top = 0, low = 0;
     for (let i = 0; i < 8; i++) {
-      corner.set((i & 1 ? reach.max : reach.min).x, (i & 2 ? reach.max : reach.min).y, (i & 4 ? reach.max : reach.min).z).sub(now.target);
-      const x = corner.x * Math.cos(y) - corner.z * Math.sin(y), h = corner.y * Math.cos(t) - (corner.x * Math.sin(y) + corner.z * Math.cos(y)) * Math.sin(t);
-      left = Math.min(left, x); right = Math.max(right, x); low = Math.min(low, h); top = Math.max(top, h);
+      corner.set((i & 1 ? reach.max : reach.min).x, (i & 2 ? reach.max : reach.min).y, (i & 4 ? reach.max : reach.min).z).applyMatrix4(matrixWorldInverse); // カメラから見た場所
+      const x = -corner.x / corner.z, y = -corner.y / corner.z;
+      left = Math.min(left, x); right = Math.max(right, x); low = Math.min(low, y); top = Math.max(top, y);
     }
     return p.set(clamp(p.x, -right * unit, -left * unit), clamp(p.y, low * unit, top * unit));
   }
