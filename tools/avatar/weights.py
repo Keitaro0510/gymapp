@@ -60,7 +60,7 @@ def blend(t, j, w):
     """骨の回転を重みで混ぜた向き（src/avatar/skin.ts の bend の turn。j は重みの大きい順）へ、点を回す関数と、戻す関数"""
     o = t[j, :4]; o = (o * (w * np.where((o * o[:, :1]).sum(2) < 0, -1, 1))[..., None]).sum(1); o /= np.linalg.norm(o, axis=1, keepdims=True)
     return [lambda v, q=q: v + 2 * np.cross(q[:, :3], np.cross(q[:, :3], v) + q[:, 3:] * v) for q in (o, o * [-1, -1, -1, 1])]
-GAP = 0.010   # 曲げた股と膝で、皮ふを筋肉へ寄せる近さ（m）。体のほかの所と同じくらい
+GAP = {'thighR': .014, 'shinR': .010}   # 曲げた股と膝で、皮ふを筋肉へ寄せる近さ（m）。体のほかの所と同じくらい。股は、座ると座面に触れる所なので、少し厚めに残す（10mm まで寄せると、お尻が座面から 1cm 浮く）
 FOLDED = 'squat hinge lunge split press crunch curlLeg thrust'.split()   # そのお手本を作る姿勢
 def bent(t, V, j, w, fix=None):
     """表 t で曲げた点（W の m）。V は元の座標（mm）、fix は _FIX"""
@@ -270,7 +270,7 @@ class Weights:
             tree = cKDTree(np.vstack(q)); g = bent(t, V, j, w)
             for b, m in zone.items():
                 if t[self.ix[b], 7] < .3: continue
-                on = np.where(m > 0)[0]; k = m[on, None]; hold_ = .3 * (1 - k) ** 3 / (k + .02); gap = np.clip(tree.query(g[on])[0], .7 * GAP * m[on], GAP); x = g.copy()   # 範囲の端へ向かって、もとの場所へ引きもどす力を強める（段ができないように）
+                on = np.where(m > 0)[0]; k = m[on, None]; hold_ = .3 * (1 - k) ** 3 / (k + .02); gap = np.clip(tree.query(g[on])[0], .7 * GAP[b] * m[on], GAP[b]); x = g.copy()   # 範囲の端へ向かって、もとの場所へ引きもどす力を強める（段ができないように）
                 for r in range(400):   # 縮めてから、角をならす（しわが残ると、輪郭の光がぎざぎざになる）
                     u = x[on]; u = u + ([.5, -.53][r % 2] * k if r >= 300 else .5) * (link[on] @ x - u)
                     if r < 300: u += (g[on] - u) * np.minimum(1, hold_)

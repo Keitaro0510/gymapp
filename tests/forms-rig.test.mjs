@@ -144,7 +144,7 @@ test('立つと足の裏が床に、寝る・座ると背中とお尻が台に�
   const floor = { name: '床', parts: [{ shape: 'box', at: [0, -0.5, 0], size: [4, 1, 4], look: 'dark' }] };
   touches(lieOnFloor(), floor, ['back'], '床に寝た背中'); touches(lieOnFloor(), floor, ['hips'], '床に寝たお尻');
   touches(lieOn({ ...FLOOR, along: [0, 0, 1] }, { down: true }), floor, ['back', 'waist'], 'うつ伏せの胸と腹');
-  for (const lean of [0, 30]) touches(sitAt(bench().seat, { lean }), bench(), ['hips'], `座ったお尻（胴 ${lean}度）`, 1); // この置き方では、本物の皮ふも 0.5〜0.8cm 浮いている
+  for (const lean of [0, 30]) touches(sitAt(bench().seat, { lean }), bench(), ['hips'], `座ったお尻（胴 ${lean}度）`, 1); // この置き方では、本物の皮ふは 1.0〜1.2cm 浮いている（球には、股の皮ふを筋肉へ寄せる補正が入っていない。種目ごとの本物の皮ふは、avatar-skin.test.mjs で見る）
 });
 
 test('首は、1つの数でも、付け根と頭の付け根に分けても書ける。分けると、前を向いたまま頭を後ろへ引ける', () => {

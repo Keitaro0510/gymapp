@@ -6,6 +6,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { BONES, BONE_REST, FIX, GRAD, boneTable, fillBones, mirrorBone } from '../src/avatar/skin.ts';
 import { FORM_LIST, loadMove } from '../src/forms/index.ts';
 import { poseAt } from '../src/forms/motion.ts';
+import { distanceTo, placed } from '../src/forms/gear.ts';
+import { IDENTITY, qInv, qRot } from '../src/forms/math.ts';
 import { restFrame, solve } from '../src/forms/rig.ts';
 import { JOINTS, MODEL_OFFSET, restOf } from '../src/forms/skeleton.ts';
 
@@ -229,6 +231,26 @@ test('フォーム用の体のデータ: 大臀筋は、股の下からお尻の
     const y = over.map(v => v.y), height = Math.max(...y) - Math.min(...y);
     assert.ok(height > 0.035, `重なる高さ ${(height * 1000).toFixed(0)}mm`);
   }
+});
+
+test('座る種目では、本物の皮ふのお尻が、座面から 9mm 以内にある（check.ts の球には、股の皮ふを筋肉へ寄せる補正が入っていないので、ここで見る）', async () => {
+  await MeshoptDecoder.ready;
+  const { mesh, scale, translation } = json.nodes.find(n => n.name === 'skin'), at = json.meshes[mesh].primitives[0].attributes, [joints, weights, fixes] = [at._JNT, at._BON, at._FIX].map(values);
+  const hips = values(at.POSITION).map((p, i) => { const v = new DataView(p.buffer, p.byteOffset); return { i, p: [0, 2, 4].map((o, k) => v.getInt16(o, true) / 32767 * scale[k] + translation[k]) }; }).filter(({ p: [x, y, z] }) => x > -0.19 && y > 0.64 && y < 1 && z < 0.06);
+  // src/avatar/skin.ts の bend と同じ: 関節ごとに動かした点を重みで混ぜ、補正の形は、混ぜた回転で回して足す
+  const bend = (t, { i, p }) => {
+    const out = [0, 0, 0], first = t.subarray(joints[i][0] * 8, joints[i][0] * 8 + 4), turn = [0, 0, 0, 0];
+    joints[i].forEach((j, k) => { const w = weights[i][k] / 255, q = t.subarray(j * 8, j * 8 + 4), sign = q.reduce((s, v, n) => s + v * first[n], 0) < 0 ? -w : w; moved(t, j, p).forEach((v, n) => { out[n] += w * v; }); q.forEach((v, n) => { turn[n] += sign * v; }); });
+    const l = Math.hypot(...turn), push = qRot(turn.map(v => v / l), [...new Int8Array(fixes[i].buffer, fixes[i].byteOffset, 3)].map(v => v / 127 * FIX * t[fixes[i][3] * 8 + 7]));
+    return fixes[i][3] ? out.map((v, n) => v + push[n]) : out;
+  };
+  const flat = p => p.shape === 'box' && Math.abs(qRot(qInv(p.q ?? IDENTITY), [0, 1, 0])[p.size.indexOf(Math.min(...p.size))]) > 0.7, gaps = {};
+  for (const { id } of FORM_LIST) for (const u of [0, 1]) {
+    const { rig, gear, scene } = poseAt((await loadMove(id)).at, u), on = scene.touch?.find(t => t.part === 'hips'), seats = gear.filter(g => g.name === on?.gear).flatMap(placed).filter(flat);
+    if (seats.length) { const t = tableOf(rig.frame); gaps[`${id} ${u}`] = Math.min(...hips.map(v => { const p = bend(t, v); return Math.min(...seats.map(s => distanceTo(s, p))); })) * 1000; }
+  }
+  assert.ok(Object.keys(gaps).length >= 20, `座る・寝る種目: ${Object.keys(gaps)}`);
+  for (const [name, gap] of Object.entries(gaps)) assert.ok(gap < 9 && gap > -20, `${name}: 座面とのすき間 ${gap.toFixed(1)}mm`);
 });
 
 test('重みの変わり方と、補正の形の目盛りが、データの作り方とシェーダーで同じ', () => {
