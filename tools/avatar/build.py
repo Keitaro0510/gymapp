@@ -501,6 +501,8 @@ if FORM:   # くぼみの暗さは、代表の姿勢の平均（立ち姿だけ�
             a, b = bend(decs.vertices, M, J_, B_), bend(decs.vertices * [-1, 1, 1], M, LEFT[J_], B_); sc = RayMeshIntersector(trimesh.Trimesh(np.vstack([a, b]), np.vstack([decs.faces, decs.faces[:, ::-1] + len(a)]), process=False))
             v = bend(V, M, j, w); n = bend(V + N, M, j, w) - v; out.append(ao(v, n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9), sc))
         return np.mean(out, 0)
+    def deep(V, a, on=1):   # わきの後ろの奥（肩甲骨の下のかどの前）は、広背筋の下でまだらに明るく焼けて、腕を上げると、すき間の底に白いかけらに見える。暗くそろえる
+        p, q = np.array([-88, 3, 1211.]), np.array([-115, -50, 1218.]); t = np.clip((V - p) @ (q - p) / ((q - p) @ (q - p)), 0, 1)[:, None]; return a * (1 - .9 * on * np.exp(-(np.linalg.norm(V - p - t * (q - p), axis=1) / 26) ** 4))
 else:
     ao_scene = RayMeshIntersector(trimesh.util.concatenate([decs, mirrored(decs)]))
     def shade(V, N): return ao(V, N, ao_scene)
@@ -523,6 +525,7 @@ V, N, F = np.vstack(V), np.vstack(N), np.vstack(F); R, ID, S_, T_, ME, ED = map(
 o, d = nearest2(V, None)
 same = (o[:, 0] == R); r2 = np.where(same, o[:, 1], o[:, 0]); d2 = np.where(same, d[:, 1], d[:, 0])
 aom = shade(V, N); log('ao muscles')
+if FORM: aom = deep(V, aom, ID == next(q['id'] for q in M if q['k'] == 'FJ1500'))
 pack('muscles', V, N, F, np.where(R == NONE, 0, R), r2, ID, np.where(R == NONE, 0, (0.30 + 0.70 * ME) * (0.45 + 0.55 * ED)), np.exp(-(d2 / 9.0) ** 2) * 0.30, ME, aom, S_, T_)
 def finen(m, fine, sig):
     v = np.asarray(m.vertices); a = vnormals(m); b = fine(v, sig); b[(a * b).sum(1) < 0.2] = 0; n = a * 0.25 + b; n[np.abs(v[:, 0]) < 0.01, 0] = 0; return n / np.linalg.norm(n, axis=1, keepdims=True)
@@ -532,7 +535,9 @@ if FORM:   # 筋肉にすっかりおおわれている所ほど 255。曲げた
     sc = trimesh.util.concatenate(list(rough.values())); sc = RayMeshIntersector(trimesh.util.concatenate([sc, mirrored(sc)])); out = np.zeros(len(V), bool)
     for d_ in dirs_n(90): i = np.where(N @ d_ > 0.3)[0]; out[i[~sc.intersects_any(V[i] + N[i] * 0.3, np.broadcast_to(d_, (len(i), 3)))]] = True
     cover = 255 * smoothstep(1, 12, cKDTree(V[out]).query(V)[0])
-pack('core', V, N, core_d.faces, o[:, 0], o[:, 1], cover, np.exp(-(d[:, 0] / 13.0) ** 2) * 0.8, np.exp(-(d[:, 1] / 13.0) ** 2) * 0.5, z, shade(V, N), z, z)
+aoc = shade(V, N)
+if FORM: aoc = deep(V, aoc)
+pack('core', V, N, core_d.faces, o[:, 0], o[:, 1], cover, np.exp(-(d[:, 0] / 13.0) ** 2) * 0.8, np.exp(-(d[:, 1] / 13.0) ** 2) * 0.5, z, aoc, z, z)
 V, N = np.asarray(sk_d.vertices), fine_skin(np.asarray(sk_d.vertices), 3.5)
 N[np.abs(V[:, 0]) < 0.01, 0] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
 rim = np.ones(len(V))   # 縁の光の強さ

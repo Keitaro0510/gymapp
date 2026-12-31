@@ -23,7 +23,7 @@ FINGERS = dict(idx='FJ3193', mid='FJ3196', rng='FJ3197', lit='FJ3194')   # 指�
 TOES = 'FJ3310 FJ3319 FJ3320 FJ3321 FJ3324'.split()
 PATELLA = 'FJ3381'
 GRAD = 160.0   # _GRT・_GRB が 1 のときの、重みの変わり方（1m あたり）。src/avatar/skin.ts と同じ
-FIX = 0.127    # _FIX が 1 のときの、補正の形のずれ（m）。同じ
+FIX = 0.254    # _FIX が 1 のときの、補正の形のずれ（m。1目盛りが 2mm）。同じ
 lo = np.array([-346., -262., -92.]); h = 2.0   # 体の中の場（中が正）の、原点と升目（mm）
 def ss(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def unit(a): return a / np.linalg.norm(a)
@@ -184,7 +184,7 @@ class Weights:
             d = diff(a, b); r = [np.stack([add(k * d[:, i]) for i in range(d.shape[1])], 1) for k in u]
             return (C[:, None] * r[0] - B[:, None] * r[1]) / det[:, None], (A[:, None] * r[1] - B[:, None] * r[0]) / det[:, None]
         return slope
-    def fixes(self, V, N, F, slope, j, q):
+    def fixes(self, V, N, F, slope, j, q, hold, wide, smooth=None):
         """骨4つの重みで作れない形を足す分: お手本とのずれと、お手本の法線。どちらも、骨の回転を重みで混ぜた向きから見たもの（src/avatar/skin.ts の bend）。
         姿勢ごとの効き具合は、表の移動の w に入っている。全部の姿勢を合わせて、いちばんずれが小さくなる1つの形を求める"""
         e = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); link = graph(*e.T, len(V)); link = sp.diags(1 / np.maximum(np.asarray(link.sum(1)).ravel(), 1)) @ link
@@ -195,10 +195,12 @@ class Weights:
                 k = t[bone, 7]
                 if k < 0.02: continue
                 y = np.einsum('ni,nijk,nk->nj', w, matrices(t)[j], np.c_[X, np.ones(len(X))]); goal = y.copy(); goal[near] += (S @ x - y[near]) * f[near]; back = blend(t, j, w)[1]
+                R = matrices(t)[self.ix['chest']]; v = (goal - R[:, 3]) @ R[:, :3]; v[:, 0] += .85 * hold * np.maximum(-v[:, 0] - wide, 0); goal = v @ R[:, :3].T + R[:, 3]
+                for i in range(24 if smooth is not None else 0): goal += (.5 if i % 2 == 0 else -.53) * smooth * (link @ goal - goal)
                 u = slope(lambda a, b: goal[b] - goal[a]); m = np.cross(*u); l = np.linalg.norm(m, axis=1, keepdims=True); d += k * back(goal - y); n += k * k * back(m / (l + 1e-12)); o += k * k * l[:, 0] / np.maximum(1, np.maximum(*[(v * v).sum(1) for v in u])); total += k * k
                 m = np.cross(*slope(lambda a, b: y[b] - y[a])); plain += k * k * back(m / (np.linalg.norm(m, axis=1, keepdims=True) + 1e-12))
             d /= total; n, plain = (v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-12) for v in (n, plain))
-            need = np.maximum(np.linalg.norm(d, axis=1) / .002, np.degrees(np.arccos(np.clip((n * plain).sum(1), -1, 1))) / 6)   # 1 が、2mm か 6度のずれ。ほとんど変わらない所は、補正なしにして、データを軽くする
+            need = np.maximum(np.linalg.norm(d, axis=1) / .003, np.degrees(np.arccos(np.clip((n * plain).sum(1), -1, 1))) / 9)   # 1 が、3mm か 9度のずれ。ほとんど変わらない所は、補正なしにして、データを軽くする
             for _ in range(3): need = .5 * need + .5 * (link @ need)
             f = f[:, 0] * ss(.3, 1, need); f = np.round(7 * f) / 7; mine = (f > 0) & (np.linalg.norm(d, axis=1) >= np.linalg.norm(fix[:, :3], axis=1))   # 肩と肘の範囲が重なる所は、ずれの大きい方
             fix[mine] = np.c_[d * ss(.3, 1, need)[:, None], np.full(len(d), bone)][mine]; nor[mine] = np.c_[(n - own) / 4 * 127, 28 * f + np.round(3 * np.clip(o / total, 0, 1))][mine]
@@ -207,7 +209,11 @@ class Weights:
         """メッシュ1つの、法線・番号・重み・重みの変わり方を、pack.mjs が読む形で書き出す"""
         N = np.array(N, float); f = np.abs(N[:, 1]) < 0.004; N[f, 1] = np.where(N[f, 1] > 0, 0.004, -0.004); N /= np.linalg.norm(N, axis=1, keepdims=True)   # 接線の決め方が変わる境（W の z=0）に、ちょうど乗らないように
         j, q = self.top4(V); i = j.astype(int); slope = self.along(V, N, F); W = np.zeros((len(V), self.n)); np.add.at(W, (np.arange(len(V))[:, None], i), q / 255)
-        a, b = [np.round(np.sign(v) * np.sqrt(np.clip(np.abs(v) / GRAD, 0, 1)) * 127).astype(np.int8) for v in slope(lambda a, b: W[b[:, None], i[a]] - W[a[:, None], i[a]])]; c, d = self.fixes(V, N, F, slope, i, q)
+        a, b = [np.round(np.sign(v) * np.sqrt(np.clip(np.abs(v) / GRAD, 0, 1)) * 127).astype(np.int8) for v in slope(lambda a, b: W[b[:, None], i[a]] - W[a[:, None], i[a]])]
+        x, y, z = V.T; body = W[:, [self.ix[b] for b in ('spine1', 'spine2', 'chest', 'clavR', 'scpR', 'sh1R')]].sum(1)
+        hold = ss(.3, .8, body) * ss(1120, 1170, z) * ss(1340, 1300, z) * ss(-130, -90, y); wide = .16 if name == 'skin' else .155   # 腕を上げると、肩甲骨の下のかどが、あばらの幅より外へ出て、広背筋の上のかどが角（つの）のように見える。出すぎる分をおさえる
+        flat = (ss(-75, -35, y) * ss(1090, 1150, z) * ss(1430, 1390, z) * ss(175, 135, np.abs(x)) * ss(6, 30, np.abs(x)))[:, None] if name == 'skin' else None   # 肩甲骨といっしょに回る皮ふの、折れ目（背中に、明るい帯に見える）をならす
+        c, d = self.fixes(V, N, F, slope, i, q, hold, wide, flat)
         for x, ext in ((N.astype(np.float32), 'nrm'), (j, 'jnt'), (q, 'wts'), (a, 'grt'), (b, 'grb'), (c, 'fix'), (d, 'fxn')): x.tofile('%s/%s.%s' % (D, name, ext))
 
 if __name__ == '__main__':

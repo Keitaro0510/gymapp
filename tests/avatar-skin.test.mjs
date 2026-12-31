@@ -150,7 +150,7 @@ test('フォーム用の体のデータ: 頂点は右半身と真ん中の関節
     const change = values(at._FXN);
     values(at._FIX).forEach((d, i) => { assert.ok([0, BONES.indexOf('clavR'), BONES.indexOf('foreR')].includes(d[3]), `${mesh.name} ${i}: ${d[3]}`); if (!d[3]) assert.deepEqual([...d, ...change[i]], [0, 0, 0, 0, 0, 0, 0, 0], `${mesh.name} ${i}`); });
     if (mesh.name === 'core') { const cover = values(at._REG).map(r => r[2]); assert.ok(cover.includes(0) && cover.includes(255), '見えている芯と、おおわれた芯'); }
-    if (mesh.name === 'skin') { const rim = values(at._WGT).map(w => w[3]); assert.ok(rim.includes(0) && rim.filter(v => v === 255).length > rim.length * 0.95, '股とわきの端だけ、縁の光が 0'); }
+    if (mesh.name === 'skin') { const rim = values(at._WGT).map(w => w[3]); assert.ok(rim.includes(0) && rim.filter(v => v === 255).length > rim.length * 0.9, '縁の光は、股とわきの端だけ 0、わきの切れ目のふちだけ弱い'); }
   }
   assert.deepEqual([...used].sort((a, b) => a - b).map(i => BONES[i]), BONES.slice(0, mirrorBone(6)), '右半身の関節を、すべて使う');
 });

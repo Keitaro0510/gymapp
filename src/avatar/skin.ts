@@ -176,7 +176,7 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
 /** _GRT・_GRB が 1 のときの、重みの変わり方（1m あたり。値は平方根で入っている）。tools/avatar/weights.py の GRAD と同じ */
 export const GRAD = 160;
 /** _FIX が 1 のときの、補正の形のずれ（m）。tools/avatar/weights.py の FIX と同じ */
-export const FIX = 0.127;
+export const FIX = 0.254;
 
 /**
  * 頂点シェーダーの、曲げる部分。bend(点, 法線) を呼ぶと、休めの姿勢の点が、いまの形の W の点になる。
