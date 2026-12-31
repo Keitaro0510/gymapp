@@ -36,6 +36,10 @@
 - https://www.acefitness.org/resources/everyone/exercise-library/45/seated-overhead-press/ … 背もたれに、頭・肩・お尻を付けて座る。手のひらは前、手首はまっすぐ。肩甲骨を下げて寄せ、腰を反らさずに肘を伸ばす。肘を少し前に向けると、肩が楽
 - https://www.acefitness.org/continuing-education/prosource/september-2014/4972/dynamite-delts-ace-research-identifies-top-shoulder-exercises/ … 肩の10種目を計測でくらべた記事。上腕を肩の横まで上げた所から頭の上へ押し、肩の横へ戻す。肩の前がいちばん働く
 
+### オーバーヘッドプレス
+- https://us.humankinetics.com/blogs/excerpt/what-is-the-overhead-press … 始めは、バーが鎖骨のすぐ上で、足の真ん中の真上。道すじは始めから終わりまでまっすぐで、バーではなく体のほうがよける。あご〜額がいちばん遅く、過ぎたら頭を戻す
+- https://www.unmc.edu/cfhl/_documents/shoulder_press_transcript.txt … 手は肩のすぐ外、肘は体より少し前、足は腰の真下。お腹・お尻・太ももを固めて、あばらを下げる。上では、横から見て腕が耳とそろう。腰が反ったら、形が崩れたしるし
+
 ### ダンベルサイドレイズ
 - https://www.acefitness.org/resources/everyone/exercise-library/26/lateral-raise/ … 手のひらは体のほう。肘を軽く曲げ、肘と上腕から先に、肩の高さまで上げる。上のほうでは、ダンベルの前（親指の側）を少し上げる（小指の側を上げすぎない）。胴はまっすぐ、手首は曲げない
 - https://www.unmc.edu/cfhl/_documents/dumbbell_lateral_raise_transcript.txt … 肩を耳に近づけない。肘と手を一緒に上げ、ゆっくり下ろす
