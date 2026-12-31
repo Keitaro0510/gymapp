@@ -55,4 +55,12 @@ export const SHOULDERS: readonly FormSource[] = [
     mistakes: ['肘が下がって、ロウになる', '体を後ろへ倒して引く'],
     load: () => import('../moves/face-pull.ts'),
   },
+  {
+    id: 'dumbbell-rear-raise', label: 'ダンベルリアレイズ',
+    aliases: ['リアレイズ', 'リアラテラルレイズ', 'リアサイドレイズ', 'ダンベルリアラテラルレイズ', 'リアデルトレイズ', 'ベントオーバーリアレイズ', 'ベントオーバーラテラルレイズ', 'ベントオーバーリアラテラルレイズ', 'ベントオーバーサイドレイズ', 'ダンベルリバースフライ', 'リアデルトフライ（ダンベル）', 'リアデルトダンベルフライ'],
+    view: { yaw: 130, pitch: 18, zoom: 1 }, tempo: { out: 1.4, hold: 0.4, back: 2.2, rest: 0.4, work: 'out' },
+    cues: ['背中を平らに、床と平行近くまで倒す', '肘から、真横へ開く', '肩の高さで止め、ゆっくり下ろす'],
+    mistakes: ['体を起こして、反動で上げる', '肘を後ろへ引いて、ロウになる'],
+    load: () => import('../moves/dumbbell-rear-raise.ts'),
+  },
 ];

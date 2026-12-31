@@ -56,6 +56,10 @@
 - https://www.nasm.org/resource-center/exercise-library/face-pull … ロープを目の高さくらいにかけ、足は腰幅で膝を少し曲げ、1歩下がって腕を伸ばす。肘を後ろへ引きながら、顔へ引く。間違いは、肩をすくめる・腕だけで引く・動きが小さい
 - https://www.unmc.edu/cfhl/_documents/cable_face_pulls_transcript.txt … 滑車は頭のすぐ上、手のひらは内向き。体を少し後ろへ傾けてお腹を締め、肘を高く保って額へ引き、握りを耳のほうへ。止めて肩甲骨を寄せ、ゆっくり戻す
 
+### ダンベルリアレイズ
+- https://nfpt.com/how-to-do-bent-over-lateral-dumbbell-raises/ … 足は肩幅で膝を少し曲げ、背中が床と平行になるまでお尻から倒す。手のひらは向かい合わせ、肘は少し曲げたまま、肘が肩の高さに来るまで横へ。2〜3秒かけて下ろす。肩をすくめない・体を上下に動かさない
+- https://www.acefitness.org/continuing-education/prosource/september-2014/4972/dynamite-delts-ace-research-identifies-top-shoulder-exercises/ … 肩の種目を計測でくらべた記事。背中を平らに、腕は胴に直角、肘は 10〜30度に固めたまま、肘が肩の高さまで。肩の後ろがよく働く
+
 ## 腕
 
 ### ダンベルカール
