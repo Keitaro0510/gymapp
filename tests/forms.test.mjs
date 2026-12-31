@@ -33,6 +33,7 @@ test('一覧: 名前は標準の種目で、部位のファイルと合ってい
       assert.equal(f.cues.length, 3, `${label}: コツは3つ`);
       assert.ok(f.mistakes.length >= 1 && f.mistakes.length <= 2, `${label}: 間違いは1〜2つ`);
       for (const line of f.cues) assert.ok(line.length > 0 && line.length <= 17, `${label}: コツは17字まで（幅375の画面で、1行に収まる）「${line}」`);
+      for (const line of f.cues.flatMap(c => c.match(/[^、]+、?/g))) assert.ok(line.length <= 14, `${label}: 「、」までは14字まで（せまい画面では「、」で折る。1行に入らないと、言葉の途中で折れる）「${line}」`);
       for (const line of f.mistakes) assert.ok(line.length > 0 && line.length <= 25, `${label}: 間違いは25字まで「${line}」`);
       for (const k of ['out', 'back']) assert.ok(f.tempo[k] >= 0.6 && f.tempo[k] <= 4, `${label}: ${k} の長さ`);
       for (const k of ['hold', 'rest']) assert.ok(f.tempo[k] >= 0 && f.tempo[k] <= 3, `${label}: ${k} の長さ`);

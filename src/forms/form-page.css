@@ -12,9 +12,10 @@
   /* 静止画の体が消えてから出す（2人が重なって見えない）。0.13秒は、form-body.tsx の SHOW_AFTER と同じ */
   .live .form-canvas { opacity: 1; transition: opacity .35s .13s; }
 
-  .form-head { flex: none; pointer-events: none; padding: calc(12px + var(--safe-t)) 20px 0 56px; }
-  .form-head .title { font-size: 23px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
-  .form-head .long { font-size: 19px; line-height: 1.55; }
+  .form-head { flex: none; pointer-events: none; padding: calc(12px + var(--safe-t)) 20px 0 56px; container-type: inline-size; }
+  /* せまい画面では少し小さくして、名前を途中で折らない（12字・13字までが1行に入る） */
+  .form-head .title { font-size: min(23px, 8.2cqi); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
+  .form-head .long { font-size: min(19px, 7.5cqi); line-height: 1.55; }
   .form-head .near { font-size: 13px; color: var(--color-ice); }
   /* 主に使う部位。力を出すときに、体と一緒に光る */
   .form-head .part { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; margin-left: 17px; font-size: 15px; font-weight: 600; }
@@ -51,15 +52,17 @@
   .form-lost .btn { flex: none; }
 
   /* ---------- 読む所 ---------- */
-  .form-text { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 18px 20px calc(28px + var(--safe-b)); mask-image: linear-gradient(transparent, #000 18px); -webkit-mask-image: linear-gradient(transparent, #000 18px); }
+  .form-text { container-type: inline-size; flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 18px 20px calc(28px + var(--safe-b)); mask-image: linear-gradient(transparent, #000 18px); -webkit-mask-image: linear-gradient(transparent, #000 18px); }
   /* 体がいましていることに合うコツが光る。すぐに点き、前のコツはゆっくり消える（体の動きに、おくれて見えない・ちかちかしない） */
-  .form-cues li { position: relative; display: flex; align-items: baseline; gap: 14px; padding: 5px 0; font-size: 17px; font-weight: 600; line-height: 1.45; }
+  .form-cues li { position: relative; display: flex; align-items: baseline; gap: 14px; padding: 5px 0; font-size: min(17px, 6.15cqi); font-weight: 600; line-height: 1.45; }
   .form-cues li::before { content: ""; position: absolute; inset: -14px 0 -14px -20px; background: radial-gradient(78% 50% at 0 50%, rgb(70 145 255 / .5), transparent); opacity: 0; transition: opacity .4s; }
   .form-cues li > * { position: relative; }
   .form-cues b { flex: none; width: 20px; font-size: 32px; color: var(--color-ice); opacity: .6; transition: opacity .4s; }
   .form-cues .on::before, .form-cues .on b { opacity: 1; transition-duration: .2s; }
   .form-bad li { display: flex; align-items: center; gap: 14px; margin-top: 6px; font-size: 15px; color: #d5e8ff; }
   .form-bad svg { width: 20px; color: var(--color-warn); }
+  /* 1行に入らないときは「、」で折る（1字だけ次の行に落ちたり、言葉の途中で折れたりしない） */
+  .form-cues li, .form-bad li { word-break: keep-all; overflow-wrap: anywhere; }
   .form-memo { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 22px; text-align: left; font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; }
   .form-memo:active { transform: none; opacity: .6; }
 

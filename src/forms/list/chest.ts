@@ -23,7 +23,7 @@ export const CHEST: readonly FormSource[] = [
   {
     id: 'chest-press', label: 'チェストプレス', aliases: ['チェストプレスマシン', 'マシンチェストプレス', 'シーテッドチェストプレス', 'チェストプレス（マシン）'],
     view: { yaw: 55, pitch: 10, zoom: 1 }, tempo: { out: 1.3, hold: 0.3, back: 2, rest: 0.3, work: 'out' },
-    cues: ['握りが、胸の真ん中に来る高さに座る', '背中を背もたれに付けたまま押す', '肘が伸びきる前に止め、ゆっくり戻す'],
+    cues: ['握りが、胸の真ん中に来る高さに座る', '背中を背もたれに付けて、前へ押す', '肘が伸びきる前に止め、ゆっくり戻す'],
     cueAt: [1, 2, 3, 3],
     mistakes: ['押すときに、肩が前へ出る', '肘が、肩の高さまで上がる'],
     load: () => import('../moves/chest-press.ts'),
@@ -41,7 +41,7 @@ export const CHEST: readonly FormSource[] = [
     id: 'chest-dip', label: 'チェストディップ', aliases: ['ディップス', 'ディップ', 'チェストディップス', 'パラレルバーディップス', 'バーディップス', '平行棒ディップス', 'ディッピング', '自重ディップス', '加重ディップス', 'ディップス（自重）', 'ディップス（加重）'],
     view: { yaw: 24, pitch: 12, zoom: 0.94 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
     light: { chest: { spot: 'chestLower' } },
-    cues: ['胸を張り、体を少し前へ倒す', '肘は、斜め後ろへ曲げる', '上腕が床と平行になったら上げる'],
+    cues: ['胸を張り、体を少し前へ倒す', '肘は、斜め後ろへ曲げる', '上腕が床と平行になったら、上げる'],
     cueAt: [1, 2, 3, 3],
     mistakes: ['肩をすくめたまま、深く沈む', '脚を振って、反動で上げる'],
     load: () => import('../moves/chest-dip.ts'),
