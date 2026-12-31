@@ -301,14 +301,14 @@ export const at: Motion = u => {
 ```
 
 ```ts
-// 例 H2: クランチ。骨盤は床に付けたまま（lieOnFloor の結果をそのまま使い）、背骨だけを丸める。手は、頭から見た場所（頭の後ろ）に、指先を軽く添える。
-// 寝るときに背骨のいちばん下を丸めておく（12, 4, -4）と、骨盤が後ろへ傾いて、腰と床のすき間がなくなる
-const flat = lieOnFloor({ neck: 4, spine: [12, 4, -4] }), legs = feet({ width: 0.3, z: 0.46, out: 10 }), floor = mat(-0.4);
+// 例 H2: クランチ。お尻を床に付けたまま、骨盤を後ろへ倒して（lean を小さくして）腰を床に押し付け、背骨を丸める。手は、頭から見ていつも同じ所・同じ向き（palm）で、頭の後ろに軽く添える。
+// 骨盤を倒した分だけ、spine の1つめ（腰）を大きくする。hips は、お尻のいちばん低い所の高さが変わらない所（骨盤を倒すと、少し上がって、頭の方へころがる）
+const flat = lieOnFloor({ neck: 4, spine: [12, 4, -4] }), legs = feet({ width: 0.3, z: 0.46, out: 10 }), floor = mat(-0.31);
 export const at: Motion = u => {
-  const body = { ...flat, spine: [mix(12, 14, u), mix(4, 22, u), mix(-4, 14, u)] as Vec3, neck: mix(4, 20, u) }, { at: on, dir } = torso(body);
+  const body = { lean: (flat.lean ?? 0) - 11 * u, hips: mix(flat.hips, [0, 0.118, -0.027], u), spine: mix([12, 4, -4], [28, 24, 12], u), neck: mix(4, 20, u) }, { at: on, dir } = torso(body);
   return {
     ...body, legs, gear: [floor], touch: [{ part: 'hips', gear: '床' }],
-    arms: { grip: on([0.125, 1.58, -0.095], 'head'), thumb: dir([-0.15, -1, 0.25], 'head'), elbow: dir([1, 0.2, 0], 'head'), close: 0.35, r: 0 },
+    arms: { grip: on([0.09, 1.645, -0.065], 'head'), palm: dir([-0.77, -0.18, 0.62], 'head'), thumb: dir([0.05, -0.98, -0.23], 'head'), elbow: dir([1, 0.1, 0.18], 'head'), close: 0.05, r: 0 },
   };
 };
 ```
@@ -597,7 +597,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 ### 腹（`list/abs.ts`）
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|---|
-| クランチ | `crunch` | H2（上の例） | out・70/16 | `lieOnFloor({ neck: 4, spine: [12, 4, -4] })` → 骨盤はそのままで、`spine` を `[14, 22, 14]`・`neck` を 20 へ | 指先が頭の後ろに軽く触れる（頭から見て `[0.125, 1.58, -0.095]`・`close: 0.35`）・`mat` | 腰は床に付けたまま（始めに、背骨のいちばん下を丸めておくと、すき間がなくなる）。起き上がりすぎない（肩甲骨が浮くまで） |
+| クランチ | `crunch` | H2（上の例） | out・70/16 | `lieOnFloor({ neck: 4, spine: [12, 4, -4] })` → 骨盤を後ろへ 11度倒して、`spine` を `[28, 24, 12]`・`neck` を 20 へ | 手のひらと指を頭の後ろに軽く添える（頭から見て `[0.09, 1.645, -0.065]`。`palm` で向きも頭に付ける）・`mat` | 腰は床に付けたまま（骨盤を倒すと、丸めるにつれて、すき間がなくなる）。丸めは3か所に分ける（1か所に集めると、腹が折れて見える）。起き上がりすぎない（肩甲骨が浮くまで） |
 | レッグレイズ | `leg-raise` | H2 | out・65/14 | `lieOnFloor({ neck: -4, spine: [12, 4, -4] })` | `legs: { thigh: aim(95 → 179, -3.7), bend: 4, toward: aim(5 → 89, 12), ankle: -20 }`（`toward` を少し外へ向けると、つま先がそろう）・手は体の横（`{ upper: [0.17, -0.165, 1], bend: 6, toward: [0, 1, 0], turn: 180, wrist: 5, close: 0.1 }`）・`mat` | 床に寝る形（ぶら下がる形は、ふつう「ハンギングレッグレイズ」と呼び分ける）。腰が床から浮かない。足は、床に付く手前まで |
 | アブローラー | `ab-wheel` | H3（上の例） | back・65/8 | `kneel({ hip: −4 → 71, lean: 44 → 55, spine: [23, 13, 2] → [23, 9, -7], neck: 5 })` | `hold` 0.24・`reachTo` で肘 9・`abWheel`・膝の下だけの `mat(-0.24, 0.8)` | 腕は伸ばしたまま。腰は、始めから終わりまで同じだけ丸めておく（合計だけを小さくすると、反って見える）。股関節と肩がいっしょに開いて、終わりは肩・お尻・膝がほぼ一直線（お尻が上に残らない） |
 
