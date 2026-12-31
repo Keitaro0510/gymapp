@@ -19,8 +19,8 @@
 ## 脚
 
 ### バーベルスクワット
-- https://pmc.ncbi.nlm.nih.gov/articles/PMC4262933 … 胴の傾きは、すねの傾きとほぼ平行。腰は軽く反ったまま。膝は内に入らず、かかとは付けたまま。太ももの上の面が床と平行になる深さより下まで。上がるとき、肩とお尻が同じ速さで上がる。下ろす時間は上げる時間より長い
-- https://us.humankinetics.com/blogs/strength-conditioning-fitness/squat-technique … 足は腰幅〜肩幅で、つま先は少し外。手は肩幅より少し広く、バーは僧帽筋の上。頭は背骨の線の上
+- https://pmc.ncbi.nlm.nih.gov/articles/PMC4262933 … 胴の傾きは、すねの傾きとほぼ平行。腰は軽く反ったまま。膝は内に入らず、かかとは付けたまま。太ももの上の面が床と平行になる深さより下まで。上がるとき、肩とお尻が同じ速さで上がる。下ろす時間は上げる時間より長い。始めと終わりは、膝と股関節を伸ばして立つ
+- https://us.humankinetics.com/blogs/strength-conditioning-fitness/squat-technique … 足は腰幅〜肩幅で、つま先は少し外。手は肩幅より少し広く、手首は少し反らし、肘は下へ向ける。バーは僧帽筋の上。頭は背骨の線の上
 
 ### デッドリフト
 - https://www.acefitness.org/education-and-resources/professional/prosource/september-2015/5579/technique-series-how-to-deadlift … 足は腰幅〜肩幅で、バーは足の真ん中の上・すねのすぐ前。肩とお尻が同時に上がる。バーは体の近くを通す。上では肩を引いて、背骨はまっすぐ（反らない）。戻すときはお尻から
