@@ -12,7 +12,7 @@ export const ABS: readonly FormSource[] = [
   },
   {
     id: 'leg-raise', label: 'レッグレイズ', aliases: ['ライイングレッグレイズ', 'フロアレッグレイズ', 'レッグレイズ（床）', 'レッグレイズ（自重）', '足上げ腹筋', '脚上げ腹筋'],
-    view: { yaw: 65, pitch: 14, zoom: 1 }, tempo: { out: 1.5, hold: 0.3, back: 2.2, rest: 0.4, work: 'out' },
+    view: { yaw: 65, pitch: 14, zoom: 0.92 }, tempo: { out: 1.5, hold: 0.3, back: 2.2, rest: 0.4, work: 'out' },
     light: { abs: { spot: 'absLower' } },
     cues: ['腰を、床に押し付けておく', '脚をそろえて、真上まで上げる', '床に付く手前まで、ゆっくり下ろす'],
     mistakes: ['腰が床から浮いて、反る', '反動をつけて、振り上げる'],
