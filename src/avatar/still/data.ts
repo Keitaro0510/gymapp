@@ -13,7 +13,7 @@ export interface StillSide { base: Box; dim: Box; outline: string; muscles: Part
 export const stillUrl = (name: string): string => new URL(`./still-${name}.webp`, import.meta.url).href;
 
 /** 部位の濃さ 0・0.1・…・1 のときの、層の opacity（3Dの見え方に合わせたもの） */
-export const CURVES = {warm: [0, 0.058, 0.105, 0.213, 0.488, 0.83, 1, 1, 1, 1, 1], hot: [0, 0, 0, 0, 0, 0, 0.138, 0.415, 0.665, 0.861, 1], cool: [0, 0.147, 0.274, 0.387, 0.492, 0.589, 0.68, 0.766, 0.848, 0.926, 1]};
+export const CURVES = {warm: [0, 0.058, 0.105, 0.213, 0.488, 0.83, 1, 1, 1, 1, 1], hot: [0, 0, 0, 0, 0, 0, 0.138, 0.415, 0.665, 0.861, 1], cool: [0, 0.147, 0.273, 0.387, 0.492, 0.589, 0.68, 0.766, 0.848, 0.926, 1]};
 
 export const STILL: Record<Side, StillSide> = {
   front: {

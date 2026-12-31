@@ -92,7 +92,12 @@ export function muscleRecovery(workouts: readonly Workout[], partsByName: PartsB
   });
 }
 
-/** アバターの「回復」の濃さ。0 = 直後、1 = 目安の時間を過ぎた（記録がない部位も 1） */
+/**
+ * アバターの「回復」の濃さ。0 = 直後、1 = 目安の時間を過ぎた（記録がない部位も 1）。
+ * 脊柱起立筋は、広背筋と僧帽筋の下にあるので、記録がなければ、上の筋肉と同じ濃さにする（背中の日のあと、背骨の両わきだけが明るく残らないように）
+ */
 export function recoveryLevels(r: readonly MuscleRecovery[]): Levels {
-  return Object.fromEntries(r.map(x => [x.muscle, x.progress])) as Levels;
+  const levels = Object.fromEntries(r.map(x => [x.muscle, x.progress])) as Record<Muscle, number>;
+  if (r.some(x => x.muscle === 'erector' && x.stage === 'none')) levels.erector = Math.min(levels.lats, levels.upper_back);
+  return levels;
 }

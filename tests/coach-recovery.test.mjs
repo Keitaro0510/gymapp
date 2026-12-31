@@ -108,4 +108,8 @@ test('アバターの濃さ: 進みをそのまま使う（1 = 目安の時間�
   assert.equal(levels.triceps, 1);
   assert.equal(levels.lats, 1, '記録がない部位も 1');
   assert.equal(Object.keys(levels).length, MUSCLES.length);
+  // 脊柱起立筋は、広背筋と僧帽筋の下。記録がなければ、上の筋肉と同じ。記録があれば、自分の進み
+  const back = ago(24, times(3, 'ラットプルダウン')), dead = new Map([...PARTS, ['デッドリフト', DEFAULT_PARTS['デッドリフト']]]);
+  assert.equal(recoveryLevels(muscleRecovery([back], PARTS, NOW)).erector, 0.5, '背中の日の翌日: 広背筋と同じ');
+  assert.equal(recoveryLevels(muscleRecovery([ago(200, times(3, 'デッドリフト', 100, 5)), back], dead, NOW)).erector, 1);
 });

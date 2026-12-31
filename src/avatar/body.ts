@@ -182,7 +182,7 @@ float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f
 ${SPINE_GLSL}
 void spineLight(inout float temp, inout float cool, inout float pulse, inout float focus, inout float strand) {
   float warm = uLevel[${SPINE}] * uAim[${SPINE}][vRest.x > 0.0 ? 0 : 1] * (1.0 - uRecovery) + uFlash[${SPINE}], rest = uLevel[${SPINE}] * uRecovery, on = max(max(warm, rest), uFocus[${SPINE}]);
-  if (on <= 0.0) return;
+  if (on <= 0.0 && uRecovery <= 0.0) return;
   vec2 at = spine(vRest);
   // 筋の流れは縦。光っている間だけ、広背筋の斜めの筋に重ねる。最長筋と腸肋筋の境は、少し暗い溝にする
   float s = at.y * 5.5 + (n1(vRest.y * 24.0) - 0.5) * 0.7, fine = n1(s) * 0.6 + n1(s * 2.3 + 5.0) * 0.4;
@@ -192,7 +192,7 @@ void spineLight(inout float temp, inout float cool, inout float pulse, inout flo
   float t = warm * at.x * (uAim[${SPINE}].z + uAim[${SPINE}].w * exp(-0.62 * dot(d, d))) * (0.74 + 0.30 * fine - 0.16 * groove), w = d.y + 0.35 * d.x - uWave[${SPINE}];
   if (t > temp) pulse = uPulse[${SPINE}];
   temp = max(temp, t) + min(temp, t) * 0.35 + 1.5 * at.x * exp(-3.2 * w * w);
-  cool = max(cool, rest * at.x * (0.88 + 0.24 * fine - 0.12 * groove));
+  cool = mix(cool, rest * (0.88 + 0.24 * fine - 0.12 * groove), at.x);   // 回復の色は、重ねずに置きかえる（上の広背筋が休めていても、回復中なら暗く見える）
   focus = max(focus, uFocus[${SPINE}] * smoothstep(0.05, 0.5, at.x));
 }`;
 
