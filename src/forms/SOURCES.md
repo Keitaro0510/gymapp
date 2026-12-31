@@ -52,6 +52,10 @@
 - https://us.humankinetics.com/blogs/excerpt/barbell-upright-row … 足は肩幅で、膝を少し曲げる。手は肩幅か少し広く、手のひらは太もものほう。バーは体の近くを通し、肘は外へ向ける。軽く肩をすくめながら上げ、体は振らない。いちばん上で短く止める
 - https://www.lookgreatnaked.com/articles/upright_row_implications_for_preventing_subacromial_impingement.pdf … 上腕を 90° より上へ上げると、肩の中がはさまりやすい。その手前（肘が肩の高さか、少し下）で止める。真横より少し前の面で、手首ではなく肘で引く
 
+### フェイスプル
+- https://www.nasm.org/resource-center/exercise-library/face-pull … ロープを目の高さくらいにかけ、足は腰幅で膝を少し曲げ、1歩下がって腕を伸ばす。肘を後ろへ引きながら、顔へ引く。間違いは、肩をすくめる・腕だけで引く・動きが小さい
+- https://www.unmc.edu/cfhl/_documents/cable_face_pulls_transcript.txt … 滑車は頭のすぐ上、手のひらは内向き。体を少し後ろへ傾けてお腹を締め、肘を高く保って額へ引き、握りを耳のほうへ。止めて肩甲骨を寄せ、ゆっくり戻す
+
 ## 腕
 
 ### ダンベルカール
