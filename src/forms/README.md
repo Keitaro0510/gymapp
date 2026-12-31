@@ -575,7 +575,7 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|---|
 | ダンベルカール | `dumbbell-curl` | **見本** B | out・32/10 | `stand` | `turn` を 90 から 0 へ回す・`dumbbells` | 肘の位置を保つ |
-| ハンマーカール | `hammer-curl` | `dumbbell-curl` | out・40/8 | `stand({ width: 0.28, out: 14, bend: 7, lean: 2 })` | `upper: aim(-2 → 8, 10)`・`bend: 8 → 132`・`turn: 92` のまま・`dumbbells`（上げ始めに、後ろの端が太ももをこすらない開きとひねり） | 手首を回さない。それだけで、ダンベルカールと見分けがつく |
+| ハンマーカール | `hammer-curl` | `dumbbell-curl` | out・40/8 | `stand({ width: 0.28, out: 14, bend: 7, lean: 2 })` | `upper: aim(-2 → 9, 11.5)`・`bend: 8 → 123`・`turn: 92` のまま・`dumbbells`（上げ始めに、後ろの端が太ももをこすらない開きとひねり） | 手首を回さない。それだけで、ダンベルカールと見分けがつく。縦のダンベルは、上の頭が肩へ倒れてくるので、`bend` を 130 より大きくすると、横から見て胸に触れて見える |
 | EZバーカール | `ez-bar-curl` | F2（上の例） | out・35/8 | `stand({ width: 0.3, out: 14, bend: 7, lean: 2 })` | `ezBar`・`EZ_GRIP.wide`・`elbow: [0.15, -1, -0.5]`（前腕が、正面から見てまっすぐ立つ向き） | バーの曲がった所を握る。バーも一緒に回す |
 | バーベルカール | `barbell-curl` | F（上の例） | out・35/8 | 〃 | `hold` 0.44・`style: 'under'`・`elbow: [0.1, -1, -0.5]`・`barbell(bar, { plate: 0.14 })`。`thumb` で、手をバーに 5度だけななめに置く（手首が小指の側へ折れない） | 始めは、太ももの前にバー。重りは小さめに（大きいと、前へ倒れる重さになる） |
 | トライセプスプレスダウン | `triceps-pushdown` | F（9章の例 2） | out・120/8 | `stand({ width: 0.3, out: 12, bend: 12, lean: 7, neck: -4 })` | `barOf(… upper: aim(6), bend: 100 → 10, turn: 180)`・`hold` 0.34・`elbow: [0.2, -1, -0.6]`・`cableBar`・`cableStation`（滑車は、始めのバーのほぼ真上） | 肘は体の横で止める。上腕を前後に動かさない |
