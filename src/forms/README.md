@@ -600,7 +600,7 @@ node tools/forms/sheet.mjs --gear=fit フェイスプル --us=0,1 --out=…  # �
 | `dipBars(1.3, 0.56, 0)` | 棒の高さ・2本の間・前後 | 『ディップの棒』太さ 36mm。左手は `{ grip: [0.28, 1.3, 0], thumb: [0, 0, 1], r: 0.018, … }` | チェストディップ | `dipBars(H, 0.54)` |
 | `smithRack(z, { top, low }, 2.15)` | バーの通る前後の位置・バーの始めの高さ `top` と、いちばん低い高さ `low`・柱の高さ | 『スミスの柱』。`low` のすぐ下に、バーを止めるセーフティ、`top` のすぐ後ろに、フックを掛けるピンが付く（1人で使うときの安全の要なので、`top` と `low` は、かならずバーの道から渡す） | スミスの2種目 | 下の例 1 |
 | `latMachine({ seat, thigh: { y, z }, pulley, column })` | `seat` 座面の高さ。`thigh` ももを押さえるパッドの、下の高さと前後。`pulley` 上の滑車（伸ばした手の 25cm 上まで。それより高いと、画面の題の下に隠れる）。`column` 柱の前後（省くと `thigh.z + 0.42`） | 『マシン』。`seat` お尻の面・`stack` 重りの束の場所（持ち上がる分は `weight(M.stack, 高さ)`） | ラットプルダウン | `moves/lat-pulldown.ts` |
-| `cableTower(滑車, 柱のある方, 2.25)` | | 『ケーブルの柱』 | （`cableStation` の中で使う） | |
+| `cableTower(滑車, 柱のある方, 2.25)` | 体を隠す向きでは、滑車もいっしょにガラスになる | 『ケーブルの柱』 | （`cableStation` の中で使う） | |
 
 ### マシン（`machines.ts`）
 

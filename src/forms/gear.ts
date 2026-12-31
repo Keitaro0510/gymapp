@@ -316,13 +316,13 @@ const WEIGHT = [...slabs(0.075 + 7 * 0.034, 4), rod([0, 0.45, 0], [0, 0.6, 0], 0
 export function cableTower(pulley: Vec3, back: Vec3 = [0, 0, 1], height = 2.25): Gear {
   const b = norm([back[0], 0, back[2]]);
   return gear('ケーブルの柱', once(`ケーブルの柱${[pulley[1], height]}`, () => [
-    ...mirrorParts([strut([0.1, 0.04, 0.17], [0.1, height, 0.17], 0.05), rod([0.018, pulley[1] - 0.03, 0.02], [0.018, pulley[1] + 0.03, 0.17], 0.01, 'dark', { ghost: true })]),
+    ...mirrorParts([strut([0.1, 0.04, 0.17], [0.1, height, 0.17], 0.05), rod([0.018, pulley[1] - 0.03, 0.02], [0.018, pulley[1] + 0.03, 0.17], 0.01, 'dark', WIDE)]),
     ...wheel(pulley[1]), box([0, pulley[1], 0.14], [0.26, 0.16, 0.05], 'dark', undefined, WIDE),
     box([0, height, 0.26], [0.3, 0.06, 0.3], 'dark', undefined, WIDE), box([0, 0.03, 0.26], [0.62, 0.06, 0.5], 'dark', undefined, WIDE),
   ]), [pulley[0], 0, pulley[2]], qFrame([0, 0, 1], [0, 1, 0], b, [0, 1, 0]));
 }
-/** 滑車の輪（みぞの付いた円板）。軸だけは ghost にしない: カメラが、ケーブルの出どころまで入れる（体の外 25cm まで。それより高い滑車は、画面の題の下に隠れて、ケーブルが空中で消えて見える） */
-const wheel = (y: number, z = 0): Rod[] => [rod([-0.006, y, z], [0.006, y, z], 0.042, 'dark', { ghost: true }), ...mirrorParts([rod([0.006, y, z], [0.012, y, z], 0.05, 'dark', { ghost: true })]) as Rod[], rod([-0.02, y, z], [0.02, y, z], 0.012, 'steel')];
+/** 滑車の輪（みぞの付いた円板）。軸だけは ghost にしない: カメラが、ケーブルの出どころまで入れる（体の外 25cm まで。それより高い滑車は、画面の題の下に隠れて、ケーブルが空中で消えて見える）。柱がガラスになる向きでは、いっしょにガラスになる（黒いままだと、正面から見たロウで、股に重なる） */
+const wheel = (y: number, z = 0): Rod[] => [rod([-0.006, y, z], [0.006, y, z], 0.042, 'dark', WIDE), ...mirrorParts([rod([0.006, y, z], [0.012, y, z], 0.05, 'dark', WIDE)]) as Rod[], rod([-0.02, y, z], [0.02, y, z], 0.012, 'steel', { veil: true })];
 /** ラットプルダウンのマシン: 座面（seat = 上の面の高さ）・太ももを押さえるパッド（thigh = パッドの下の面の高さと、前後の位置）・上の滑車（pulley）・重りの束。持ち上がる重りは weight(stack, 高さ) で足す */
 export function latMachine(opt: { seat: number; thigh: { y: number; z: number }; pulley: Vec3; column?: number }): Gear & { seat: Surface; stack: Vec3 } {
   const col = opt.column ?? opt.thigh.z + 0.42, [, py, pz] = opt.pulley, r = 0.055, ty = opt.thigh.y + r, top = py + 0.12, behind: Vec3 = [0, 0, col + 0.17];
@@ -331,7 +331,7 @@ export function latMachine(opt: { seat: number; thigh: { y: number; z: number };
       ...cushion([0, opt.seat, 0.02], 0.4, 0.36), strut([0, 0.05, 0.05], [0, opt.seat - PAD - BOARD, 0.05], 0.06, {}), strut([0, 0.03, -0.1], [0, 0.03, col], 0.06),
       ...mirrorParts([rod([0.05, ty, opt.thigh.z], [0.27, ty, opt.thigh.z], r, 'pad')]), rod([-0.29, ty, opt.thigh.z], [0.29, ty, opt.thigh.z], 0.016, 'steel', { ghost: true }),
       strut([0, ty, opt.thigh.z], [0, ty, col], 0.05), strut([0, 0.03, col], [0, top, col], 0.07), strut([0, top, pz - 0.08], [0, top, behind[2] + 0.04], 0.07),
-      ...placed(stack(behind, top)), ...mirrorParts([rod([0.018, py, pz], [0.018, py + 0.1, pz], 0.009, 'dark', { ghost: true })]), ...wheel(py, pz), strut([-0.24, 0.03, -0.1], [0.24, 0.03, -0.1], 0.06),
+      ...placed(stack(behind, top)), ...mirrorParts([rod([0.018, py, pz], [0.018, py + 0.1, pz], 0.009, 'dark', WIDE)]), ...wheel(py, pz), strut([-0.24, 0.03, -0.1], [0.24, 0.03, -0.1], 0.06),
     ])),
     seat: { point: [0, opt.seat, 0], normal: [0, 1, 0], along: [0, 0, 1], gear: 'マシン' }, stack: behind,
   };

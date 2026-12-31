@@ -237,6 +237,7 @@ test('描く側: 柱・枠・背もたれは、体を隠す向きでガラスに
   const see = gears => { const props = createProps(), { frame } = poseAt(legExtension().at, 0).rig; props.update(gears, frame); const out = []; props.object.traverse(m => { if (m.isMesh) out.push(m.material.transparent); }); props.dispose(); return out; };
   assert.ok(see([lever([[0, 0, 0], [0, 1, 0]]), dipBars(), latBar([0, 1, 0]), roller([0, 1, 0]), grip([0, 1, 0], [1, 0, 0])]).every(x => !x));
   for (const g of [bench({ back: 80 }), cableTower([0, 1, 0]), smithRack(0, { top: 1.6, low: 1 }), pullUpBar()]) assert.ok(see([g]).includes(true), g.name);
+  assert.ok(see([cableTower([0, 1, 0])]).every(x => x), '滑車だけが、黒いまま残る');
   assert.equal(await glassAt('lat-pulldown', 145), 0); assert.ok(await glassAt('lat-pulldown', 0) > 0.9, 'ラットプルダウンの柱が、正面から見た体を隠す');
 });
 
