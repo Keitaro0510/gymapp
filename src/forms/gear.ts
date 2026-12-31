@@ -250,7 +250,7 @@ export const calfBlock = (height = 0.12, rail = 1.12, edge = 0): Gear & { top: S
 });
 /** 床に敷くマット（4つに折れる、厚さ 1.5cm のもの） */
 export const mat = (z = 0, length = 1.9): Gear => gear('マット', once(`マット${length}`, () =>
-  [-1.5, -0.5, 0.5, 1.5].map(i => box([0, 0.0075, (i * length) / 4], [0.62, 0.015, length / 4 - 0.004], 'pad', undefined, { ghost: true }))), [0, 0, z]);
+  [-1.5, -0.5, 0.5, 1.5].map(i => box([0, 0.0075, (i * length) / 4], [0.7, 0.015, length / 4 - 0.004], 'pad', undefined, { ghost: true }))), [0, 0, z]);
 
 // ---------- マシンの部品（寸法を変えて組み合わせる。組み立てたマシンは machines.ts） ----------
 
