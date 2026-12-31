@@ -223,9 +223,12 @@ if FORM:   # ここから先は、わきと股を開いた皮ふ（carve.py）�
         b = tuple(slice(int((p - o) / h), int((q - o) / h)) for (p, q), o in zip(((-170, 16), (-160, 60), (600, 980)), lo)); x, y, z = np.meshgrid(*[lo[k] + h * np.arange(b[k].start, b[k].stop) for k in range(3)], indexing='ij', sparse=True)
         o = [x[0, 0, 0], y[0, 0, 0], z[0, 0, 0]]; shape = np.broadcast_shapes(x.shape, y.shape, z.shape); p = np.vstack([trimesh.sample.sample_surface(m, int(m.area), seed=1)[0], m.vertices]); i = np.round((np.vstack([p, p * [-1, 1, 1]]) - o) / h).astype(int); i = i[np.all((i >= 0) & (i < shape), 1)]
         occ = np.zeros(shape, bool); occ[tuple(i.T)] = True; d = ndi.distance_transform_edt(~occ) * h; lab, _ = ndi.label(d > 3); out = lab == lab[0, 0, 0]; A = ndi.gaussian_filter(np.where(out, -ndi.distance_transform_edt(out), ndi.distance_transform_edt(~out)) * h - 3, 1.)
-        A = A - 14 * smoothstep(-6, 22, np.interp(-x, [70, 85, 100, 112, 125, 140], [690, 706, 720, 745, 785, 800]) - z)   # 外の下のかどは、丸くもぐらせる
+        A = A - 14 * smoothstep(-6, 22, np.interp(-x, [45, 60, 75, 90, 105, 118, 130, 142], [700, 706, 711, 720, 740, 772, 812, 850]) - z)   # 外の下のかどは、丸くもぐらせる
         u = z - np.interp(-x, *BUTTOCK); deep = plump(x, y, z) - 1 + 8 * smoothstep(4, -8, np.where(x < -30, u, 9)) + 50 * smoothstep(-20, -30, x) * smoothstep(-40, -60, y) + 14 * smoothstep(-122, -142, y) + 50 * smoothstep(-8, -28, u) * (x < -30) + 50 * smoothstep(20, 60, u)
-        s = Fskin[b]; P = np.minimum(s - deep, deep + 9 - s); A = np.maximum(A, P) + np.maximum(6 - np.abs(A - P), 0) ** 2 / 24
+        # 股の下をまたいで、内ももの上の端まで（内転筋の上の端の、切れ端のような先をおおう）
+        web = 9 - 1.5 * smoothstep(-60, -95, y) + 16 * smoothstep(752, 728, z) + (5 + 11 * smoothstep(-10, -22, x)) * smoothstep(-126, -144, y) + 50 * smoothstep(-30, -44, x) + 50 * smoothstep(795, 835, z) + 20 * smoothstep(-30, -5, y)
+        s = Fskin[b]
+        for e in deep, web: P = np.minimum(s - e, e + 9 - s); A = np.maximum(A, P) + np.maximum(6 - np.abs(A - P), 0) ** 2 / 24
         v, f, _, _ = measure.marching_cubes(A.astype(np.float32), 0.0); q = max(trimesh.Trimesh(v * h + o, f, process=False).split(only_watertight=False), key=lambda q: len(q.faces))
         if q.volume < 0: q.invert()
         return taubin(cut_half(q), 8)
@@ -525,6 +528,10 @@ for i, (k, m) in enumerate(sorted(dec.items())):
     melt = np.zeros(len(t))   # 芯に溶けこむ度合い
     if FORM: v = np.array(m2.vertices); meat = meat * np.where(v[:, 0] < -170, smoothstep(800, 834, v[:, 2]), 1.0); melt = fade(k, v, t); j = near_core.query(v)[1]; d = ((v - core.vertices[j]) * core_n[j]).sum(1); v -= core_n[j] * ((d + 0.8) * smoothstep(0.4, 1, melt) * (d < 9))[:, None]; m2.vertices = v; nn = nn * (1 - melt)[:, None] + core_n[j] * melt[:, None]; nn /= np.linalg.norm(nn, axis=1, keepdims=True)
     M.append(dict(k=k, m=m2, n=nn, s=s, t=t, meat=meat, r=rid, id=i + 1, melt=melt))
+if FORM:   # 大臀筋の縁のまわり: 縁で面の向きが急に変わると、前に倒れたとき、白い線やギザギザに見える。縁に近いほど、どの面の向きも、皮ふの向きに寄せる
+    q = dec['FJ1418']; u_, c_ = np.unique(np.sort(q.edges, 1), axis=0, return_counts=True); a, b = q.vertices[u_[c_ == 1].T]; a = np.vstack([a + (b - a) * s_ for s_ in np.linspace(0, 1, 5)]); HEM = cKDTree(a[a[:, 0] < -1]); Fsoft = ndi.gaussian_filter(Fskin, 2)
+    def calm(v, n): k = .9 * smoothstep(15, 3, HEM.query(v)[0])[:, None]; n = n * (1 - k) - grad(Fsoft, v) * k; n[np.abs(v[:, 0]) < .01, 0] = 0; return n / np.linalg.norm(n, axis=1, keepdims=True)
+    for q in M: q['n'] = calm(np.asarray(q['m'].vertices), q['n'])
 for q in M:
     q['edge'] = np.ones(len(q['m'].vertices))
 for r in range(len(REGIONS)):
@@ -602,10 +609,13 @@ if FORM:   # 大円筋（FJ1507）の、広背筋の下にかくれた所は、�
     m = next(q['m'] for q in M if q['k'] == 'LAT'); k, l = (np.where(ID == next(q['id'] for q in M if q['k'] == n))[0] for n in ('FJ1507', 'LAT')); c, d, t = trimesh.proximity.closest_point(m, V[k]); up = ((V[k] - c) * m.face_normals[t]).sum(1)
     on = (up < -.5) & (np.abs(up) > .7 * d) & (d < 30); k, l = k[on], l[cKDTree(V[l]).query(c[on])[1]]
     for x in (R, r2, d2, ME, ED, aom, melt): x[k] = x[l]
-pack('muscles', V, N, F, np.where(R == NONE, 0, R), r2, ID, np.where(R == NONE, 0, (0.30 + 0.70 * ME) * (0.45 + 0.55 * ED)), np.exp(-(d2 / 9.0) ** 2) * 0.30, ME + (1 - ME) * low, aom, S_, T_, melt)
+cool = 1
+if FORM: on = ID == next(q['id'] for q in M if q['k'] == 'FJ1418'); cool = 1 - on * smoothstep(-15, -60, V[:, 1]) * smoothstep(-48, -36, V[:, 0]); V[on & (np.abs(V[:, 0]) < .01), 0] = .8   # 大臀筋が股の下をまたぐ所: 光は弱める。正中は、左右を少し重ねて、曲げたときに細い線が見えないようにする
+pack('muscles', V, N, F, np.where(R == NONE, 0, R), r2, ID, np.where(R == NONE, 0, (0.30 + 0.70 * ME) * (0.45 + 0.55 * ED)) * cool, np.exp(-(d2 / 9.0) ** 2) * 0.30, ME + (1 - ME) * low, aom, S_, T_, melt)
 def finen(m, fine, sig):
     v = np.asarray(m.vertices); a = vnormals(m); b = fine(v, sig); b[(a * b).sum(1) < 0.2] = 0; n = a * 0.25 + b; n[np.abs(v[:, 0]) < 0.01, 0] = 0; return n / np.linalg.norm(n, axis=1, keepdims=True)
 V, N = np.asarray(core_d.vertices), finen(core_d, fine_core, 4.0)
+if FORM: N = calm(V, N)
 o, d = nearest2(V, None); z = np.zeros(len(V)); cover = z
 if FORM:   # 筋肉にすっかりおおわれている所ほど 255。曲げたときに筋肉の上へ突き出ないように、描くとき、奥行きを下げる（src/avatar/body.ts）
     sc = trimesh.util.concatenate(list(rough.values())); sc = RayMeshIntersector(trimesh.util.concatenate([sc, mirrored(sc)])); out = np.zeros(len(V), bool)
