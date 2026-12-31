@@ -165,7 +165,7 @@ function pointsOn(p: Part): Vector3[] {
 interface Pose { bones: { a: Vector3; u: Vector3; r: number }[]; parts: Vector3[][] }
 const poseOf = ({ p }: RigFrame, gear: readonly Gear[]): Pose => ({
   bones: BONES.map(([from, to, r]) => { const a = new Vector3().fromArray(p, jointIndex(from) * 3); return { a, u: new Vector3().fromArray(p, jointIndex(to) * 3).sub(a), r }; }),
-  parts: gear.flatMap(g => placed(g).filter(p => p.look === 'plate' || (p.shape === 'box' && p.veil)).map(pointsOn)), // 細い案内棒は、まわりの柱に合わせるだけで、数えない
+  parts: gear.flatMap(g => placed(g).filter(p => p.look === 'plate' || (p.shape === 'box' && p.veil === true)).map(pointsOn)), // 棒（案内棒・滑車）は、まわりの柱に合わせるだけで、数えない
 });
 const on = new Vector3(), STEP = [5, 8] as const, NEAR = 2.8;
 /** eye から見て、体を隠す度合い（0〜1）。部品ごとに、面のうち体に重なる割合を数え、いちばん大きいもので決める。4% までは 0、34% からは 1 */

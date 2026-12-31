@@ -13,8 +13,9 @@ interface PartBase {
   hold?: boolean;
   /** 枠・柱・つなぎの腕など。手に持つ器具との当たりを確かめず、体を支える物に数えず、カメラも入れない（体の中を通る・床に沈むのは見る。クッションだけは、体との当たりも見ない） */
   ghost?: boolean;
-  /** 体の手前に来ると、体を隠すもの（背もたれ・足の板・重りの板・太い柱と枠）。その向きから見ると、みんないっしょに、向こうの見えるガラスになる。動く腕・レバー・握りには書かない（透かすと、体の中を通って見える） */
-  veil?: boolean;
+  /** 体の手前に来ると、体を隠すもの（背もたれ・足の板・重りの板・太い柱と枠）。その向きから見ると、みんないっしょに、向こうの見えるガラスになる。動く腕・レバー・握りには書かない（透かすと、体の中を通って見える）。
+   * 'with' = ほかのものがガラスになるときに、いっしょになるだけ（それが体を隠すかどうかは、数えない） */
+  veil?: boolean | 'with';
   /** 床に敷くもの。影を落とさない */
   flat?: boolean;
 }
@@ -242,8 +243,9 @@ export function bench(opt: BenchOptions = {}): Bench {
       // 背もたれは、後ろへ回して体の手前に来たら、ガラスになる（ならないと、背中も、背中の光も見えない）
       const parts = [...cushion(addScaled(hinge, up, length / 2 + backFrom), w, length, qAxis([1, 0, 0], back)).map(p => ({ ...p, veil: true })), ...cushion(addScaled(hinge, fw, (seatFrom + seatTo) / 2), w + 0.04, seatTo - seatFrom, qAxis([1, 0, 0], -tilt))];
       if (opt.bare) return parts;
-      const knee: Vec3 = [0, height - PAD - 0.06, z + 0.06], rest = addScaled(addScaled(hinge, up, length * 0.52), nb, -PAD - BOARD - 0.03), rear: Vec3 = [0, 0.03, Math.min(rest[2], hinge[2] - 0.35)], front: Vec3 = [0, 0.03, z + 0.1]; // 前の床の棒は、手前に引いた足のかかとより後ろ
-      return [...parts, strut(front, [0, 0.03, rear[2] - 0.02], 0.06, {}), strut(front, knee, 0.06, {}), strut(knee, addScaled(addScaled(hinge, up, 0.06), nb, -PAD - 0.04), 0.05, {}), strut(rear, rest, 0.05, { veil: true }), strut(addScaled(rest, up, -0.26), addScaled(rest, up, 0.2), 0.045, { veil: true }), foot(front[2], 0.32), foot(rear[2], 0.52)];
+      // 座面の前を上げたベンチは、座面の裏に沿って骨を通す（まっすぐ渡すと、座面の中を通る）
+      const under = (s: number, d: number): Vec3 => addScaled(addScaled(hinge, fw, s), ns, -PAD - BOARD - d), knee: Vec3 = low ? under(0.18, 0.02) : [0, height - PAD - 0.06, z + 0.06], rest = addScaled(addScaled(hinge, up, length * 0.52), nb, -PAD - BOARD - 0.03), rear: Vec3 = [0, 0.03, Math.min(rest[2], hinge[2] - 0.35)], front: Vec3 = [0, 0.03, z + 0.1]; // 前の床の棒は、手前に引いた足のかかとより後ろ
+      return [...parts, strut(front, [0, 0.03, rear[2] - 0.02], 0.06, {}), strut(front, knee, 0.06, {}), ...(low ? [strut(knee, under(-0.04, 0.02), 0.05, { veil: 'with' }), strut(under(-0.03, 0.02), addScaled(rest, up, -0.24), 0.05, { veil: 'with' })] : [strut(knee, addScaled(addScaled(hinge, up, 0.06), nb, -PAD - 0.04), 0.05, { veil: 'with' })]), strut(rear, rest, 0.05, { veil: true }), strut(addScaled(rest, up, -0.26), addScaled(rest, up, 0.2), 0.045, { veil: true }), foot(front[2], 0.32), foot(rear[2], 0.52)];
     })),
     back: { point: hinge, normal: nb, along: up, gear: name }, seat: { point: hinge, normal: ns, along: fw, gear: name },
   };
@@ -316,13 +318,13 @@ const WEIGHT = [...slabs(0.075 + 7 * 0.034, 4), rod([0, 0.45, 0], [0, 0.6, 0], 0
 export function cableTower(pulley: Vec3, back: Vec3 = [0, 0, 1], height = 2.25): Gear {
   const b = norm([back[0], 0, back[2]]);
   return gear('ケーブルの柱', once(`ケーブルの柱${[pulley[1], height]}`, () => [
-    ...mirrorParts([strut([0.1, 0.04, 0.17], [0.1, height, 0.17], 0.05), rod([0.018, pulley[1] - 0.03, 0.02], [0.018, pulley[1] + 0.03, 0.17], 0.01, 'dark', { ghost: true })]),
+    ...mirrorParts([strut([0.1, 0.04, 0.17], [0.1, height, 0.17], 0.05), rod([0.018, pulley[1] - 0.03, 0.02], [0.018, pulley[1] + 0.03, 0.17], 0.01, 'dark', WIDE)]),
     ...wheel(pulley[1]), box([0, pulley[1], 0.14], [0.26, 0.16, 0.05], 'dark', undefined, WIDE),
     box([0, height, 0.26], [0.3, 0.06, 0.3], 'dark', undefined, WIDE), box([0, 0.03, 0.26], [0.62, 0.06, 0.5], 'dark', undefined, WIDE),
   ]), [pulley[0], 0, pulley[2]], qFrame([0, 0, 1], [0, 1, 0], b, [0, 1, 0]));
 }
-/** 滑車の輪（みぞの付いた円板）。軸だけは ghost にしない: カメラが、ケーブルの出どころまで入れる（体の外 25cm まで。それより高い滑車は、画面の題の下に隠れて、ケーブルが空中で消えて見える） */
-const wheel = (y: number, z = 0): Rod[] => [rod([-0.006, y, z], [0.006, y, z], 0.042, 'dark', { ghost: true }), ...mirrorParts([rod([0.006, y, z], [0.012, y, z], 0.05, 'dark', { ghost: true })]) as Rod[], rod([-0.02, y, z], [0.02, y, z], 0.012, 'steel')];
+/** 滑車の輪（みぞの付いた円板）。軸だけは ghost にしない: カメラが、ケーブルの出どころまで入れる（体の外 25cm まで。それより高い滑車は、画面の題の下に隠れて、ケーブルが空中で消えて見える）。柱がガラスになる向きでは、いっしょにガラスになる（黒いままだと、正面から見たロウで、股に重なる） */
+const wheel = (y: number, z = 0): Rod[] => [rod([-0.006, y, z], [0.006, y, z], 0.042, 'dark', WIDE), ...mirrorParts([rod([0.006, y, z], [0.012, y, z], 0.05, 'dark', WIDE)]) as Rod[], rod([-0.02, y, z], [0.02, y, z], 0.012, 'steel', { veil: true })];
 /** ラットプルダウンのマシン: 座面（seat = 上の面の高さ）・太ももを押さえるパッド（thigh = パッドの下の面の高さと、前後の位置）・上の滑車（pulley）・重りの束。持ち上がる重りは weight(stack, 高さ) で足す */
 export function latMachine(opt: { seat: number; thigh: { y: number; z: number }; pulley: Vec3; column?: number }): Gear & { seat: Surface; stack: Vec3 } {
   const col = opt.column ?? opt.thigh.z + 0.42, [, py, pz] = opt.pulley, r = 0.055, ty = opt.thigh.y + r, top = py + 0.12, behind: Vec3 = [0, 0, col + 0.17];
@@ -331,7 +333,7 @@ export function latMachine(opt: { seat: number; thigh: { y: number; z: number };
       ...cushion([0, opt.seat, 0.02], 0.4, 0.36), strut([0, 0.05, 0.05], [0, opt.seat - PAD - BOARD, 0.05], 0.06, {}), strut([0, 0.03, -0.1], [0, 0.03, col], 0.06),
       ...mirrorParts([rod([0.05, ty, opt.thigh.z], [0.27, ty, opt.thigh.z], r, 'pad')]), rod([-0.29, ty, opt.thigh.z], [0.29, ty, opt.thigh.z], 0.016, 'steel', { ghost: true }),
       strut([0, ty, opt.thigh.z], [0, ty, col], 0.05), strut([0, 0.03, col], [0, top, col], 0.07), strut([0, top, pz - 0.08], [0, top, behind[2] + 0.04], 0.07),
-      ...placed(stack(behind, top)), ...mirrorParts([rod([0.018, py, pz], [0.018, py + 0.1, pz], 0.009, 'dark', { ghost: true })]), ...wheel(py, pz), strut([-0.24, 0.03, -0.1], [0.24, 0.03, -0.1], 0.06),
+      ...placed(stack(behind, top)), ...mirrorParts([rod([0.018, py, pz], [0.018, py + 0.1, pz], 0.009, 'dark', WIDE)]), ...wheel(py, pz), strut([-0.24, 0.03, -0.1], [0.24, 0.03, -0.1], 0.06),
     ])),
     seat: { point: [0, opt.seat, 0], normal: [0, 1, 0], along: [0, 0, 1], gear: 'マシン' }, stack: behind,
   };

@@ -5,6 +5,7 @@ export const LEGS: readonly FormSource[] = [
   {
     id: 'squat', label: 'バーベルスクワット', aliases: ['スクワット', 'バックスクワット', 'バーベルバックスクワット', 'ハイバースクワット', 'スクワット（バーベル）', 'バックスクワット（バーベル）', 'パラレルスクワット'],
     view: { yaw: 34, pitch: 3, zoom: 1 }, tempo: { out: 2.2, hold: 0.3, back: 1.4, rest: 0.7, work: 'back' },
+    light: { glutes: { spot: 'gluteMax', sides: [1.2, 1.2] } },
     cues: ['足の真ん中に体重を乗せる', 'つま先と同じ向きに膝を出す', '胸を張ったまま、しゃがむ'],
     mistakes: ['膝が内側に入る', '腰が丸まる'],
     load: () => import('../moves/squat.ts'),
@@ -27,6 +28,7 @@ export const LEGS: readonly FormSource[] = [
   {
     id: 'romanian-deadlift', label: 'ルーマニアンデッドリフト', aliases: ['ルーマニアンデッド', 'ルーマニアデッドリフト', 'RDL', 'バーベルルーマニアンデッドリフト', 'ルーマニアンデッドリフト（バーベル）'],
     view: { yaw: 120, pitch: 8, zoom: 1 }, tempo: { out: 2.2, hold: 0.3, back: 1.5, rest: 0.5, work: 'back' },
+    light: { hamstrings: { spot: 'hamBack' }, glutes: { spot: 'gluteMax', sides: [1.2, 1.2] } },
     cues: ['膝は軽く曲げたまま、変えない', 'お尻を、真後ろへ引いていく', 'バーを、脚に沿わせて下ろす'],
     mistakes: ['背中が丸まる', '膝を曲げて、しゃがんでしまう'],
     load: () => import('../moves/romanian-deadlift.ts'),

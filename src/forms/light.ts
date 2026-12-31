@@ -4,9 +4,9 @@
 import type { Muscle } from '../muscles.ts';
 import type { Vec3 } from './skeleton.ts';
 
-export type Spot = 'collar' | 'chestUpper' | 'chestLower' | 'trapUpper' | 'trapMiddle' | 'absLower' | 'absUpper' | 'brachioradialis' | 'deltSide';
+export type Spot = 'collar' | 'chestUpper' | 'chestLower' | 'trapUpper' | 'trapMiddle' | 'absLower' | 'absUpper' | 'brachioradialis' | 'deltSide' | 'gluteMax' | 'hamBack';
 export interface Aim {
-  /** 左・右それぞれの、強さの倍率（省くと 1）。片手・片脚の種目で、休んでいる側を弱める */
+  /** 左・右それぞれの、強さの倍率（省くと 1）。片手・片脚の種目で、休んでいる側を弱める。見えにくい補助を、両側とも少し強める */
   sides?: readonly [left: number, right: number];
   /** 部位の中の、よく働く所（省くと、部位の全体） */
   spot?: Spot;
@@ -22,8 +22,8 @@ export const SPOTS: Readonly<Record<Spot, Place>> = {
   collar: { at: [-0.094, 1.392, 0.052], size: [0.055, 0.026, 0.045], rest: 0.12 },
   /** 大胸筋の全体が弱く、上のほうほど明るい（インクラインプレス。上だけを光らせると、バーと手に隠れて、首の横が光って見える） */
   chestUpper: { at: [-0.085, 1.325, 0.09], size: [0.075, 0.08, 0.06], rest: 0.56 },
-  /** 大胸筋の下のほう（ディップ） */
-  chestLower: { at: [-0.085, 1.272, 0.11], size: [0.06, 0.042, 0.05], rest: 0.42 },
+  /** 大胸筋の全体が、肩のきわまで光り、真ん中の少し下がいちばん明るい（ディップ。下のほうだけを光らせると、丸い光が2つ並び、下のふちで切れて、下着を付けているように見える） */
+  chestLower: { at: [-0.1, 1.318, 0.095], size: [0.1, 0.06, 0.07], rest: 0.48 },
   /** 僧帽筋の上部（首の横から肩の先。腕を横や上へ上げる種目） */
   trapUpper: { at: [-0.06, 1.445, -0.045], size: [0.06, 0.036, 0.045], rest: 0.08 },
   /** 僧帽筋の中部・下部と菱形筋（肩甲骨の間。引く種目） */
@@ -36,4 +36,8 @@ export const SPOTS: Readonly<Record<Spot, Place>> = {
   brachioradialis: { at: [-0.256, 1.08, 0.016], size: [0.02, 0.085, 0.022], rest: 0.16 },
   /** 三角筋の横の全体（肩のプレス。前から見えるのは前のふちだけなので、ふちまで同じ強さで光らせる） */
   deltSide: { at: [-0.205, 1.362, 0], size: [0.05, 0.1, 0.05], rest: 1 },
+  /** 大臀筋の、外から見える面（補助のとき。部位の全体に当てると、真ん中が筋肉の奥に来て、面はほとんど光らない） */
+  gluteMax: { at: [-0.085, 0.905, -0.085], size: [0.06, 0.07, 0.045], rest: 0.75 },
+  /** ハムストリングの後ろの面（内ももの側のふちまで光らせると、前から見て細い赤い線になり、切り傷に見える） */
+  hamBack: { at: [-0.07, 0.62, -0.055], size: [0.06, 0.16, 0.02], rest: 0.2 },
 };

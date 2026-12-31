@@ -24,6 +24,8 @@ export interface FormCamera {
   distance: number;
   /** 画面の真ん中に写す点 */
   target: Vec3;
+  /** 横に回したときに、見下ろす角度に足す分（度）と、離れる倍率。横の向きだけで決まり、yaw では 0 と 1（src/forms/camera.ts の liftFor） */
+  lift?: (yaw: number) => { up: number; back: number };
 }
 
 export interface FormStage {
@@ -82,11 +84,13 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   let tick: ((seconds: number) => void) | null = null;
 
   // ---- カメラ ----
-  const goal: { -readonly [k in keyof FormCamera]: k extends 'target' ? Vector3 : number } = { yaw: 25, pitch: 10, distance: 5.6, target: new Vector3(0, 0.88, 0) };
+  const goal: { -readonly [k in Exclude<keyof FormCamera, 'lift'>]: k extends 'target' ? Vector3 : number } = { yaw: 25, pitch: 10, distance: 5.6, target: new Vector3(0, 0.88, 0) };
   const now = { ...goal, target: goal.target.clone() };
   let zoom = 1, zoomNow = 1, spin = 0; // 指で寄せた分と、離したあとの勢い（度／秒）
+  const level = () => ({ up: 0, back: 1 });
+  let lift: NonNullable<FormCamera['lift']> = level;
   function place(camera: PerspectiveCamera): void {
-    const d = now.distance * zoomNow, y = now.yaw * RAD, p = now.pitch * RAD;
+    const { up, back } = lift(now.yaw), d = now.distance * zoomNow * back, y = now.yaw * RAD, p = clamp(now.pitch + up, ...PITCH) * RAD;
     camera.position.set(now.target.x + Math.sin(y) * Math.cos(p) * d, now.target.y + Math.sin(p) * d, now.target.z + Math.cos(y) * Math.cos(p) * d);
     camera.lookAt(now.target);
     camera.near = Math.max(0.1, d - 2.6); camera.far = d + 4;
@@ -152,7 +156,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
     if (fingers.size === 2) { const after = gap(); if (before > 0 && after > 0) zoom = zoomNow = clamp((zoom * before) / after, ...ZOOM); }
     else {
       goal.yaw -= dx * TURN; now.yaw -= dx * TURN; // 指についてくる
-      const p = clamp(goal.pitch + dy * TILT, ...PITCH); now.pitch += p - goal.pitch; goal.pitch = p;
+      const { up } = lift(goal.yaw), p = clamp(goal.pitch + dy * TILT, PITCH[0] - up, PITCH[1] - up); now.pitch += p - goal.pitch; goal.pitch = p;
       const s = Math.max(0.001, (e.timeStamp - last) / 1000); spin = spin * 0.6 + ((-dx * TURN) / s) * 0.4; last = e.timeStamp;
     }
     stage.invalidate();
@@ -172,7 +176,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
     setLevels(levels) { body.setLevels(levels, 'load', true); stage.invalidate(); },
     aim(aims) { body.aim(aims); stage.invalidate(); },
     setCamera(v, immediate = false) {
-      goal.pitch = clamp(v.pitch, ...PITCH); goal.distance = v.distance; goal.target.set(...v.target); zoom = 1; spin = 0;
+      goal.pitch = clamp(v.pitch, ...PITCH); goal.distance = v.distance; goal.target.set(...v.target); lift = v.lift ?? level; zoom = 1; spin = 0;
       goal.yaw = v.yaw + 360 * Math.round((now.yaw - v.yaw) / 360); // 近い方へ回る
       if (immediate || options.reducedMotion) copyView();
       stage.invalidate();

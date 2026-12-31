@@ -145,7 +145,7 @@ export function chestPress({ from = 126, to = 12, width = 0.56 }: Range & { widt
   const go = norm([-0.1, 0, 1]), axis = cross(Y, go), lean = 20; // lean = 始めに、腕が後ろへ倒れている角度
   // 握りは、肩の 14cm 下（胸の真ん中の、少し下）。これより高いと、前腕を床と平行にそろえたときに、肘が肩の高さへ近づく
   const start: Vec3 = [width / 2, chest[1] - 0.03, chest[2] + 0.03], r = (start[1] - 0.04) / Math.cos(lean * DEG), pivot = add(start, qRot(qAxis(axis, -lean), [0, -r, 0])), at = (deg: number): Vec3 => add(pivot, qRot(qAxis(axis, deg), [0, r, 0]));
-  const arms = (deg: number): ArmReach => ({ grip: at(deg), thumb: scale(axis, -1), elbow: [1, -0.6, -0.8], wrist: 28 }); // 手首を反らして、手のひらの付け根を、握りの真後ろへ
+  const arms = (deg: number): ArmReach => ({ grip: at(deg), thumb: scale(axis, -1), elbow: [1, -0.6, -0.8], wrist: 14 }); // 手首を少し反らして、握りの軸を、前腕の線に近づける
   const turnFor = (bend: number): number => find(-lean - 6, 40, deg => bend - armOf(body, arms(deg)).state.bend), a = turnFor(from), b = turnFor(to);
 
   const hand = add(pivot, [0, r, 0]), out = (y: number): Vec3 => addScaled(add(pivot, [0, y, 0]), axis, 0.1);
@@ -183,7 +183,9 @@ export function lateralRaise({ from = 14, to = 88 }: Range = {}): Machine {
   const m = armOf(body, arms(half)), { grip: hand, thumb } = m.state, out = outOf(half), back = -0.3, pivot = add(add(scale(L, cx), [0, cy, 0]), scale(A, elbow(half)[2] + back));
   /** 肘から、前腕の先へ s、皮ふの外へ off の所 */
   const by = (s: number, off: number): Vec3 => addScaled(addScaled(m.elbow, A, s), out, off);
-  const arm = joined('上げる腕', lever([pivot, by(back, 0.05), by(0, 0.125), by(0.2, 0.12), addScaled(hand, thumb, -0.075)], A, 0.02), pad(by(0.07, SKIN.elbowOut - PRESS), scale(out, -1), A, [0.11, 0.2, 0.05]), grip(hand, thumb, 0.13)), other = mirrored(arm);
+  // パッドは、背もたれといっしょにガラスにする（黒いままだと、後ろから見たときに前腕を全部隠して、手だけが浮いて見える）
+  const press = pad(by(0.07, SKIN.elbowOut - PRESS), scale(out, -1), A, [0.11, 0.2, 0.05]), clear = { ...press, parts: press.parts.map(p => ({ ...p, veil: 'with' as const })) };
+  const arm = joined('上げる腕', lever([pivot, by(back, 0.05), by(0, 0.125), by(0.2, 0.12), addScaled(hand, thumb, -0.075)], A, 0.02), clear, grip(hand, thumb, 0.13)), other = mirrored(arm);
   const [px, , pz] = pivot, still = [chair, frame(chair), gear('柱', [strut([0, 0.03, pz - 0.1], [0, cy + 0.05, pz - 0.1], 0.08), strut([-px - 0.06, cy, pz - 0.07], [px + 0.06, cy, pz - 0.07], 0.07)])];
   return {
     chair,
