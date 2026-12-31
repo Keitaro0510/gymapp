@@ -36,7 +36,7 @@ test('圏外で保存した記録は、端末に残り、つながったら送�
   expect(await outboxKgs(page)).toEqual([501]);
   server.offline = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect.poll(() => serverKgs(server)).toEqual([501]);
+  await expect.poll(() => serverKgs(server), { timeout: 20_000 }).toEqual([501]); // 読み直しが終わってから送るので、混んでいると5秒を過ぎる
   await expect(mark).toHaveCount(0);
   expect(await outboxKgs(page)).toEqual([]);
 });
@@ -55,7 +55,7 @@ test('前の版で圏外のまま保存した記録は、新しい版にもど�
   expect(await outboxKgs(page)).toEqual([502, 503]);
   server.offline = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect.poll(() => serverKgs(server)).toEqual([502, 503]);
+  await expect.poll(() => serverKgs(server), { timeout: 20_000 }).toEqual([502, 503]);
 });
 
 test('新しい版が古いメモリのまま復元されても、読み込み直すので、前の版の送信待ちを上書きしない', async ({ page, server }) => {

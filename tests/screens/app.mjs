@@ -36,6 +36,7 @@ export const test = base.extend({
     context.on('weberror', e => problems.push(`画面の誤り: ${e.error().message}`));
     context.on('console', m => {
       if (m.type() !== 'error' || /net::ERR_(INTERNET_DISCONNECTED|FAILED)/.test(m.text()) || allowErrors?.test(m.text())) return;
+      if (/status of 404/.test(m.text()) && m.location().url.includes('/rest/v1/gym_reviews')) return; // 週の講評の表は、本番にまだない（ブラウザ自身の表示）
       problems.push(`コンソールの誤り: ${m.text()}`);
     });
     if (flowing) await context.clock.install({ time: NOW }); else await context.clock.setFixedTime(NOW);

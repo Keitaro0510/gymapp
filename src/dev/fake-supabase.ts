@@ -78,6 +78,9 @@ export class FakeSupabase {
 
     if (method === 'GET' && pathname === '/rest/v1/sync_state') return reply(this.epoch === 1 ? [] : [{ epoch: this.epoch }]);
     const table = /^\/rest\/v1\/(gym_[a-z]+)$/.exec(pathname)?.[1];
+    // 週の講評の表は、本番にまだない（2026年12月）。this.tables.gym_reviews を入れると、ある場合を試せる
+    if (method === 'GET' && table === 'gym_reviews' && !this.tables.gym_reviews)
+      return reply({ code: 'PGRST205', details: null, hint: null, message: "Could not find the table 'public.gym_reviews' in the schema cache" }, 404);
     if (method === 'GET' && table && this.tables[table]) {
       const order = (searchParams.get('order') ?? 'id.asc').split(',').map(o => o.split('.')[0] ?? 'id');
       const rows = [...this.tables[table]].sort((a, b) => order.reduce((d, k) => d || compare(a[k], b[k]), 0));
