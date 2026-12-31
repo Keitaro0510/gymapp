@@ -45,3 +45,25 @@ export function spineAt(x: number, y: number, z: number): number {
   const across = Math.abs(x);
   return strength * smooth(inner - SOFT[0], inner + SOFT[0], across) * (1 - smooth(outer - SOFT[1], outer + SOFT[1], across)) * (1 - smooth(BACK[0], BACK[1], z));
 }
+
+/** 光っていないとき、押したら脊柱起立筋にする範囲: 僧帽筋の下の先（細くとがる手前）から仙骨までの高さと、背骨からの距離 */
+const WAIST = { top: 1.08, bottom: 0.83, half: 0.08 } as const;
+/** これより弱い光や、回復の色のこれより小さい差は、目ではほとんど分からない（body.ts の heatAmount） */
+const SEEN = 0.3;
+/** 押した所での、部位の見え方。bright = 濃さ 1 のときの明るさ（その部位でない所は 0）、level = いまの濃さ */
+export interface Shine { bright: number; level: number }
+
+/**
+ * 押した所で開くのは、脊柱起立筋か。ちがえば、そこにもとからある部位（own）。いま見えているほうにする。
+ * 負荷の光は、明るいほうが見える。回復の色は、脊柱起立筋の所だけ塗りかえて描くので、差があれば、見えているのは脊柱起立筋。
+ * どちらも光っていない・同じくらいなら、場所で決める: 僧帽筋の下の先より上は own、その下の背骨の両わきと、腰の筋肉のない白い膜は脊柱起立筋
+ */
+export function opensSpine(at: { x: number; y: number; z: number }, own: Shine, spine: Shine, recovery: boolean): boolean {
+  const across = Math.abs(at.x), here = spineAt(Math.max(across, 0.02), at.y, at.z);   // 左右の2本の間の溝は、指より細いので、そこも入れる
+  if (recovery) { if (here > 0.5 && Math.abs(spine.level - own.level) > SEEN) return true; }
+  else {
+    const over = own.bright * own.level, under = here * spine.bright * spine.level;
+    if (Math.max(over, under) > SEEN && Math.abs(over - under) > 0.08) return under > over;
+  }
+  return at.y < WAIST.top && at.y > WAIST.bottom && across < WAIST.half && at.z < BACK[1] && (here > 0.5 || own.bright < SEEN);
+}
