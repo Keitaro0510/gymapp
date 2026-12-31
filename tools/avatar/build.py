@@ -691,13 +691,13 @@ pack('core', V, N, core_d.faces, r1, r2, cover, near[:, 0], near[:, 1], band, ao
 V, N = np.asarray(sk_d.vertices), fine_skin(np.asarray(sk_d.vertices), 3.5)
 if FORM: a_ = (smoothstep(-105, -140, V[:, 1]) * smoothstep(1410, 1440, V[:, 2]))[:, None]; N = N * (1 - a_) + fine_skin(V, 10.0, 160) * a_; matte = a_[:, 0] * smoothstep(1590, 1545, V[:, 2])   # 顔は、映りこみが割れないように、向きをなだらかにし、映りこみそのものも弱める（matte）
 N[np.abs(V[:, 0]) < 0.01, 0] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
-rim = np.ones(len(V))   # 縁の光の強さ
+rim, cut = np.ones(len(V)), np.zeros(len(V))   # 縁の光の強さと、わきの切れ目のふち（1。描くとき、いちばん外の輪郭でない所だけ、縁の光を弱める。src/avatar/body.ts）
 if FORM:   # 曲げると細かく折れて、白い点や、はしごのような印になる所（点 a から b まで、半径 r）は消す: 股の、下から前へ回りこむ面と、わきの切れ目の前の端
     for a, b, r in (([0, -60, 742], [0, -175, 840], 42), ([-175, -131, 1263], [-165, -140, 1244], 24)):
         a, b = np.array(a, float), np.array(b, float); t = np.clip((V - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)[:, None]
         rim = np.minimum(rim, 1 - np.exp(-(np.linalg.norm(V - a - t * (b - a), axis=1) / r) ** 4))
-    rim *= .3 + .7 * smoothstep(4, 22, cKDTree(z_['fold']).query(V)[0])   # わきの切れ目のふちは、腕を上げると、体の横を下りる白い線になるので、弱める
+    cut = smoothstep(22, 4, cKDTree(z_['fold']).query(V)[0])
 o, d = nearest2(V, None); z = np.zeros(len(V))
-pack('skin', V, N, sk_d.faces, o[:, 0], o[:, 1], z, np.exp(-(np.maximum(d[:, 0] - 5, 0) / 20.0) ** 2), np.exp(-(np.maximum(d[:, 1] - 5, 0) / 20.0) ** 2) * 0.7, z, rim, z, z, matte if FORM else None)
+pack('skin', V, N, sk_d.faces, o[:, 0], o[:, 1], z, np.exp(-(np.maximum(d[:, 0] - 5, 0) / 20.0) ** 2), np.exp(-(np.maximum(d[:, 1] - 5, 0) / 20.0) ** 2) * 0.7, cut, rim, z, z, matte if FORM else None)
 json.dump(dict(regions=REGIONS, muscles={q['id']: [q['k'], q['r']] for q in M}, center={REGIONS[r]: np.vstack([q['m'].vertices for q in M if q['r'] == r]).mean(0).round(1).tolist() for r in range(len(REGIONS))}), open(OUT + '/meta.json', 'w'))
 log('done')

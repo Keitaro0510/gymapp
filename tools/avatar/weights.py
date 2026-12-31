@@ -46,6 +46,12 @@ def bony(F, v, core):
     芯は、骨の出っぱりのそばほど皮ふの近く（5.5mm 内側。3.5mm だと、深く曲げたとき、とがった先で皮ふの外へ出て、輪郭の光が欠ける）へ上げ、筋肉は、その 5mm 下へもぐらせる"""
     k = knob(*v.T); d = at_field(F, v); t = 5.5 + np.maximum(k - 16, 0) ** 2 / 45; to = np.maximum(np.minimum(d, t) - np.maximum(8 - np.abs(d - t), 0) ** 2 / 32, 4.6) if core else d + np.maximum(t + 5 - d, 0) * ss(36, 26, k)
     return np.where(((k < 45) & (v[:, 0] < -160))[:, None], inward(F, v, to, 8, 8), v)
+def under(D, V, F):
+    """わきの後ろで、ほかの筋肉のすぐ下（4mm まで）にある点を、中へ入れる量（mm）。補正の形は 2mm きざみなので、1mm しか離れていない筋肉は、腕を上げると入れかわって、点々と出る"""
+    g = np.fromfile(D + '/muscles.reg', np.uint8).reshape(-1, 4)[:, 2]; k = ss(1, .7, np.linalg.norm((V - [-122, -5, 1215]) / [60, 50, 90], axis=1)); on = np.where(k > 0)[0]; f = F[(k[F] > 0).all(1)]
+    b = np.array([[i, j, 4 - i - j] for i in range(5) for j in range(5 - i)]) / 4; T = V[f]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n = np.repeat(n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9), len(b), 0); T = np.einsum('kb,nbi->nki', b, T).reshape(-1, 3)
+    d, i = cKDTree(T).query(V[on], k=60); d = np.where(g[np.repeat(f[:, 0], len(b))[i]] == g[on, None], 99, d); m = d.argmin(1)[:, None]; d, i = (np.take_along_axis(v, m, 1)[:, 0] for v in (d, i))
+    out = np.zeros_like(V); out[on] = -n[i] * (2 * k[on] * ss(4, 2.5, d) * (((V[on] - T[i]) * n[i]).sum(1) < .3))[:, None]; return out
 def matrices(t):   # skin.ts の表（回転 x,y,z,w と移動）→ 3×4 の行列
     t = np.array(t).reshape(-1, 8); x, y, z, w = t[:, :4].T
     R = np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], 1).reshape(-1, 3, 3)
@@ -295,6 +301,7 @@ class Weights:
         hold = ss(.3, .8, body) * ss(1120, 1170, z) * ss(1340, 1300, z) * ss(-130, -90, y); wide = .16 if name == 'skin' else .155   # 腕を上げると、肩甲骨の下のかどが、あばらの幅より外へ出て、広背筋の上のかどが角（つの）のように見える。出すぎる分をおさえる
         flat = {self.ix['clavR']: (ss(-75, -35, y) * ss(1090, 1150, z) * ss(1430, 1390, z) * ss(175, 135, np.abs(x)) * ss(6, 30, np.abs(x)))[:, None], self.ix['foreR']: ss(80, 50, np.linalg.norm(V - self.at['foreR'], axis=1))[:, None]} if name == 'skin' else {}   # 肩甲骨といっしょに回る皮ふの、折れ目（背中に、明るい帯に見える）と、曲げた肘の細かいしわ（輪郭の光が、ぎざぎざになる）をならす
         to = bony(self.F, V, name == 'core'); aim = {} if name == 'skin' else {self.ix['foreR']: (to if name == 'core' else V, to)}   # 筋肉は、芯の下へもぐる所でも、面の向きは変えない（境に、影の線が出ないように）
+        if name == 'muscles': aim[self.ix['clavR']] = V, V + under(D, V, F)
         c, d = self.fixes(V, N, F, slope, i, q, hold, wide, flat, aim, self.snug(D, V, F, i, q / 255) if name == 'skin' else ())
         for x, ext in ((N.astype(np.float32), 'nrm'), (j, 'jnt'), (q, 'wts'), (a, 'grt'), (b, 'grb'), (c, 'fix'), (d, 'fxn')): x.tofile('%s/%s.%s' % (D, name, ext))
 

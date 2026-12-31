@@ -149,7 +149,7 @@ float inner(float from, float to) { return smoothstep(from, to, texture2D(uMask,
 
 const HEAT_VERTEX = /* glsl */`
 attribute vec4 _reg;   // x=部位 y=となりの部位 z=筋肉の番号（フォーム用の体の芯では、筋肉におおわれている度合い 0〜255） w=フォーム用の体の筋肉が、芯に溶けこむ度合い 0〜255
-attribute vec4 _wgt;   // x=部位の重み y=となりの重み z=肉づき w=くぼみの暗さ（フォーム用の体の皮ふでは、縁の光の強さ）
+attribute vec4 _wgt;   // x=部位の重み y=となりの重み z=肉づき w=くぼみの暗さ（フォーム用の体の皮ふでは、z=わきの切れ目のふちほど 1、w=縁の光の強さ）
 varying float vTemp;   // この場所の温度（濃さ × 中心への近さ）
 varying float vCool;   // 回復の色の濃さ
 varying float vPulse;
@@ -358,13 +358,14 @@ varying float vOpen;   // 縁の光の強さ。しわの奥や、強く引き伸
 varying float vFront;   // 肩の前（三角筋の前の、真ん中のあたり）は 1
 varying float vMatte;   // 映りこみを消す度合い（顔。目のくぼみや頬で割れて、傷やしみに見える）
 varying float vFace;    // 内側では縁とみなさない度合い（顔と、あごの角）
+varying float vCut;     // わきの切れ目のふちほど 1
 #endif
 void main() {
   heat();
   vec3 at = position, nor = normal;
   bend(at, nor); warm(at);
 #ifdef SKINNED
-  vOpen = smoothstep(0.1, 0.65, open) * _wgt.w; vMatte = _reg.w / 255.0;
+  vOpen = smoothstep(0.1, 0.65, open) * _wgt.w; vMatte = _reg.w / 255.0; vCut = _wgt.z;
   vFace = max(vMatte, 1.0 - smoothstep(0.026, 0.046, distance(vec3(-abs(position.x), position.yz), vec3(-0.067, 1.482, 0.104))));
   vFront = 1.0 - smoothstep(0.05, 0.09, distance(vec3(-abs(position.x), position.yz), vec3(-0.155, 1.306, 0.106)));
   // 曲げた膝の裏で、ももとふくらはぎの皮がふれ合う所は、縁の光が、白いかけらになる。膝を曲げるほど消す
@@ -386,7 +387,7 @@ ${EDGE}
 ${SPINE_LIGHT}
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
-varying float vOpen; varying float vFront; varying float vMatte; varying float vFace;
+varying float vOpen; varying float vFront; varying float vMatte; varying float vFace; varying float vCut;
 #endif
 void main() {
   vec3 n = normalize(vN), v = normalize(-vP);
@@ -400,7 +401,7 @@ void main() {
   float face = vFace * inner(0.5, 0.64);   // 顔の内側。鼻のわきや、あごの角は面が急に曲がるので、縁とみなすと傷に見える
   rim = max(rim, 0.62 * (1.0 - face) * (1.0 - smoothstep(0.7, 2.3, s2 / max(step1, 1e-5))));   // 輪郭の線は、細い手足でも2画素ぶんの太さを保つ（1画素だと、画素の境をまたぐたびに途切れて見える）
   rim *= (1.0 - (0.55 + 0.25 * end1) * in1) * (1.0 - 0.6 * face); wide *= 1.0 - (0.35 + 0.35 * end1) * in1;   // 縁の光は、いちばん外の輪郭に。内側の重なりは、弱く
-  float crease = vOpen * smoothstep(-0.35, -0.05, facing + fwidth(facing));   // しわの奥や、裏返った所の光は、まぶしい線になるので弱める
+  float crease = vOpen * (1.0 - vCut * (0.25 + 0.45 * in1)) * smoothstep(-0.35, -0.05, facing + fwidth(facing));   // しわの奥や、裏返った所の光は、まぶしい線になるので弱める。わきの切れ目のふちも、腕を上げると、体の横を下りる白い線になるので弱める（いちばん外の輪郭になっている所では、線が切れて見えないように、少しだけ）
   rim *= 0.2 + 0.8 * crease; wide *= 0.35 + 0.65 * crease;
   // 手前や奥へのびる腕や脚は、面の全体が縁のように光ってしまう。縁までの、画面の上での遠さ（m）を見積もり、遠ければ弱める。
   // 肩の前は、腕を後ろへ引くと面が細かく波打って、見積もりが三角のかけらに割れるので、弱めない
