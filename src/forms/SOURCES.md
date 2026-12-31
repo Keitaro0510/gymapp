@@ -74,6 +74,10 @@
 - https://www.acefitness.org/resources/everyone/exercise-library/185/triceps-pushdowns/ … 滑車は頭より上。肩甲骨を下げて寄せ、上腕は体の横に付けたまま、手首はまっすぐ。伸ばしきって一度止め、肘が前へ動き始める手前まで戻す
 - https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-5 … 順手。ケーブルが真下に垂れる近さに立ち、膝を軽くゆるめる。始めの前腕は、床と平行か少し上。上腕は動かさず、肘を固めない
 
+### スカルクラッシャー
+- https://www.acefitness.org/resources/everyone/exercise-library/36/lying-barbell-triceps-extensions/ … 平らなベンチで足は床。手のひらを足のほうへ向けて握り、バーが顔の真上で肘が伸びた所から、額か頭の少し後ろへ下ろす。上腕は床に垂直のまま、肘は肩幅、手首はまっすぐ
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-5 … 頭・肩・お尻・両足を付けたまま。左右の腕は平行で、肘は外でなく膝のほうへ向ける。頭か顔に触れる手前まで下ろす
+
 ## 腹
 
 （まだない）

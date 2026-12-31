@@ -37,4 +37,11 @@ export const ARMS: readonly FormSource[] = [
     mistakes: ['肘が前後に動く', '肩が上がり、体重で押す'],
     load: () => import('../moves/triceps-pushdown.ts'),
   },
+  {
+    id: 'skull-crusher', label: 'スカルクラッシャー', aliases: ['ライイングトライセプスエクステンション', 'ライイングトライセップスエクステンション', 'EZバースカルクラッシャー', 'スカルクラッシャー（EZバー）', 'ライイングトライセプスエクステンション（EZバー）'],
+    view: { yaw: 120, pitch: 18, zoom: 1 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
+    cues: ['上腕は立てたまま、肘だけを曲げる', '額の少し後ろへ、ゆっくり下ろす', '肘を開かず、天井に向けておく'],
+    mistakes: ['肘が外へ開く', '上腕ごと、前後に動く'],
+    load: () => import('../moves/skull-crusher.ts'),
+  },
 ];
