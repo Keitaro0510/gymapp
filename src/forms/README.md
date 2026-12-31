@@ -571,12 +571,12 @@ node tools/forms/sheet.mjs --gear=fit フェイスプル --us=0,1 --out=…  # �
 | `ezBar(at, q)` | `q` 回転。握る所が斜めなので、前腕と一緒に回す | 『EZバー』長さ 1.2。握る所は `EZ_GRIP.wide`（手の間 0.33）と `EZ_GRIP.narrow`（0.25）。それぞれ、バーの真ん中からの `x`・`y` と、下から握るときの `thumb` | EZバーカール・スカルクラッシャー | 例 F2・F3 |
 | `dumbbell(at, 棒の向き, name)` | 棒の向き = 手の `thumb` | 『ダンベル』長さ 0.29・握る幅 0.13 | ワンハンドダンベルロウ | `gear: rig => [dumbbell(rig.arm.L.grip, rig.arm.L.thumb)]` |
 | `dumbbells`（`motion.ts`） | | 『左のダンベル』『右のダンベル』 | 両手のダンベルの種目 | `gear: dumbbells`・`gear: rig => [flat, ...dumbbells(rig)]` |
-| `smithBar(at)` | 前後の位置は `smithRack` と同じにして、上下だけ動かす | 『スミスのバー』長さ 2.1・握れる幅 1.16 | スミスインクラインプレス・スミスショルダープレス | 下の例 1 |
+| `smithBar(at)` | 前後の位置は `smithRack` と同じにして、上下だけ動かす | 『スミスのバー』長さ 2.1・握れる幅 1.16。柱のピンに掛けるフックが付く | スミスインクラインプレス・スミスショルダープレス | 下の例 1 |
 | `cableBar(at, 0.5)` | 2つめは長さ | 『ケーブルのバー』。ケーブルは `at` の 0.05 上につなぐ | トライセプスプレスダウン | 下の例 2 |
 | `latBar(at)` | | 『ラットバー』長さ 1.2（まっすぐな所は 0.92。その外は下へ曲がる）。ケーブルは 0.06 上 | ラットプルダウン | `moves/lat-pulldown.ts` |
 | `closeGrip(at, ケーブルの方, 0.13)` | `at` 両手の真ん中。3つめは両手の間 | 『取っ手』縦に握る棒2本。ケーブルは `at` からケーブルの方へ 0.165 | シーテッドロウ・スタンディングケーブルロウ | 例 A3 |
 | `handle(at, 棒の向き, ケーブルの方, name)` | | 『取っ手』片手用。ケーブルは同じく 0.165 | （39種目では使わない。片手で引く種目用） | `handle(rig.arm.L.grip, rig.arm.L.thumb, pull)` |
-| `rope(結び目, rig.arm)` | 手の場所と向きは、解いた手をそのまま渡す | 『ロープ』。手の前で、握りの向きに曲がる。両手の間が広がるほど、結び目を手へ近づける（ひもの長さ 0.36） | フェイスプル | `gear: rig => [rope(knot, rig.arm), ...station(knot)]` |
+| `rope(結び目, rig.arm)` | 手の場所と向きは、解いた手をそのまま渡す。結び目は `ropeKnot(滑車, 左の腕)` で決める（横から見て、滑車から手までが1本のまっすぐな線になる所。両手の間が広がるほど、手に近づく） | 『ロープ』。結び目から手までまっすぐで、手のすぐ前だけで握りの向きに曲がる | フェイスプル | `gear: rig => [rope(knot, rig.arm), ...station(knot)]` |
 | `abWheel(at)` | `at` 輪の真ん中。床の上なら、高さは `WHEEL_R` = 0.095 | 『ローラー』握れる所は、輪の両側（真ん中から 0.04〜0.17） | アブローラー | 例 H3 |
 
 ### 台と面
@@ -587,7 +587,7 @@ node tools/forms/sheet.mjs --gear=fit フェイスプル --us=0,1 --out=…  # �
 | `crossBench({ height: 0.43, z: 0, width: 0.3, length: 1.22, name })` | 横向きに置いた平らな台。`z` は台の真ん中 | 『ベンチ』。`top` 上の面・`edge` 体の側（＋z）の上の角 | ヒップスラスト（高さ 0.4）・ブルガリアンスクワット | 例 G・H |
 | `calfBlock(0.12, 1.12, 0)` | 台の高さ・手を添える棒の高さ・台のうしろの角の `z` | 『カーフレイズの台』。`top`・`rail`（棒の真ん中。握れる幅 0.6） | カーフレイズ | 下の例 3 |
 | `step(at, [0.6, 0.35], name)` | `at` 上の面の真ん中。2つめは [幅, 奥行き] | 『台』。`top` | （39種目では使わない。踏み台・ボックス） | `step([0, 0.3, 0.4])` |
-| `mat(0, 1.9)` | 前後の位置・長さ | 『マット』幅 0.7。見た目だけなので、体は `lieOnFloor()`、`touch` は『床』と書く。手と足がはみ出さない所に置く | クランチ・レッグレイズ・アブローラー | `mat(-0.31)` |
+| `mat(0, 1.9)` | 前後の位置・長さ | 『マット』幅 0.7。上の面が、床と同じ高さ（体も影も、マットの上に乗って見える）。見た目だけなので、体は `lieOnFloor()`、`touch` は『床』と書く。手と足がはみ出さない所に置く | クランチ・レッグレイズ・アブローラー | `mat(-0.31)` |
 
 ### 立つもの
 
@@ -595,7 +595,7 @@ node tools/forms/sheet.mjs --gear=fit フェイスプル --us=0,1 --out=…  # �
 |---|---|---|---|---|
 | `pullUpBar(2.3, 0)` | 棒の高さ・前後 | 『懸垂の棒』太さ 32mm（手の `r: 0.016`）・握れる幅 1.24 | 懸垂 | 例 E |
 | `dipBars(1.3, 0.56, 0)` | 棒の高さ・2本の間・前後 | 『ディップの棒』太さ 36mm。左手は `{ grip: [0.28, 1.3, 0], thumb: [0, 0, 1], r: 0.018, … }` | チェストディップ | `dipBars(H, 0.54)` |
-| `smithRack(z, 2.15)` | バーの通る前後の位置・高さ | 『スミスの柱』 | スミスの2種目 | 下の例 1 |
+| `smithRack(z, { top, low }, 2.15)` | バーの通る前後の位置・バーの始めの高さ `top` と、いちばん低い高さ `low`・柱の高さ | 『スミスの柱』。`low` のすぐ下に、バーを止めるセーフティ、`top` のすぐ後ろに、フックを掛けるピンが付く（1人で使うときの安全の要なので、`top` と `low` は、かならずバーの道から渡す） | スミスの2種目 | 下の例 1 |
 | `latMachine({ seat, thigh: { y, z }, pulley, column })` | `seat` 座面の高さ。`thigh` ももを押さえるパッドの、下の高さと前後。`pulley` 上の滑車。`column` 柱の前後（省くと `thigh.z + 0.42`） | 『マシン』。`seat` お尻の面・`stack` 重りの束の場所（持ち上がる分は `weight(M.stack, 高さ)`） | ラットプルダウン | `moves/lat-pulldown.ts` |
 | `cableTower(滑車, 柱のある方, 2.25)` | | 『ケーブルの柱』 | （`cableStation` の中で使う） | |
 
@@ -618,7 +618,7 @@ node tools/forms/sheet.mjs --gear=fit フェイスプル --us=0,1 --out=…  # �
 // 例 1: スミスマシン。柱は、バーを下ろす所の前後に合わせる。バーは上下だけに動く
 const seat = bench({ back: 30 }), body = sitOn(seat, { spine: -10, neck: 4 }), blades = { back: 16, up: -4 };
 const grips = (bar: Vec3) => hold(bar, { width: 0.68, elbow: [0, -1, 0], wrist: 14 });
-const down = torso(body).at(SPOT.barOnCollar), up = reachTo(body, down, [0, 1, 0], grips, 9, blades), rack = smithRack(down[2]);
+const down = torso(body).at(SPOT.barOnCollar), up = reachTo(body, down, [0, 1, 0], grips, 9, blades), rack = smithRack(down[2], { top: up[1], low: down[1] });
 export const at: Motion = u => {
   const bar = mix(up, down, u);
   return { ...body, blades, legs: feet({ width: 0.5, z: body.hips[2] + 0.42, out: 18 }), arms: grips(bar), gear: [seat, rack, smithBar(bar)], touch: [{ part: 'back', gear: seat.name }, { part: 'hips', gear: seat.name }] };
@@ -653,8 +653,8 @@ export const at: Motion = u => ({ ...M.at(u), blades: { back: mix(14, 0, u), up:
 | `roller(at, 向き, 0.4, 0.055, name)`・`pad(at, 面の向き, 縦の向き, [0.3, 0.3, 0.07], name)` | 丸いパッド（長さ・半径）・平たいパッド（[幅, 縦, 厚み]。`face` = 当たる面） |
 | `grip(at, 棒の向き, 0.14, name)`・`footPlate(at, 体の方, つま先の方, [0.6, 0.45], name)` | 握り・足の板（`face` = 足の裏の面） |
 | `rails(から, まで, 0.7)`・`beam(から, まで, 0.07)` | 2本のレール・柱 |
-| `stack(at, 1.5)`・`weight(at, 上がった高さ)`・`cable(から, まで)` | 重りの束（枠と、残る板）・持ち上がる板・ひも |
-| `gear(name, [rod(…), box(…), strut(…)])` | 棒・箱・角材から、自分で形を作る。握ってよい棒は `{ hold: true }`、体が通りぬけてよい奥の柱は `{ ghost: true }`（当たりを確かめない。体の手前に来たら透ける） |
+| `stack(at, 1.5)`・`weight(at, 上がった高さ)`・`cable(から, まで)` | 重りの束（枠と、残る板）・持ち上がる板・ひも。高さは、始めの姿勢から上がった分。0 でも 3.5cm 浮いている（下に着くと、力が抜けるため） |
+| `gear(name, [rod(…), box(…), strut(…)])` | 棒・箱・角材から、自分で形を作る。握ってよい棒は `{ hold: true }`、体が通りぬけてよい奥の柱は `{ ghost: true }`（当たりを確かめない。体の手前に来たら、ほとんど見えなくなるまで透ける）。手に持つ物につながるケーブルやレバーは、`fade` で度合いを書く（0〜1。何につながっているかが分かる濃さを残す。腕や手の手前では透けない）。`fade: 0` は床に敷くもの（透けず、影も落とさない） |
 | `joined(name, …)`・`mirrored(器具)`・`mirrorParts(部品)` | いっしょに動くものを1つにまとめる・左から右を作る |
 | `turned(器具, 軸の点, 軸の向き, 度)`・`put(器具, 場所, 回転)` | 軸で回す・置き場所を変える（どちらも、形を作り直さない） |
 

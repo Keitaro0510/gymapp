@@ -1,13 +1,15 @@
 // 器具（src/forms/gear.ts）とマシン（machines.ts）の、形・寸法・握る所と、描く側（props.ts）が動かすだけで済むことのテスト
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { checkMove } from '../src/forms/check.ts';
 import {
   EZ_GRIP, PLATE_R, abWheel, barbell, bench, cableBar, cableTower, calfBlock, closeGrip, crossBench, dipBars, distanceTo, dumbbell, ezBar, footPlate, grip, handle, joined, latBar, latMachine, lever, mat, mirrored, pad, placed, pullUpBar, put,
   roller, rope, smithBar, smithRack, stack, step, turned, weight,
 } from '../src/forms/gear.ts';
 import { cableStation, chestPress, lateralRaise, legCurl, legExtension, legPress, pecDeck, rowSeat } from '../src/forms/machines.ts';
-import { add, dist, dot, flip, norm, qAxis, qRot, sub, IDENTITY } from '../src/forms/math.ts';
+import { add, dist, dot, flip, lerp, norm, qAxis, qRot, sub, IDENTITY } from '../src/forms/math.ts';
+import { FORM_LIST, loadMove } from '../src/forms/index.ts';
 import { poseAt } from '../src/forms/motion.ts';
 import { createProps } from '../src/forms/props.ts';
 
@@ -19,7 +21,7 @@ const SYMMETRIC = {
   バーベル: barbell(), 腰の筒つきのバーベル: barbell([0, 0, 0], { pad: true }), EZバー: ezBar(), ダンベル: dumbbell(), ケーブルのバー: cableBar([0, 0, 0]), ラットのバー: latBar([0, 0, 0]), 狭い取っ手: closeGrip([0, 0, 0]), 片手の取っ手: handle([0, 0, 0], [1, 0, 0], [0, 0, 1]),
   ローラー: abWheel([0, 0, 0]), 平らなベンチ: bench(), 斜めのベンチ: bench({ back: 30 }), 椅子: bench({ back: 80 }), 台: step([0, 0.2, 0]), カーフレイズの台: calfBlock(), マット: mat(), 丸いパッド: roller([0, 0, 0]), 平たいパッド: pad([0, 0, 0], [0, 1, 0]), 握り: grip([0, 0, 0], [1, 0, 0]),
   足の板: footPlate([0, 0, 0], [0, 1, 0], [0, 0, 1]), 重りの束: stack([0, 0, 0]), 持ち上がる重り: weight([0, 0, 0], 0.2), ケーブルの柱: cableTower([0, 1.2, 0]), ラットプルダウンの台: latMachine({ seat: 0.42, thigh: { y: 0.59, z: 0.25 }, pulley: [0, 2.1, 0.2] }),
-  スミスの柱: smithRack(0), スミスのバー: smithBar([0, 0, 0]), 懸垂の棒: pullUpBar(), ディップの棒: dipBars(),
+  スミスの柱: smithRack(0, { top: 1.3, low: 0.8 }), スミスのバー: smithBar([0, 0, 0]), 懸垂の棒: pullUpBar(), ディップの棒: dipBars(),
 };
 /** 部品の、置いたあとの角や端の点 */
 const corners = p => (p.shape === 'rod' ? [p.from, p.to] : [-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z => add(p.at, qRot(p.q ?? IDENTITY, [(x * p.size[0]) / 2, (y * p.size[1]) / 2, (z * p.size[2]) / 2]))))));
@@ -57,7 +59,7 @@ test('本物の寸法: バーの長さと太さ・重りの直径・ベンチの
   near(widthOf(placed(smithBar([0, 1, 0]))), 2.1, 1e-9, 'スミスのバー'); near(widthOf(placed(ezBar([0, 1, 0]))), 1.2, 1e-9, 'EZバー');
   const top = g => Math.max(...placed(g).filter(p => p.look === 'pad').flatMap(p => corners(p).map(c => c[1])));
   near(top(bench()), 0.43, 1e-9, '平らなベンチの高さ'); near(top(crossBench()), 0.43, 1e-9, '横向きのベンチの高さ'); near(top(step([0, 0.3, 0])), 0.3, 1e-9, '台の高さ');
-  for (const g of [bench(), bench({ back: 30 }), bench({ back: 80 }), crossBench({ height: 0.4 }), calfBlock(), stack([0, 0, 0]), smithRack(0), pullUpBar(), dipBars()]) {
+  for (const g of [bench(), bench({ back: 30 }), bench({ back: 80 }), crossBench({ height: 0.4 }), calfBlock(), stack([0, 0, 0]), smithRack(0, { top: 1.3, low: 0.8 }), pullUpBar(), dipBars()]) {
     const low = Math.min(...placed(g).flatMap(p => corners(p).map(c => c[1])));
     near(low, 0.02, 0.031, `${g.name} は床に立つ`);
   }
@@ -98,6 +100,50 @@ test('まとめる・左右を作る: joined は同じ場所のまま1つに、m
   left.forEach((p, i) => corners(p).forEach(c => assert.ok(corners(right[i]).some(d => dist(flip(c), d) < 1e-9))));
 });
 
+test('床の棒: 枠・ベンチ・柱の床の棒は、足にも、ほかの器具の脚にも重ならない（checkMove が見ない、奥の枠も）', async () => {
+  const along = p => [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map(k => add(p.at, qRot(p.q ?? IDENTITY, [0, (k - 0.5) * p.size[1], 0]))); // 角材は、縦が長い方
+  for (const { id, label } of FORM_LIST) {
+    const { rig, gear } = poseAt((await loadMove(id)).at, 0), low = g => placed(g).filter(p => p.shape === 'box' && p.at[1] < 0.1 && Math.min(...p.size) > 0.02);
+    for (const { heel, tip } of [rig.leg.L, rig.leg.R]) if (Math.max(heel[1], tip[1]) < 0.02) for (const g of gear) for (const p of low(g)) {
+      const gap = Math.min(...[0, 0.25, 0.5, 0.75, 1].map(k => distanceTo(p, add(lerp(heel, tip, k), [0, 0.02, 0])))) - 0.03;
+      assert.ok(gap > 0.01, `${label}: ${g.name} の床の棒が、足に近すぎる（すき間 ${gap}）`);
+    }
+    const [bench, rack] = ['ベンチ', 'スミスの柱'].map(n => gear.find(g => g.name === n));
+    if (bench && rack) for (const a of low(bench)) for (const b of low(rack)) {
+      const gap = Math.min(...along(a).map(p => distanceTo(b, p))) - a.size[0] / 2;
+      assert.ok(gap > 0.03, `${label}: ベンチの脚が、ラックの床の棒に重なる（すき間 ${gap}）`);
+    }
+  }
+});
+
+test('スミスの柱: いちばん低いバーのすぐ下にセーフティ、始めのバーのすぐ後ろに、フックを掛けるピンがある', async () => {
+  for (const id of ['incline-smith-press', 'smith-shoulder-press']) {
+    const { at } = await loadMove(id), gears = [0, 0.25, 0.5, 0.75, 1].map(u => poseAt(at, u).gear), left = (g, name) => placed(g.find(x => x.name === name)).filter(p => corners(p).every(c => c[0] > 0));
+    const rack = left(gears[0], 'スミスの柱'), stop = rack.find(p => p.look === 'pad'), slides = gears.map(g => left(g, 'スミスのバー').find(p => p.r === 0.03)); // 柱に沿ってすべる金具
+    const gap = Math.min(...slides.map(p => Math.min(p.from[1], p.to[1]))) - (stop.at[1] + stop.size[1] / 2);
+    assert.ok(gap > 0 && gap < 0.02, `${id}: セーフティまで ${gap}`); near(stop.at[0], slides[0].from[0], 1e-9, 'バーの金具の真下'); near(stop.at[2], slides[0].from[2], 0.02, 'バーの金具の真下');
+    const hook = left(gears[0], 'スミスのバー').filter(p => p.round), pins = rack.filter(p => p.look === 'steel');
+    assert.ok(Math.min(...pins.flatMap(p => hook.map(h => distanceTo(h, lerp(p.from, p.to, 0.5))))) < 0.04, `${id}: フックの近くに、ピンがない`);
+  }
+});
+
+test('ロープ: 滑車から手まで、横から見て1本のまっすぐな線。曲がるのは、手のすぐ前だけ', async () => {
+  const { at } = await loadMove('face-pull'), side = p => norm([0, p.to[1] - p.from[1], p.to[2] - p.from[2]]);
+  for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+    const { rig, gear } = poseAt(at, u), of = name => placed(gear.find(g => g.name === name)), strand = of('ロープ').find(p => p.round && p.to[0] > 0); // 結び目から、曲がり始める所まで
+    assert.ok(Math.abs(dot(side(of('ケーブル')[0]), side(strand))) > Math.cos((3 * Math.PI) / 180), `u=${u}: 結び目で折れている`);
+    assert.ok(dist(strand.to, rig.arm.L.grip) < 0.09, `u=${u}: 手から遠い所で曲がっている`);
+  }
+});
+
+test('マット: 上の面は、床とほぼ同じ高さ（体も影も、マットの上に乗って見える）。体の近くでも透けず、影を落とさない', () => {
+  for (const p of placed(mat())) { const top = p.at[1] + p.size[1] / 2; assert.ok(top < 0 && top > -0.001, `上の面 ${top}`); }
+  const props = createProps(), meshes = g => { const out = []; props.update([g], poseAt(legExtension().at, 0).rig.frame); props.object.traverse(o => { if (o.isMesh) out.push(o); }); return out; };
+  for (const m of meshes(mat())) { assert.equal(m.material.transparent, false); assert.equal(m.layers.mask, 2); } // 影の絵を作るカメラは、層 0 だけを見る
+  for (const m of meshes(bench())) assert.equal(m.layers.mask, 1);
+  props.dispose();
+});
+
 // ---------- マシン ----------
 
 const MACHINES = { レッグエクステンション: legExtension(), レッグカール: legCurl(), レッグプレス: legPress(), チェストプレス: chestPress(), ペックデックフライ: pecDeck(), マシンラテラルレイズ: lateralRaise() };
@@ -129,11 +175,20 @@ test('動かすだけのときは、形を作り直さない（parts が同じ�
   const made = at => [barbell(at), barbell(at, { pad: true }), ezBar(at, qAxis([1, 0, 0], at[1] * 90)), dumbbell(at, [1, at[1], 0]), cableBar(at), latBar(at), closeGrip(at, [0, at[1], 1]), handle(at, [1, at[1], 0], [0, 0, 1]), abWheel(at), smithBar(at), grip(at, [1, at[1], 0]), roller(at, [1, at[1], 0]), pad(at, [0, at[1], 1]), footPlate(at, [0, 1, at[1]], [0, 0, 1]), weight(at, at[1])];
   made([0, 0, 0]).forEach((g, i) => assert.equal(g.parts, made(AT)[i].parts, g.name));
   const seat = rowSeat(), station = cableStation(seat.pulley, [0, 1, 0.6]);
-  const moves = { ...Object.fromEntries(Object.entries(MACHINES).map(([k, m]) => [k, u => poseAt(m.at, u).gear])), ケーブル: u => [...seat.gear, ...station([0, 1, 0.6 - 0.4 * u])], バーベル: u => [barbell([0, 1 + u, 0])], ベンチ: () => [bench({ back: 30 })], スミス: u => [smithRack(0.2), smithBar([0, 1 + u, 0.2])] };
+  const moves = { ...Object.fromEntries(Object.entries(MACHINES).map(([k, m]) => [k, u => poseAt(m.at, u).gear])), ケーブル: u => [...seat.gear, ...station([0, 1, 0.6 - 0.4 * u])], バーベル: u => [barbell([0, 1 + u, 0])], ベンチ: () => [bench({ back: 30 })], スミス: u => [smithRack(0.2, { top: 1, low: 1 }), smithBar([0, 1 + u, 0.2])] };
   for (const [name, at] of Object.entries(moves)) {
     const a = at(0), b = at(1);
     assert.deepEqual(a.map(g => g.name), b.map(g => g.name), name);
     a.forEach((g, i) => { if (g.name !== 'ケーブル') assert.equal(g.parts, b[i].parts, `${name} の ${g.name}`); });
+  }
+});
+
+test('重りの束: 始めの姿勢から、板が 3〜4cm 浮いている（下に着いて、力が抜けない）', () => {
+  const edges = (g, side) => placed(g).filter(p => p.shape === 'box' && p.size[0] === 0.27).map(p => p.at[1] + (side * p.size[1]) / 2), seat = rowSeat();
+  const starts = { ...Object.fromEntries(Object.entries(MACHINES).filter(([k]) => k !== 'レッグプレス').map(([k, m]) => [k, poseAt(m.at, 0).gear])), ケーブル: cableStation(seat.pulley, [0, 1, 0.6])([0, 1, 0.6]) };
+  for (const [name, gear] of Object.entries(starts)) {
+    const by = n => gear.find(g => g.name === n), gap = Math.min(...edges(by('持ち上がる重り'), -1)) - Math.max(...edges(by('重り'), 1));
+    assert.ok(gap >= 0.03 && gap <= 0.045, `${name}: 板のすき間 ${gap}`); // となり合う板の、いつものすき間（4mm）も入る
   }
 });
 
@@ -149,6 +204,20 @@ test('描く側: 動かしても形を作り直さず、1種目のメッシュ�
     assert.ok(from.length === to.length && from.every((g, i) => g === to[i]), `${name}: 形を作り直している`);
     props.dispose(); assert.equal(props.object.children.length, 0, `${name}: 片付け`);
   }
+});
+
+test('描く側: 円い重りは1枚ずつのメッシュで、メッシュの場所が板の真ん中（奥の板から順に描かれる）', () => {
+  const props = createProps(), g = barbell([0, 0.4, 0.1]), meshes = [];
+  props.update([g], poseAt(legExtension().at, 0).rig.frame); props.object.updateMatrixWorld(true); props.object.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const p of placed(g).filter(x => x.look === 'plate')) assert.equal(meshes.filter(m => dist(new Vector3().setFromMatrixPosition(m.matrixWorld).toArray(), lerp(p.from, p.to, 0.5)) < 1e-6).length, 1);
+  props.dispose();
+});
+
+test('描く側: 体の手前の器具を透かす骨は、つま先の先まで届く（足の板で、指だけが隠れない）', () => {
+  const props = createProps(), { rig, gear } = poseAt(legPress().at, 0.5), ends = [];
+  props.update(gear, rig.frame); props.object.traverse(o => { if (o.isMesh && !ends.length) ends.push(...o.material.uniforms.uBones.value.map(v => [v.x, v.y, v.z])); });
+  for (const s of [1, -1]) { const tip = rig.at(s > 0 ? 'toesL' : 'toesR', [s * 0.115, 0.018, 0.168]); assert.ok(Math.min(...ends.map(p => dist(p, tip))) < 0.015); }
+  props.dispose();
 });
 
 test('描く側: 種目を何度替えても、柱はまとまったまま（部品ごとに分けるのは、続けて形の変わる器具だけ）', () => {

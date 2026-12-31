@@ -3,7 +3,7 @@
 // 仮の姿勢（FITS。--gear=fit）: 体が器具に正しく触れているかを見る、始めと終わりの形。種目を書くときの出発点にする（細かいフォームは、種目ごとに詰める）
 import type { CameraSpot } from '../../src/forms/camera.ts';
 import { viewAxes } from '../../src/forms/camera.ts';
-import { BAR_PAD_R, abWheel, barbell, beam, bench, cable, cableBar, cableTower, calfBlock, closeGrip, crossBench, dipBars, dumbbell, ezBar, footPlate, gear, grip, handle, latBar, latMachine, lever, mat, pad, placed, pullUpBar, rails, rod, roller, rope, smithBar, smithRack, stack, step, weight } from '../../src/forms/gear.ts';
+import { BAR_PAD_R, abWheel, barbell, beam, bench, cable, cableBar, cableTower, calfBlock, closeGrip, crossBench, dipBars, dumbbell, ezBar, footPlate, gear, grip, handle, latBar, latMachine, lever, mat, pad, placed, pullUpBar, rails, rod, roller, rope, ropeKnot, smithBar, smithRack, stack, step, weight } from '../../src/forms/gear.ts';
 import type { Gear } from '../../src/forms/gear.ts';
 import { chestPress, cableStation, lateralRaise, legCurl, legExtension, legPress, pecDeck, rowSeat } from '../../src/forms/machines.ts';
 import { add, addScaled, dist, dot, lerp, norm, scale, sub, DEG } from '../../src/forms/math.ts';
@@ -41,7 +41,7 @@ export const SHELF: readonly Item[] = [
   { name: '柱と重りの束', gear: [beam([0, 0, 0.5], [0, 1.5, 0.5]), stack([0, 0, 0])], body: -0.8, yaw: 50 },
   { name: 'ケーブルの柱', gear: [cableTower([0, 1.2, 0]), cable([0, 1.2, 0], [0, 1, -0.5])], body: -0.85, yaw: 115 },
   { name: 'ラットプルダウンの台', gear: [latMachine({ seat: 0.42, thigh: { y: 0.59, z: 0.25 }, pulley: [0, 2.1, 0.2] }), weight([0, 0, 0.84], 0.2), latBar([0, 1.8, 0.2]), cable([0, 1.86, 0.2], [0, 2.1, 0.2])], body: BEHIND, yaw: 50 },
-  { name: 'スミスの柱とバー', gear: [smithRack(0), smithBar([0, 1.1, 0])], body: -0.35, yaw: 35 },
+  { name: 'スミスの柱とバー', gear: [smithRack(0, { top: 1.1, low: 0.7 }), smithBar([0, 1.1, 0])], body: -0.35, yaw: 35 },
   { name: '懸垂の棒', gear: [pullUpBar()], body: 0, yaw: 30 },
   { name: 'ディップの棒', gear: [dipBars()], body: 0, yaw: 40 },
 ];
@@ -56,7 +56,7 @@ function cableRow(body: TorsoSpec & Pick<Scene, 'legs'>, pulley: Vec3, up: numbe
 }
 /** スミスマシンのプレス。low = バーを下ろす所（休めの姿勢での、体の点）、width = 手の幅 */
 function smithPress(back: number, low: Vec3, elbow: Vec3, width: number): Motion {
-  const seat = bench({ back }), body = sitOn(seat, { neck: back > 60 ? 0 : 6 }), down = torso(body).at(low), grips = (at: Vec3): ArmReach => hold(at, { width, elbow, wrist: 12 }), up = reachTo(body, down, [0, 1, 0], grips, 10), rack = smithRack(down[2]);
+  const seat = bench({ back }), body = sitOn(seat, { neck: back > 60 ? 0 : 6 }), down = torso(body).at(low), grips = (at: Vec3): ArmReach => hold(at, { width, elbow, wrist: 12 }), up = reachTo(body, down, [0, 1, 0], grips, 10), rack = smithRack(down[2], { top: up[1], low: down[1] });
   return u => { const at = mix(up, down, u); return { ...body, legs: feet({ width: 0.5, z: 0.43, out: 18 }), arms: grips(at), touch: [{ part: 'hips', gear: seat.name }, { part: 'back', gear: seat.name }], gear: [seat, rack, smithBar(at)] }; };
 }
 function hipThrust(): Motion {
@@ -68,8 +68,8 @@ function facePull(): Motion {
   // ロープは、親指を上にして握り、親指が後ろを向くまで引く。手は耳の横へ
   const pulley: Vec3 = [0, 1.65, 1.2], body = stand({ width: 0.34, bend: 14, lean: -4 }), blades = (u: number) => ({ back: mix(-6, 14, u) });
   const arms = (h: Vec3, u: number): ArmReach => ({ grip: h, thumb: mix([0, 1, 0.1], [0.1, 0.35, -1], u), elbow: mix([1, -0.7, -0.2], [1, -0.3, -0.5], u) });
-  const far = reachTo(body, [0.07, 1.46, 0.2], [0, 0.12, 1], h => arms(h, 0), 10, blades(0)), knot = (h: Vec3): Vec3 => { const m: Vec3 = [0, h[1], h[2]]; return addScaled(m, norm(sub(pulley, m)), Math.sqrt(0.36 ** 2 - h[0] ** 2)); }, station = cableStation(pulley, knot(far));
-  return u => { const h = mix(far, [0.27, 1.62, 0.06], u), k = knot(h); return { ...body, blades: blades(u), arms: arms(h, u), gear: rig => [rope(k, rig.arm), ...station(k)] }; };
+  const far = reachTo(body, [0.07, 1.46, 0.2], [0, 0.12, 1], h => arms(h, 0), 10, blades(0)), station = cableStation(pulley, ropeKnot(pulley, arms(far, 0)));
+  return u => { const hands = arms(mix(far, [0.27, 1.62, 0.06], u), u), knot = ropeKnot(pulley, hands); return { ...body, blades: blades(u), arms: hands, gear: rig => [rope(knot, rig.arm), ...station(knot)] }; };
 }
 function pressdown(): Motion {
   const body = stand({ width: 0.3, bend: 14, lean: 10, neck: -4 }), { elbow } = armOf(body, { upper: aim(2, 4), bend: 0, toward: [0, 0, 1], turn: 90 }), pulley: Vec3 = [0, 2.08, elbow[2] + 0.42];
