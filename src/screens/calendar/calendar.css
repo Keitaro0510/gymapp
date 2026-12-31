@@ -1,0 +1,56 @@
+/* カレンダーと履歴の一覧だけで使う形。色と字の大きさは src/styles/app.css の変数 */
+@layer components {
+  .cal-body { --cell: clamp(44px, 11.8vw, 52px); animation: rise .35s var(--ease-out); }
+
+  /* 大きな月の数字。前後の月と重ねて置き、めくるのに合わせて入れ替わる（month.tsx の MonthTitle） */
+  .cal-titles { position: relative; display: block; height: 92px; width: 230px; }
+  .cal-titles > span { position: absolute; left: 0; bottom: 0; display: flex; align-items: flex-end; gap: 10px; white-space: nowrap; }
+  .cal-titles .num { font-size: 92px; margin-left: -4px; }
+  .cal-titles > span > span { padding-bottom: 9px; font-size: 18px; line-height: 1.45; }
+  .cal-titles small { display: block; font-size: 14px; font-weight: 400; color: var(--color-mist); }
+
+  /* 題の右下に置く、前の月・次の月 */
+  .cal-arrows { position: relative; z-index: 4; display: flex; justify-content: flex-end; height: 44px; margin: -44px -10px 0 auto; width: max-content; }
+
+  /* ---------- 月の表 ---------- */
+  /* 横のなぞりは自分で受け、縦はスクロールに渡す。左右の余白まで広げて、画面の端から端までめくれるように */
+  .cal-area { position: relative; margin: 8px -20px 0; padding: 6px 0 0; touch-action: pan-y; }
+  .cal-week { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; height: 26px; padding: 0 20px; font-size: 13px; color: var(--color-mist); }
+  .cal-strip { position: relative; height: calc((var(--cell) + 3px) * 6); will-change: transform; }
+  .cal-page { position: absolute; inset: 0; padding: 0 20px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; row-gap: 3px; }
+
+  .cal-day {
+    position: relative; isolation: isolate; flex: none; display: grid; place-items: center; width: var(--cell); height: var(--cell); min-height: 0; border-radius: 50%; overflow: hidden;
+    font-family: var(--font-num); font-size: 18px; font-weight: 300; line-height: 1; color: #7d9cca;
+  }
+  .cal-day u { position: relative; text-decoration: none; }
+  .cal-day.did { color: #fff; font-weight: 500; background: rgb(70 140 240 / .2); }
+  .cal-day.is-today { box-shadow: inset 0 0 0 1.5px #cfe6ff; color: #fff; }
+  .cal-day.sel { background: #fff; color: var(--color-ink); }
+  /* 水。i が高さ、中の b が傾き（めくると揺れる。month.tsx が書く）を受け持つ */
+  .cal-day i { position: absolute; inset: 0; z-index: -1; transform: translateY(var(--y)); transition: transform .75s var(--ease-out), opacity .2s; }
+  .cal-day i > b { position: absolute; inset: 0 -30% -60%; border-radius: 42% 48% 0 0 / 6% 9% 0 0; background: linear-gradient(#3a82e6, #1a55bd 62%); transform-origin: 50% 0; }
+  .cal-day.sel i { opacity: 0; }
+  /* 見えている月だけ、日付の順に水を注ぐ */
+  .cal-grid .cal-day i { transition-delay: calc(var(--i) * 13ms), 0s; }
+  .cal-grid:not([data-on]) .cal-day i { transform: translateY(100%); transition: none; }
+  .cal-grid[data-on] .cal-day i { animation: pour .75s var(--ease-out) calc(var(--i) * 13ms) backwards; }
+  @keyframes pour { from { transform: translateY(100%); } }
+
+  /* 表の下の段（.cal-lower）は、週の数が少ない月では、その分だけ上に寄る（month.tsx が、めくるのに合わせて書く） */
+  .cal-day-panel { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--color-line); animation: rise .28s var(--ease-out); }
+
+  /* いちばん下の、一覧への行 */
+  .cal-all { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 56px; margin-top: 28px; border-top: 1px solid var(--color-line); font-size: 16px; color: var(--color-ice); }
+  .cal-all:active { transform: none; opacity: .6; }
+
+  /* ---------- 履歴の一覧 ---------- */
+  /* 左の列に月（スクロールしても、その月の間は残る）、右の列に記録 */
+  .hist-month { display: flex; gap: 10px; padding: 10px 0 14px; box-sizing: content-box; border-top: 1px solid var(--color-line); }
+  .hist-label { position: sticky; top: calc(var(--safe-t) + 14px); align-self: flex-start; flex: none; width: 60px; padding-top: 8px; font-size: 13px; line-height: 1.5; }
+  .hist-label .num { margin: 0 2px 0 -2px; font-size: 34px; }
+  .hist-label small { display: block; font-size: 13px; font-weight: 400; color: var(--color-mist); }
+  .hist-row { display: flex; align-items: center; gap: 12px; width: 100%; height: 78px; text-align: left; }
+  .hist-row:active { transform: none; opacity: .6; }
+}

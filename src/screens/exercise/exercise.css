@@ -1,0 +1,23 @@
+/* 種目の管理（並べ替え・足した直後の光）。色と字の大きさは src/styles/app.css のものを使う */
+
+/* 並べ替え: つまんだ行は浮かび、ほかの行は場所をゆずる */
+.sort-list > li { position: relative; }
+.sort-list[data-sorting] > li { transition: transform .22s var(--ease-out); }
+.sort-list > li[data-moving] { z-index: 2; }
+.sort-list > li[data-moving="drag"] { transition: none; }
+.sort-list > li[data-moving="drop"] { transition: transform .18s var(--ease-out); }
+/* 浮かんだ行の板。透けないように、行の下に敷く */
+.sort-list > li::before {
+  content: ""; position: absolute; inset: -1px -12px; border-radius: 18px; opacity: 0; transition: opacity .18s; pointer-events: none;
+  background: linear-gradient(#1f63cf, #14489f); box-shadow: 0 16px 34px -12px rgb(2 9 26 / .9), inset 0 1px 0 rgb(190 224 255 / .4);
+}
+.sort-list > li[data-moving]::before { opacity: 1; }
+.sort-list > li > * { position: relative; }
+
+/* 編集に切り替えたときに出るボタン */
+.pop-in { animation: pop-in .22s var(--ease-out); }
+@keyframes pop-in { from { opacity: 0; transform: scale(.6); } }
+
+/* 足した種目が、少しの間だけ明るい */
+.sort-list > li[data-fresh]::before { animation: fresh 1.8s .25s var(--ease-out) backwards; box-shadow: none; background: rgb(80 155 255 / .38); }
+@keyframes fresh { from { opacity: 1; } to { opacity: 0; } }

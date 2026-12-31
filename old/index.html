@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="筋トレ">
+<meta name="theme-color" content="#D6302C">
+<link rel="apple-touch-icon" href="icon-192.png" >
+<title>筋トレ記録</title>
+<!-- 見た目は Vite に触らせず、そのまま公開する（vite-ignore） -->
+<link rel="stylesheet" href="css/app.css" >
+  <script type="module" crossorigin src="./assets/index-DE1AZViH.js"></script>
+</head>
+<body>
+
+<div class="header" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+  <h1>💪 筋トレ記録</h1>
+  <a href="../" style="flex-shrink:0;display:flex;align-items:center;min-height:44px;margin:-12px -8px;padding:0 8px;font-size:15px;font-weight:600;color:var(--accent-text)">新しい版にもどる</a>
+</div>
+
+<!-- 同期の知らせ（送れない・競合・古い記録の案内など）。src/banner.ts が出す -->
+<div id="sync-banner" role="status"></div>
+
+<div id="install-banner">
+  <span>ホーム画面に追加できます</span>
+  <button class="btn btn-sm btn-primary" id="install-btn">追加</button>
+  <button class="btn btn-sm" id="install-close">✕</button>
+</div>
+
+<div class="content">
+
+<!-- LOG -->
+<div class="section active" id="sec-log">
+  <div class="card">
+    <div style="font-size:13px;color:var(--text2);margin-bottom:12px" id="log-date"></div>
+    <div style="margin-bottom:10px">
+      <label class="lbl">種目</label>
+      <div style="display:flex;gap:8px">
+        <select id="ex-sel" style="flex:1;min-width:0"></select>
+        <button class="btn" data-action="open-exercise-current" aria-label="この種目のやり方・メモ">📖</button>
+      </div>
+      <div id="last-session"></div>
+    </div>
+    <div class="row3" style="margin-bottom:10px">
+      <div><label class="lbl">重量 (kg)</label><input type="number" id="w-kg" placeholder="60" step="0.5" min="0" inputmode="decimal"></div>
+      <div><label class="lbl">回数</label><input type="number" id="w-reps" placeholder="10" min="1" inputmode="numeric"></div>
+      <div><label class="lbl">RPE</label><input type="number" id="w-rpe" placeholder="8" min="1" max="10" step="0.5" inputmode="decimal"></div>
+    </div>
+    <div style="margin-bottom:12px">
+      <label class="lbl">メモ（任意）</label>
+      <textarea id="w-note" placeholder="フォーム・体調など..."></textarea>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" style="flex:1" data-action="add-set">＋ セット追加</button>
+    </div>
+  </div>
+
+  <!-- タイマー: 経過時間と、セット間のレスト（src/screens/timer.ts）。セットを追加するとレストが自動で始まる -->
+  <div class="card timer-card">
+    <div class="timer-box">
+      <div class="lbl">経過時間</div>
+      <div class="timer-big" id="timer-elapsed">0:00</div>
+    </div>
+    <div class="timer-box" id="timer-rest-box">
+      <div class="lbl">レスト</div>
+      <div class="timer-big" id="timer-rest">1:30</div>
+      <div class="timer-ctrl">
+        <select id="timer-rest-sec" aria-label="レストの長さ">
+          <option value="60">60秒</option>
+          <option value="90">90秒</option>
+          <option value="120">2分</option>
+          <option value="180">3分</option>
+          <option value="300">5分</option>
+        </select>
+        <button class="btn btn-sm" id="timer-rest-btn" data-action="toggle-rest">開始</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sets-area"></div>
+
+  <div style="display:flex;gap:8px;margin-top:4px">
+    <button class="btn btn-primary btn-block" style="flex:1" data-action="save-workout">💾 保存</button>
+    <button class="btn btn-danger" data-action="clear-sets">🗑</button>
+  </div>
+
+  <!-- 今日の負荷: 今日トレーニングした部位が赤くなる（src/screens/body.ts） -->
+  <div class="card" style="margin-top:12px">
+    <div style="font-size:14px;font-weight:500;margin-bottom:6px" id="body-title">🔥 今日の負荷</div>
+    <div class="seg" id="body-seg" style="margin-bottom:8px">
+      <button class="seg-btn" data-action="body-range" data-range="day">今日</button>
+      <button class="seg-btn" data-action="body-range" data-range="week">今週</button>
+    </div>
+    <div class="body-sub" id="body-sub"></div>
+    <div class="body-figs" id="body-figs"></div>
+    <div class="body-legend"><span>軽い</span><span class="body-grad"></span><span>重い</span></div>
+    <div class="body-chips" id="body-chips"></div>
+    <div class="body-note" id="body-note"></div>
+  </div>
+</div>
+
+<!-- CALENDAR -->
+<div class="section" id="sec-cal">
+  <div class="cal-header">
+    <button class="cal-nav" data-action="change-month" data-dir="-1">‹</button>
+    <span class="cal-title" id="cal-title"></span>
+    <button class="cal-nav" data-action="change-month" data-dir="1">›</button>
+  </div>
+  <div class="cal-grid" id="cal-grid"></div>
+  <div style="display:flex;gap:12px;font-size:12px;color:var(--text2);margin-bottom:16px;align-items:center">
+    <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:50%;background:var(--accent);display:inline-block"></span>記録あり</span>
+  </div>
+  <div id="cal-detail"></div>
+  <div class="redstat-grid" id="cal-redstats"></div>
+</div>
+
+<!-- HISTORY -->
+<div class="section" id="sec-hist">
+  <div id="hist-list"></div>
+</div>
+
+<!-- EXERCISES -->
+<div class="section" id="sec-ex">
+  <div class="card">
+    <div style="font-size:14px;font-weight:500;margin-bottom:10px">種目を追加</div>
+    <div style="display:flex;gap:8px">
+      <input type="text" id="new-ex-input" placeholder="例: ケーブルロウ" style="flex:1">
+      <button class="btn btn-primary" data-action="add-ex">追加</button>
+    </div>
+  </div>
+  <div id="ex-list"></div>
+
+  <div class="card">
+    <div style="font-size:14px;font-weight:500;margin-bottom:4px">📦 データのバックアップ</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px">アプリ更新やデバイス移行の前に、必ずエクスポートしておくと安心です。</div>
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <button class="btn btn-primary" style="flex:1" data-action="export-data">⬇ エクスポート</button>
+      <button class="btn" style="flex:1" data-action="pick-import">⬆ インポート</button>
+    </div>
+    <input type="file" id="import-file" accept="application/json" style="display:none">
+    <div id="backup-status" style="font-size:12px;color:var(--text2)"></div>
+  </div>
+
+  <div class="card">
+    <div style="font-size:14px;font-weight:500;margin-bottom:4px">☁️ 同期</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:8px">記録はサーバー（maney-app と同じアカウント）に保存されます。通信できないときはこの端末に残し、つながったら送ります。</div>
+    <div id="sync-status" style="font-size:13px"></div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="section" id="sec-stats">
+  <!-- 期間の切り替え（週 / 月）。選んだほうが、比較のカードとグラフの単位になる -->
+  <div class="seg" id="stats-seg">
+    <button class="seg-btn" data-action="stats-period" data-period="week">週</button>
+    <button class="seg-btn" data-action="stats-period" data-period="month">月</button>
+  </div>
+
+  <div class="redstat-section-lbl" id="cmp-title"></div>
+  <div class="cmp-grid" id="cmp-cards"></div>
+
+  <div class="card">
+    <div style="font-size:14px;font-weight:500;margin-bottom:2px" id="vol-chart-title">ボリュームの推移</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:8px" id="chart-readout">棒をタップすると、値が出ます</div>
+    <div id="vol-chart"></div>
+  </div>
+
+  <!-- 最高重量の推移: 種目を選ぶと、日ごとの最高重量の折れ線グラフ。更新した日は大きな点 -->
+  <div class="card" id="best-card">
+    <div style="font-size:14px;font-weight:500;margin-bottom:8px">最高重量の推移</div>
+    <select id="best-ex"></select>
+    <div class="seg" id="best-seg" style="margin:8px 0">
+      <button class="seg-btn" data-action="best-range" data-range="3m">直近3か月</button>
+      <button class="seg-btn" data-action="best-range" data-range="all">全期間</button>
+    </div>
+    <div id="best-summary" style="font-size:13px"></div>
+    <div style="font-size:12px;color:var(--text2);margin:2px 0 6px" id="best-readout">点をタップすると、日付と重量が出ます</div>
+    <div id="best-chart"></div>
+    <div id="best-records"></div>
+  </div>
+
+  <!-- 頻度: 週ごとの日数（目標つき）・部位ごとの最後にやってから・年間のヒートマップ（src/screens/frequency.ts） -->
+  <div class="redstat-section-lbl">頻度</div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+      <div style="font-size:14px;font-weight:500">週ごとのトレーニング日数</div>
+      <div class="goal-ctl">
+        <span id="goal-text"></span>
+        <button class="btn btn-sm" data-action="goal-dec" aria-label="目標を減らす">−</button>
+        <button class="btn btn-sm" data-action="goal-inc" aria-label="目標を増やす">＋</button>
+      </div>
+    </div>
+    <div id="freq-summary" style="font-size:13px"></div>
+    <div style="font-size:12px;color:var(--text2);margin:2px 0 6px" id="freq-readout">棒をタップすると、値が出ます</div>
+    <div id="freq-chart"></div>
+  </div>
+  <div class="card">
+    <div style="font-size:14px;font-weight:500;margin-bottom:2px">部位ごとの、最後にやってから</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:8px">主に使う部位でやった日で数えます（補助だけの日は数えません）。7日以上あいた部位を赤くします。</div>
+    <div id="muscle-gaps"></div>
+  </div>
+  <div class="card">
+    <div style="font-size:14px;font-weight:500;margin-bottom:2px" id="balance-title">部位バランス</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:8px">部位ごとのボリュームの割合です（主に使う部位は100%、補助の部位は50%で数えます）。偏りを見ます。</div>
+    <div id="balance-groups"></div>
+    <div id="balance-list"></div>
+    <div class="body-note" id="balance-note"></div>
+  </div>
+  <div class="card">
+    <div style="font-size:14px;font-weight:500;margin-bottom:2px">年間のトレーニング</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:8px" id="heat-readout">濃いほど、その日のボリュームが大きい日です</div>
+    <div id="heatmap"></div>
+  </div>
+
+  <div class="redstat-section-lbl">全期間の統計</div>
+  <div class="stat-grid" id="stats-top"></div>
+  <div class="card">
+    <div style="font-size:14px;font-weight:500;margin-bottom:10px">最高重量（種目別）</div>
+    <div id="rm-list"></div>
+  </div>
+  <div class="card">
+    <div style="font-size:14px;font-weight:500;margin-bottom:10px">ボリューム（種目別）</div>
+    <div id="vol-list"></div>
+  </div>
+</div>
+
+</div><!-- /content -->
+
+<!-- Bottom nav -->
+<nav class="bottom-nav">
+  <button class="nav-item active" data-action="tab" data-tab="log"><span class="icon">🏋️</span><span>記録</span></button>
+  <button class="nav-item" data-action="tab" data-tab="cal"><span class="icon">📅</span><span>カレンダー</span></button>
+  <button class="nav-item" data-action="tab" data-tab="hist"><span class="icon">📋</span><span>履歴</span></button>
+  <button class="nav-item" data-action="tab" data-tab="ex"><span class="icon">⚙️</span><span>種目</span></button>
+  <button class="nav-item" data-action="tab" data-tab="stats"><span class="icon">📊</span><span>統計</span></button>
+</nav>
+
+<div id="toast"></div>
+
+<!-- 種目の詳細シート（やり方のメモ・動画のリンク。src/screens/exercise-sheet.ts） -->
+<div id="ex-sheet">
+  <div class="sheet" id="ex-sheet-body"></div>
+</div>
+
+<!-- ログイン画面（ログインしていないときだけ出す）。maney-app と同じ Google アカウントでログインする -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-title">💪 筋トレ記録</div>
+    <div class="login-sub">maney-app と同じアカウントでログインします</div>
+    <button class="btn btn-primary btn-block" data-action="login">Google でログイン</button>
+  </div>
+</div>
+
+</body>
+</html>
