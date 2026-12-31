@@ -1,6 +1,6 @@
 # 体を球の集まりで表したデータ（src/forms/balls.ts）を作る。当たりの確かめ（src/forms/check.ts）が使う。
 # 皮ふからはみ出さない、できるだけ大きい球を、まだおおえていない皮ふがいちばん多く減る順に置いていく（右半身だけ。左は鏡）。
-# 使い方（$W は tools/avatar/README.md の作業フォルダ）: python -I balls.py $W/mesh $W/vox.npz $W/poses.json > src/forms/balls.ts
+# 使い方（$W は、フォーム用の体の作業フォルダ。tools/avatar/）: python -I balls.py $W/mesh $W/form.npz $W/poses.json > src/forms/balls.ts
 import json, sys
 import numpy as np
 from scipy import ndimage as ndi
@@ -9,14 +9,15 @@ from scipy.spatial import cKDTree
 mesh, vox, poses = sys.argv[1:4]
 OFF = np.array([0, .078, -.0788]); lo = np.array([-346., -262., -92.]); h = 2.0   # skeleton.ts の MODEL_OFFSET・升目の原点と大きさ（mm）
 to_w = lambda p: np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1) / 1000 + OFF
-F = np.load(vox)['a']                                                             # 皮ふまでの距離（mm。中が＋）
+z = np.load(vox); F = z['F' if 'F' in z else 'a']                                 # 皮ふまでの距離（mm。中が＋）
 read = lambda name, t, n: np.fromfile(f'{mesh}/skin.{name}', t).reshape(-1, n)
 S = to_w(read('pos', '<f4', 3)); SKIN = 1.7                                       # 皮ふのメッシュは、距離 0 の面の 1.7mm 内側にある
 bones = json.load(open(poses))['bones']
 
 # 細かく分けた補助の関節（src/avatar/skin.ts）を、RigFrame にある関節に置きかえる
 HALF = {'sh1': 'clav sh', 'sh2': 'sh', 'sh3': 'sh arm', 'elb1': 'arm elb', 'elb2': 'elb', 'elb3': 'elb fore', 'tw1': 'fore twist', 'tw2': 'twist', 'tw3': 'twist', 'wr1': 'twist', 'wr2': 'twist hand',
-        'hip1': 'pelvis hipj', 'hip2': 'hipj', 'hip3': 'hipj thigh', 'kne1': 'thigh kne', 'kne2': 'kne', 'kne3': 'kne shin'}
+        'hip1': 'pelvis hipj', 'hip2': 'hipj', 'hip3': 'hipj thigh', 'kne1': 'thigh kne', 'kne2': 'kne', 'kne3': 'kne shin',
+        **{f + k: 'fingA' if k == 'A' else 'fingB' for f in ('idx', 'mid', 'rng', 'lit') for k in 'ABC'}, **{'thu' + k: 'thumb' for k in 'ABC'}}
 CENTER = 'pelvis spine1 spine2 chest neck head'.split()
 JOINTS = CENTER + 'clav sh arm elb fore twist hand fingA fingB thumb hipj thigh kne shin foot toes'.split()
 table = np.zeros((len(bones), len(JOINTS)))
