@@ -12,7 +12,7 @@ export const CHEST: readonly FormSource[] = [
   {
     id: 'incline-smith-press', label: 'スミスインクラインプレス',
     aliases: ['スミスマシンインクラインプレス', 'インクラインスミスプレス', 'スミスインクラインベンチプレス', 'インクラインスミスベンチプレス', 'スミスマシンインクラインベンチプレス', 'スミスインクライン', 'インクラインスミス'],
-    view: { yaw: 50, pitch: 12, zoom: 1 }, tempo: { out: 2, hold: 0.3, back: 1.5, rest: 0.5, work: 'back' },
+    view: { yaw: 50, pitch: 12, zoom: 0.95 }, tempo: { out: 2, hold: 0.3, back: 1.5, rest: 0.5, work: 'back' },
     cues: ['胸を張り、肩甲骨を下げて寄せる', 'バーは、鎖骨の少し下へ下ろす', '前腕を立てたまま、真上へ押す'],
     mistakes: ['肘を真横に開いて下ろす', '腰を反らせて、お尻が浮く'],
     load: () => import('../moves/incline-smith-press.ts'),
@@ -34,7 +34,7 @@ export const CHEST: readonly FormSource[] = [
   },
   {
     id: 'chest-dip', label: 'チェストディップ', aliases: ['ディップス', 'ディップ', 'チェストディップス', 'パラレルバーディップス', 'バーディップス', '平行棒ディップス', 'ディッピング'],
-    view: { yaw: 60, pitch: 5, zoom: 1 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
+    view: { yaw: 60, pitch: 5, zoom: 0.94 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
     cues: ['胸を張り、体を少し前へ倒す', '肘は、斜め後ろへ曲げる', '上腕が床と平行になったら上げる'],
     mistakes: ['肩をすくめたまま、深く沈む', '脚を振って、反動で上げる'],
     load: () => import('../moves/chest-dip.ts'),
@@ -42,7 +42,7 @@ export const CHEST: readonly FormSource[] = [
   {
     id: 'dumbbell-bench-press', label: 'ダンベルベンチプレス',
     aliases: ['ダンベルプレス', 'フラットダンベルプレス', 'フラットダンベルベンチプレス', 'ダンベルフラットプレス', 'DBベンチプレス', 'DBプレス', 'ダンベルチェストプレス'],
-    view: { yaw: 135, pitch: 26, zoom: 1 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
+    view: { yaw: 140, pitch: 24, zoom: 0.92 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
     cues: ['肩甲骨を寄せて、胸を張る', '前腕を立てたまま、胸の横へ', '弧を描いて、肩の上へ押し上げる'],
     mistakes: ['肘を真横に開いて下ろす', '上でダンベルをぶつける'],
     load: () => import('../moves/dumbbell-bench-press.ts'),
