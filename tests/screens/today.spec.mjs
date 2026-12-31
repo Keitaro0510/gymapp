@@ -251,6 +251,24 @@ test.describe('メニューを組む', () => {
     await expect(sheet(page).locator('.menu-row', { hasText: first })).toHaveCount(1);
   });
 
+  test('幅 320px: 「3セット」が途中で折れない。始めた記録の画面で、次の種目が下のタブに隠れない', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page);
+    await page.getByRole('button', { name: 'メニューを組む' }).click();
+    const row = sheet(page).locator('.menu-row').first();
+    await expect(row.locator('.menu-amount')).toHaveText(/セット$/);
+    await expectTidy(page);
+    expect((await row.locator('.menu-amount').boundingBox()).height).toBeLessThan(30); // 1行
+    await expect(row.getByRole('button', { name: /のフォームを見る$/ })).toBeVisible(); // 絵だけでも、名前は残る
+    await expect(row.getByRole('button', { name: /を替える・外す$/ })).toBeVisible();
+    await sheet(page).getByRole('button', { name: 'このメニューで始める' }).click();
+    await expect(page.locator('.log-next')).toContainText('次の種目');
+    await expectTidy(page);
+    expect((await page.locator('.log-prev').boundingBox()).height).toBeLessThan(45);
+    const next = await page.locator('.log-next').boundingBox();
+    expect(next.y + next.height).toBeLessThanOrEqual((await page.locator('.tabbar').boundingBox()).y);
+  });
+
   test('「戻る」で、替えるシート → メニューのシートの順に閉じる', async ({ page }) => {
     await open(page);
     await page.getByRole('button', { name: 'メニューを組む' }).click();
