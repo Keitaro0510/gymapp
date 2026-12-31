@@ -33,10 +33,13 @@ function choices(): Map<string, string> {
   } catch { return new Map(); }
 }
 
-/** 種目名 → 動きの id。自分で選んだもの → 名前 → 別の呼び方の順。どれにも当てはまらなければ null（違う種目を見せるよりよい） */
+/** 名前（別の呼び方も）だけで決まる動きの id。どれにも当てはまらなければ null（違う種目を見せるよりよい） */
+export const formByName = (exercise: string): string | null => BY_NAME.get(plain(exercise)) ?? null;
+
+/** 種目名 → 動きの id。自分で選んだものがあれば、そちら */
 export function formFor(exercise: string): string | null {
   const own = choices().get(exercise);
-  return own !== undefined && FORM_LIST.some(f => f.id === own) ? own : BY_NAME.get(plain(exercise)) ?? null;
+  return own !== undefined && FORM_LIST.some(f => f.id === own) ? own : formByName(exercise);
 }
 
 /** この種目で見せる動きを選ぶ（端末に覚える）。null で、名前から決める形にもどす */

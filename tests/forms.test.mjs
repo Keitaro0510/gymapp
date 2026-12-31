@@ -2,7 +2,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PARTS } from '../src/muscles.ts';
-import { FORM_LIST, chooseForm, formFor, loadMove } from '../src/forms/index.ts';
+import { FORM_LIST, chooseForm, formByName, formFor, loadMove } from '../src/forms/index.ts';
 import { ABS } from '../src/forms/list/abs.ts';
 import { ARMS } from '../src/forms/list/arms.ts';
 import { BACK } from '../src/forms/list/back.ts';
@@ -61,6 +61,7 @@ test('名前から選ぶ: 書き方の違いは同じとみなし、知らない
 test('自分で選んだ動きを端末に覚える。null で、名前から決める形にもどる', () => {
   chooseForm('ゴブレットスクワット', 'squat');
   assert.equal(formFor('ゴブレットスクワット'), 'squat');
+  assert.equal(formByName('ゴブレットスクワット'), null); // 名前だけで決まる分は、変わらない
   assert.deepEqual(JSON.parse(map.get(KEY)), { 'ゴブレットスクワット': 'squat' });
   chooseForm('ゴブレットスクワット', null);
   assert.equal(formFor('ゴブレットスクワット'), null);
