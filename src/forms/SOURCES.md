@@ -10,6 +10,30 @@
 - https://www.strongerbyscience.com/how-to-bench/ … 手幅は肩幅の1.5〜2倍。バーは胸の下のほう（胸骨の下の端の少し上）に触れる。肘はほぼバーの真下。下ろすのは2〜3秒。上と頭の側へ押して、肩の真上で止める。肩甲骨を寄せて軽く胸を張る。足は床で、体のほうへ少し引く
 - https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2024.1393235/full … 手幅（肩幅の1・1.5・2倍）・脇の開き（45・70・90度）・肩甲骨の寄せ方による、肩の負担の違い。肩甲骨を寄せたまま、手幅は広すぎず、脇は90度まで開かない形を選んだ
 
+### スミスインクラインプレス
+- https://www.mdpi.com/1660-4601/17/19/7339 … ベンチの角度を5通りくらべた大学の研究。30度で胸の上のほうがよく働き、それより立てると肩の前が主になるので、30度にした。手幅は肩の骨の幅の約1.5倍、脇は45度くらい、頭と背中は台に付けたまま。下ろすのは2秒
+- https://www.nasm.org/resource-center/exercise-library/incline-barbell-bench-press … バーは胸の上のほうへ、触れる手前まで。肩甲骨を寄せ、足の裏は床、上で肘を固めない。間違いは、背もたれの立てすぎ・肘の開きすぎ・腰の反りすぎ
+
+### チェストプレス
+- https://www.acefitness.org/resources/everyone/exercise-library/188/seated-chest-press/ … 握りは胸の真ん中の高さで、胸の前の面より奥へは引かない。手首はまっすぐ。肩甲骨を下げて寄せ、背もたれに付け続ける。腰の自然な反りは残す。押した所で肘を固めない
+- https://www.nasm.org/resource-center/exercise-library/chest-press-machine … 肘は体から約45度（横の棒の順手で前腕をまっすぐ保つと50度台になるので、それを選んだ）。戻すときは、曲げきる手前で止める。間違いは、肘の開きすぎ・閉じすぎ
+
+### ペックデックフライ
+- https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-3 … 資格の試験勉強用の教材。頭・背中・お尻・両足の5点を付けて座る。縦に握り、胸の真ん中を握りに合わせる。肘を少し曲げたまま、左右の握りが触れるまで寄せる（ここでは、拳が触れる手前で止めた）
+- https://www.uwo.ca/campusrec/orientation/equipment_guides/chest.html … 大学のジムの使い方。背中を台に付けて、胸の前で左右の握りを合わせる
+
+### チェストディップ
+- https://www.mdpi.com/1660-4601/19/20/13211 … 経験者13人のディップをカメラで計測した大学の研究。いちばん下での胴の前への傾き37度、上腕は真後ろではなく外へ約30度、始めは腕がまっすぐで体がほぼ立っていること。研究ではもっと深く下ろしているが、深いほど肩の前が強く伸びるので、上腕が床と平行になる所までにした
+- https://breakingmuscle.com/dips/ … 胸のためのディップの解説。手は肩幅くらい、肘は約90度まで、上体を少し前へ倒す。肘は自然に少し外へ（真横には開かない）。頭と肩は手より前へ弧を描いて下り、上で手の真上に戻る
+
+### ダンベルベンチプレス
+- https://www.acefitness.org/resources/everyone/exercise-library/19/chest-press/ … 肩甲骨を下げて寄せ、頭・肩・お尻・足は付けたまま。手のひらは前、手首はまっすぐ。胸の真ん中へ向けて、少し外へ広がりながら下ろす。腰は反らせない
+- https://www.unmc.edu/cfhl/_documents/dumbbell_bench_press_transcript.txt … 足の裏は床。ダンベルを斜め（約45度）に傾けて、胸までゆっくり下ろす。上へ押して腕を伸ばし、上でダンベルどうしをぶつけない
+
+### ダンベルフライ
+- https://www.acefitness.org/resources/everyone/exercise-library/21/lying-chest-fly/ … 肩甲骨を下げて寄せる。手は肩幅で、手のひらは向かい合う。肘を少し曲げたまま、大きな弧で、ダンベルが肩か胸の高さに来るまで開く。手首はまっすぐ
+- https://www.jssm.org/jssm-19-645.xml-Fulltext … ベンチプレスとダンベルフライをくらべた大学の研究。肘の内側の角度は、いちばん下で150〜160度、上げ下げの間もほぼ同じに保つ（26度の曲げを選んだ）。頭・肩・お尻を台に付け、膝は約90度
+
 ## 背中
 
 ### ラットプルダウン
@@ -69,4 +93,14 @@
 
 ## 腹
 
-（まだない）
+### クランチ
+- https://www.acefitness.org/resources/everyone/exercise-library/52/crunch/ … 膝を立て、足の裏は床、かかとはお尻から30〜46cm。手は頭の後ろで、肘は開いたまま動かさない。あばら骨を骨盤へ近づけるように、背中の上が床を離れるまで丸める。足・尾骨・腰は床に付けたまま
+- https://www.stmarys.ac.uk/document-library/pdfs/emg-of-trunk-exercises-and-implications.pdf … 腹の種目をくらべた大学の研究。左右の肩甲骨の下の端が床を離れるまで丸める。指は軽く触れるだけにして、首を引かない
+
+### レッグレイズ
+- https://health.clevelandclinic.org/how-to-do-leg-lifts/ … 大きな病院の解説。床にあおむけで、頭からお尻までを床に付け、腰にすき間を作らない。両脚をそろえてできるだけ伸ばし、体が L の字になるまで上げ、床の7〜10cm くらい上までゆっくり下ろす
+- https://smartlog.jp/73837 … 「レッグレイズ」は床にあおむけの形を指し、ぶら下がる形は「ハンギングレッグレイズ」と呼び分ける。手で体を支え、膝を少しだけ曲げて、脚を真上まで上げる
+
+### アブローラー
+- https://www.stmarys.ac.uk/document-library/pdfs/emg-of-trunk-exercises-and-implications.pdf … 腹の種目をくらべた大学の研究（Youdas ら 2008）。四つんばいから、肘を伸ばしたまま、前腕が床に付きそうになるまで、まっすぐ前へ転がす。背骨と骨盤は、自然な形のまま
+- https://www.scielo.br/j/medical/a/BK4tJ3s4p95tKh86MKPTy4P/?lang=en … 大学の研究。膝を床に付け、腕を伸ばしたまま、腕と胴の角度 90度・150度などの形をくらべた。遠くへ伸びるほどお腹の力が大きく、150度で最大

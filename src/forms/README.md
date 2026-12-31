@@ -301,24 +301,25 @@ export const at: Motion = u => {
 ```
 
 ```ts
-// 例 H2: クランチ。骨盤は床に付けたまま（lieOnFloor の結果をそのまま使い）、背骨だけを丸める。手は、頭から見た場所（耳の横）に添える
-const flat = lieOnFloor({ neck: 8 }), floor = mat(-0.4);
+// 例 H2: クランチ。骨盤は床に付けたまま（lieOnFloor の結果をそのまま使い）、背骨だけを丸める。手は、頭から見た場所（頭の後ろ）に、指先を軽く添える。
+// 寝るときに背骨のいちばん下を丸めておく（12, 4, -4）と、骨盤が後ろへ傾いて、腰と床のすき間がなくなる
+const flat = lieOnFloor({ neck: 4, spine: [12, 4, -4] }), legs = feet({ width: 0.3, z: 0.46, out: 10 }), floor = mat(-0.4);
 export const at: Motion = u => {
-  const body = { ...flat, spine: [mix(0, 6, u), mix(0, 17, u), mix(0, 15, u)] as Vec3, neck: mix(8, 20, u) }, head = torso(body);
+  const body = { ...flat, spine: [mix(12, 14, u), mix(4, 22, u), mix(-4, 14, u)] as Vec3, neck: mix(4, 20, u) }, { at: on, dir } = torso(body);
   return {
-    ...body, legs: feet({ width: 0.3, z: 0.48, out: 10 }), gear: [floor], touch: [{ part: 'hips', gear: '床' }],
-    arms: { grip: head.at([0.14, 1.6, -0.05], 'head'), thumb: head.dir([0, -1, 0], 'head'), elbow: head.dir([1, 0.2, 0], 'head'), close: 0.2, r: 0 },
+    ...body, legs, gear: [floor], touch: [{ part: 'hips', gear: '床' }],
+    arms: { grip: on([0.125, 1.58, -0.095], 'head'), thumb: dir([-0.15, -1, 0.25], 'head'), elbow: dir([1, 0.2, 0], 'head'), close: 0.35, r: 0 },
   };
 };
 ```
 
 ```ts
-// 例 H3: アブローラー。ひざ立ちから体を倒し、腕が伸びる所までローラーを前へ出す（reachTo の始点は、肩の真下）
-const grip = (at: Vec3) => hold(at, { width: 0.24, elbow: [0.4, 0.2, -1] });
+// 例 H3: アブローラー。ひざ立ちから体を倒し、腕が伸びる所までローラーを前へ出す（reachTo の始点は、肩の真下）。マットは膝の下だけ
+const floor = mat(-0.24, 0.8), grip = (at: Vec3) => hold(at, { width: 0.24, elbow: [0.4, 0.2, -1] });
 export const at: Motion = u => {
   const body = kneel({ hip: mix(-4, 60, u), lean: mix(50, 76, u), spine: mix(34, 10, u), neck: 5 });
   const wheel = reachTo(body, [0, WHEEL_R, torso(body).at(SPOT.shoulders)[2]], [0, 0, 1], grip, 9);
-  return { ...body, arms: grip(wheel), gear: [abWheel(wheel)], touch: [{ part: 'knee', gear: '床' }] };
+  return { ...body, arms: grip(wheel), gear: [abWheel(wheel), floor], touch: [{ part: 'knee', gear: '床' }] };
 };
 ```
 
@@ -540,12 +541,12 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|---|
 | ベンチプレス | `bench-press` | **見本** A | back・135/26 | `lieOn(bench().back, { spine: -16 })` | `hold` 0.75・`barbell` | バーは、胸の下のほうと肩の真上を結ぶ弧 |
-| スミスインクラインプレス | `incline-smith-press` | `bench-press`（9章の例 1） | back・50/12 | `sitOn(bench({ back: 30 }), { spine: -10 })` | `hold` 0.68・`wrist: 14`・`smithRack(下の z)`・`smithBar` | バーは**真上と真下だけ**（弧にしない）。下は `SPOT.barOnCollar`。その前後に、柱を合わせる |
-| チェストプレス | `chest-press` | I（9章の例 4） | out・55/10 | `chestPress()` | マシンにふくまれる。`blades: { back: 14 → 0, up: -3 }` | 角度は肘の曲げ。始めが胸の前、終わりが伸ばした所。肩を前へ出さない |
-| ペックデックフライ | `pec-deck-fly` | I | out・25/20 | `pecDeck()` | 〃。`blades: { back: 6 → 0, up: -3 }` | 角度は腕の開き。肘の曲げを変えない。手は水平な弧を通る |
-| チェストディップ | `chest-dip` | E（懸垂の例） | back・60/5 | `fromHands(腕, [0, 1, 0.05], { lean: 12 })` → `shouldersAt`（棒の上 0.34・前 0.2、`lean: 36`） | `grip: [0.27, H, 0]`・`thumb: [0, 0, 1]`・`elbow: [0.6, 0, -1]`・`wrist: 15`・`r: 0.018`・`dipBars(H, 0.54)` | 下で胴を前へ倒す（立てたままだと、腕の種目に見える）。上腕が水平になるまで。膝は曲げて後ろへ |
-| ダンベルベンチプレス | `dumbbell-bench-press` | `bench-press` | back・135/26 | `lieOn(bench().back, { spine: -14 })` | `grip` を `keys` で（上 x 0.19・肩から 0.60 → 下 x 0.35・肩から上 0.21・足の方へ 0.16）・`thumb: [-1, 0, -0.5]`・`dumbbells` | 上は狭く下は広い「ハ」の字。前腕は、いつも床に垂直。上でダンベルを当てない |
-| ダンベルフライ | `dumbbell-fly` | 寝るのは `bench-press`、腕は `lateral-raise` | back・150/28 | 〃 | `upper: aside(166 → 88, 13)`・`bend: 20 → 26`・`toward: [-1 → 0, 1, 0]`・`turn: 0` | 肘を曲げ伸ばししない。手のひらは向かい合う（`turn: 90` は、プレスの握り） |
+| スミスインクラインプレス | `incline-smith-press` | `bench-press`（9章の例 1） | back・50/12 | `sitOn(bench({ back: 30 }), { spine: -13 })` | `hold` 0.66・`wrist: 14`・`thumb: [-1, 0.18 → -0.1 → 0.02, 0]`・`smithRack(下の z)`・`smithBar` | バーは**真上と真下だけ**（弧にしない）。下は、鎖骨の下から指2〜3本ぶん下（`torso(body).at([0, 1.34, 0.138])`）。その前後に、柱を合わせる。`thumb` を少し傾けると、手首が横へ折れない |
+| チェストプレス | `chest-press` | I（9章の例 4） | out・55/10 | `chestPress({ from: 132, to: 26, width: 0.58 })` | マシンにふくまれる。`blades: { back: 14 → 5, up: -3 }`・`thumb: [-1, 0, -0.2 → -0.24 → 0.02]` | 角度は肘の曲げ（肩甲骨を寄せたままにするので、できあがりは 124 → 14）。始めは、握りが胸の面から 4cm 前。肩を前へ出さない。`thumb` を少し傾けると、手首が横へ折れない |
+| ペックデックフライ | `pec-deck-fly` | I | out・25/20 | `pecDeck({ to: -10 })` | 〃。`blades: { back: 6 → 0, up: -3 }` | 角度は腕の開き。肘の曲げを変えない（肩甲骨をこの値で動かすと、17〜25度に収まる）。手は水平な弧を通り、胸の前で 12cm まで寄る |
+| チェストディップ | `chest-dip` | E（懸垂の例） | back・60/5 | `fromHands(腕, [0, 1, 0.08], { lean: 13 })` → `shouldersAt`（棒の上 0.34・前 0.2、`lean: 37`）。途中は先に前へ出る（u=0.5 で前 0.15） | `grip: [0.27, H, 0]`・`thumb: [0, 0 → 0.14 → 0.1, 1]`・`elbow: [0.72, 0, -1]`・`wrist: 15`・`r: 0.018`・`dipBars(H, 0.54)` | 下で胴を前へ倒す（立てたままだと、腕の種目に見える）。上腕が水平になるまで。前腕は立てたまま（肩がまっすぐ下りると、後ろへ倒れる）。膝は曲げて後ろへ |
+| ダンベルベンチプレス | `dumbbell-bench-press` | `bench-press` | back・140/24 | `lieOn(bench().back, { spine: -14, neck: 6 })` | `grip` を `keys` で（上 x 0.19・肩から 0.602 → 途中 u=0.6 で x 0.35 → 下 x 0.355・肩から上 0.222・足の方へ 0.16）・`thumb: [-1, 0 → -0.12 → 0, -0.5]`・`wrist: 8`・`dumbbells` | 上は狭く下は広い「ハ」の字。前腕は、いつも床にほぼ垂直（途中で、手を早めに外へ出す）。上でダンベルを当てない |
+| ダンベルフライ | `dumbbell-fly` | 寝るのは `bench-press`、腕は `lateral-raise` | back・150/28 | 〃 | `upper: aside(166 → 88, 13)`・`bend: 20 → 26`・`toward: [-1 → 0, 1, 0]`・`turn: 0`・`dumbbells` | 肘を曲げ伸ばししない。手のひらは向かい合う（`turn: 90` は、プレスの握り） |
 
 ### 肩（`list/shoulders.ts`）
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
@@ -595,9 +596,9 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 ### 腹（`list/abs.ts`）
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|---|
-| クランチ | `crunch` | H2（上の例） | out・70/16 | `lieOnFloor` ＋ `spine` | 手は耳の横・`mat` | 腰は床に付けたまま。起き上がりすぎない（肩甲骨が浮くまで） |
-| レッグレイズ | `leg-raise` | H2 | out・65/14 | `lieOnFloor({ neck: 6 })` | `legs: { thigh: aim(96 → 176, -3), bend: 8, ankle: -20 }`・手は体の横（`{ upper: [0.22, -0.16, 1], bend: 6, toward: [0, 1, 0], turn: 180, close: 0.1 }`）・`mat` | 床に寝る形（ぶら下がる形は、ふつう「ハンギングレッグレイズ」と呼び分ける）。腰が床から浮かない。足は、床に付く手前まで |
-| アブローラー | `ab-wheel` | H3（上の例） | back・65/12 | `kneel` | `hold` 0.24・`abWheel` | 腕は伸ばしたまま。腰が落ちて反らない（`spine` を＋のまま） |
+| クランチ | `crunch` | H2（上の例） | out・70/16 | `lieOnFloor({ neck: 4, spine: [12, 4, -4] })` → 骨盤はそのままで、`spine` を `[14, 22, 14]`・`neck` を 20 へ | 指先が頭の後ろに軽く触れる（頭から見て `[0.125, 1.58, -0.095]`・`close: 0.35`）・`mat` | 腰は床に付けたまま（始めに、背骨のいちばん下を丸めておくと、すき間がなくなる）。起き上がりすぎない（肩甲骨が浮くまで） |
+| レッグレイズ | `leg-raise` | H2 | out・65/14 | `lieOnFloor({ neck: -4, spine: [12, 4, -4] })` | `legs: { thigh: aim(95 → 179, -3.7), bend: 4, toward: aim(5 → 89, 12), ankle: -20 }`（`toward` を少し外へ向けると、つま先がそろう）・手は体の横（`{ upper: [0.17, -0.165, 1], bend: 6, toward: [0, 1, 0], turn: 180, wrist: 5, close: 0.1 }`）・`mat` | 床に寝る形（ぶら下がる形は、ふつう「ハンギングレッグレイズ」と呼び分ける）。腰が床から浮かない。足は、床に付く手前まで |
+| アブローラー | `ab-wheel` | H3（上の例） | back・65/8 | `kneel({ hip: −4 → 60, lean: 50 → 76, spine: 34 → 10, neck: 5 })` | `hold` 0.24・`reachTo` で肘 9・`abWheel`・膝の下だけの `mat(-0.24, 0.8)` | 腕は伸ばしたまま。腰が落ちて反らない（`spine` を＋のまま）。股関節と肩が、いっしょに開いていく |
 
 ---
 
