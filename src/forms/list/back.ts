@@ -39,7 +39,7 @@ export const BACK: readonly FormSource[] = [
   },
   {
     id: 'one-arm-dumbbell-row', label: 'ワンハンドダンベルロウ', aliases: ['ワンハンドロウ', 'ワンハンドローイング', 'ワンハンドダンベルローイング', 'ワンアームダンベルロウ', 'ワンアームロウ', 'ダンベルロウ', 'ダンベルローイング', '片手ダンベルロウ', '片手ロウ'],
-    view: { yaw: 65, pitch: 14, zoom: 0.93 }, tempo: { out: 1.3, hold: 0.4, back: 1.8, rest: 0.4, work: 'out' },
+    view: { yaw: 83, pitch: 12, zoom: 0.93 }, tempo: { out: 1.3, hold: 0.4, back: 1.8, rest: 0.4, work: 'out' },
     cues: ['背中を平らに、床と平行に保つ', '肘を、腰の方へ引く', '前腕は、いつも真下へ垂らす'],
     mistakes: ['体をひねって引き上げる', '肩の方へ、まっすぐ引く'],
     load: () => import('../moves/one-arm-dumbbell-row.ts'),
