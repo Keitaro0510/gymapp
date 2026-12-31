@@ -16,7 +16,7 @@ bones = json.load(open(poses))['bones']
 
 # 細かく分けた補助の関節（src/avatar/skin.ts）を、RigFrame にある関節に置きかえる
 HALF = {'scp': 'sh', 'sh1': 'clav sh', 'sh2': 'sh', 'sh3': 'sh arm', 'elb1': 'arm elb', 'elb2': 'elb', 'elb3': 'elb fore', 'tw1': 'fore twist', 'tw2': 'twist', 'tw3': 'twist', 'wr1': 'twist', 'wr2': 'twist hand',
-        'hip1': 'pelvis hipj', 'hip2': 'hipj', 'hip3': 'hipj thigh', 'kne1': 'thigh kne', 'kne2': 'kne', 'kne3': 'kne shin',
+        'hip1': 'pelvis hipj', 'hip2': 'hipj', 'hip3': 'hipj thigh', 'asis': 'hipj thigh', 'pubis': 'hipj thigh', 'isch': 'hipj thigh', 'kne1': 'thigh kne', 'kne2': 'kne', 'kne3': 'kne shin',
         **{f + k: 'fingA' if k == 'A' else 'fingB' for f in ('idx', 'mid', 'rng', 'lit') for k in 'ABC'}, **{'thu' + k: 'thumb' for k in 'ABC'}}
 CENTER = 'pelvis spine1 spine2 chest neck head'.split()
 JOINTS = CENTER + 'clav sh arm elb fore twist hand fingA fingB thumb hipj thigh kne shin foot toes'.split()

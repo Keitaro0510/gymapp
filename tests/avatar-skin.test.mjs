@@ -36,14 +36,31 @@ test('どの関節も、決められた位置を中心に回る（補助の関�
   near(moved(t, BONES.indexOf('tw3L'), model(restOf('handL'))), at('handL'), 1e-4, 'tw3L の手首');
 });
 
-test('股を深く曲げても、脚の付け根の筋肉が付く所（asis・pubis・isch）は骨盤から離れず、太ももと同じ向きに回る', () => {
-  const t = tableOf(solve({ hips: [0, 0.42, -0.2], lean: 34, arms: { upper: [0.1, -1, 0.2], bend: 20, toward: [0, 0, 1], turn: 90 }, legs: { sole: [0.17, 0, 0.04] } }).frame);
+const crouch = lean => tableOf(solve({ hips: [0, 0.42, -0.2], lean, arms: { upper: [0.1, -1, 0.2], bend: 20, toward: [0, 0, 1], turn: 90 }, legs: { sole: [0.17, 0, 0.04] } }).frame);
+/** 骨盤から見た、太ももの曲がり（度） */
+const flexion = (t, side) => { const top = model(restOf(`thigh${side}`)), dir = (bone, d) => { const a = moved(t, BONES.indexOf(bone), top); return moved(t, BONES.indexOf(bone), top.map((v, k) => v + d[k])).map((v, k) => v - a[k]); }, dot = (a, b) => a.reduce((x, v, k) => x + v * b[k], 0), down = dir(`thigh${side}`, [0, -1, 0]); return (Math.atan2(dot(down, dir('pelvis', [0, 0, 1])), dot(down, dir('pelvis', [0, -1, 0]))) * 180) / Math.PI; };
+
+test('股を曲げても、脚の付け根の筋肉が付く所（asis・pubis・isch）は骨盤から離れず、太ももと同じ向きに回る', () => {
+  const t = crouch(0);
+  assert.ok(flexion(t, 'R') > 70 && flexion(t, 'R') < 95, `曲がり ${flexion(t, 'R')}`);
   for (const side of ['R', 'L']) for (const name of ['asis', 'pubis', 'isch']) {
     const i = BONES.indexOf(name + side), at = model(BONE_REST[i]), low = at.map((v, k) => v - (k === 1 ? 0.3 : 0));
     near(moved(t, i, at), moved(t, BONES.indexOf('pelvis'), at), 1e-4, name + side);
     const turn = b => { const a = moved(t, BONES.indexOf(b), at); return moved(t, BONES.indexOf(b), low).map((v, k) => v - a[k]); };
     near(turn(name + side), turn(`thigh${side}`), 1e-4, `${name}${side} の向き`);
   }
+});
+
+test('股をいっぱいに曲げても、付け根がくびれない（骨盤の前の角と座骨を、太ももの骨から離しておく）', () => {
+  const list = ['asisR', 'ischR', 'asisL', 'ischL']; let before = null, deepest = 0;
+  for (let lean = 0; lean <= 44; lean += 1) {
+    const t = crouch(lean), now = list.map(name => moved(t, BONES.indexOf(name), model(BONE_REST[BONES.indexOf(name)])));
+    const thick = ['R', 'L'].map(side => { const top = model(restOf(`thigh${side}`)), i = BONES.indexOf(`thigh${side}`), a = moved(t, i, top), front = moved(t, i, [top[0], top[1], top[2] + 1]).map((v, k) => v - a[k]), k = side === 'R' ? 0 : 2; return front.reduce((x, v, n) => x + v * (now[k][n] - now[k + 1][n]), 0); });
+    for (const v of thick) assert.ok(v > 0.08, `${lean}度たおしたとき、付け根の厚み ${(v * 1000).toFixed(0)}mm`);
+    if (before) now.forEach((v, k) => near(v, before[k], 0.012, `${list[k]} ${lean}度`));
+    before = now; deepest = Math.max(deepest, flexion(t, 'R'));
+  }
+  assert.ok(deepest > 130, `いちばん深い曲がり ${deepest}`);
 });
 
 test('腕を真上から後ろまで動かしても、補助の関節が裏返って飛ばない', () => {

@@ -109,6 +109,8 @@ const sides = (['R', 'L'] as const).map(s => {
   };
 });
 const PELVIS = J.get('pelvis')!;
+/** 深く曲げたとき、ANCHOR の3か所を、太ももの前（＋）か後ろ（−）へ逃がす量（m） */
+const BULGE = [0.04, 0, -0.035] as const;
 /** 体のデータの座標での、関節の位置 */
 const AT = BONE_REST.map(v => sub(v, MODEL_OFFSET));
 
@@ -131,7 +133,9 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
     put(scp, mul(clav, part(rel, 0.5)), add(place(j.clav), rot(clav, sub(BONE_REST[scp]!, BONE_REST[root]!))));
     between(elb, arm, near(mul(inv(arm), fore)), j.fore);
     between(hip, pelvis, near(mul(inv(pelvis), thigh)), j.thigh);
-    for (const bone of anchors) put(bone, thigh, add(place(PELVIS), rot(pelvis, sub(BONE_REST[bone]!, BONE_REST[0]!))));
+    // 深く曲げると、骨盤の3か所は太ももの骨のすぐそばまで来る。そのまま留めると付け根がくびれるので、前の角は前へ、座骨は後ろへ逃がす（押された肉がふくらむ分）
+    const deep = Math.min(1, Math.max(0, (rot(mul(inv(pelvis), thigh), [0, -1, 0])[1] - 0.1) / 0.55)), bulge = deep * deep * (3 - 2 * deep);
+    anchors.forEach((bone, i) => put(bone, thigh, add(add(place(PELVIS), rot(pelvis, sub(BONE_REST[bone]!, BONE_REST[0]!))), rot(thigh, [0, 0, bulge * BULGE[i]!]))));
     between(kne, thigh, near(mul(inv(thigh), shin)), j.shin);
     // 前腕のひねり。手までの分は180度をこえることがあるので、半分だけひねった twist から数える
     const half = angleOf(near(mul(inv(fore), turn(j.twist))), axis);
