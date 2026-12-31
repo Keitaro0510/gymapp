@@ -307,6 +307,12 @@ export function fromHands(arm: ArmReach, dir: Vec3, shape: TorsoShape = {}, bend
   return body(find(0.3, 0.8, s => straightness(armOf(body(s), arm, blades), bend)));
 }
 
+/**
+ * 肘を止めて前腕だけを回す種目（バーのカール・プレスダウン・スカルクラッシャー）の、バーの真ん中。
+ * ダンベルカールと同じ書き方（ArmSwing）で決めた手の高さと前後に、バーを置く。turn は、下から握る 0・上から握る 180
+ */
+export const barOf = (t: TorsoSpec, swing: ArmSwing, blades: Blades = {}): Vec3 => { const { grip } = armOf(t, swing, blades).state; return [0, grip[1], grip[2]]; };
+
 /** 両手のダンベル（解いた手の位置に、そのまま持たせる）。gear: rig => dumbbells(rig) のように使う */
 export const dumbbells = (rig: Rig): Gear[] => [dumbbell(rig.arm.L.grip, rig.arm.L.thumb, '左のダンベル'), dumbbell(rig.arm.R.grip, rig.arm.R.thumb, '右のダンベル')];
 /** 手のひらの座標（指の方 a・親指の側 c・手のひらの面の方 p）。手に付く器具の置き場所を決めるとき用 */
