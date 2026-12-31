@@ -21,6 +21,7 @@
   .today-fold { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100cqh; margin-top: -100cqh; pointer-events: none; }
   .today-foot { position: relative; padding: 0 20px 24px; background: linear-gradient(rgb(5 21 54 / 0), rgb(5 21 54 / .55) 34%, rgb(5 21 54 / .9) 58%, #05173a 88%); }
   .today-foot button { pointer-events: auto; }
+  .today-foot .seg { background: rgb(4 18 46 / .74); } /* ふくらはぎが灯る日も、札の字がにごらないように */
   .today-word { font-weight: 300; font-size: clamp(27px, 8.3vw, 36px); line-height: 1.24; letter-spacing: .01em; word-break: keep-all; }
   /* 背の低い iPhone（SE など）: 題のすぐ下に、体の横の数字が来るので、日付は出さない */
   @media (max-height: 720px) {

@@ -143,6 +143,7 @@ test.describe('今日の様子で、ひとことと主ボタンが変わる', ()
   test('昨日の入力が、途中のまま', async ({ page }) => {
     await seedDraft(page, [['ラットプルダウン', 50, 10, 24 * 60]]);
     await open(page);
+    await page.getByRole('button', { name: 'この続きを記録する' }).click(); // 起動すると、記録の画面が、先にどうするかを聞く
     await goTab(page, 'today');
     await expect(word(page)).toHaveText('昨日の記録が、途中です');
     await expect(page.getByRole('button', { name: /^記録のつづき\s*（1セット）$/ })).toBeVisible(); // 何分たったかは出さない
@@ -355,6 +356,13 @@ test('年末年始は、年のふり返りを開ける', async ({ page, context 
   await expect(page.locator('.page')).toBeVisible();
 });
 
+/** 体の横の数字と、題・切り替え・ひとことの重なり */
+const clashes = page => page.evaluate(() => {
+  const box = el => el.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+  const text = [...document.querySelectorAll('.today-body [data-text]')].filter(el => el.checkVisibility({ visibilityProperty: true })), others = [...document.querySelectorAll('.screen-head h1, .screen-head .sub, .today-foot .seg, .today-foot > p')].filter(el => el.checkVisibility());
+  return text.flatMap(t => others.filter(o => hit(box(t), box(o))).map(o => `${t.textContent} と ${o.textContent}`));
+});
+
 for (const [width, height] of [[360, 640], [390, 844], [430, 932]]) {
   test(`${width}×${height}: 数字と文字が重ならない。長い種目名でも崩れない`, async ({ page, server }) => {
     server.tables.gym_exercises = server.tables.gym_exercises.map(e => (e.name === 'レッグプレス' ? { ...e, name: 'スミスマシンブルガリアンスクワット' } : e));
@@ -364,17 +372,29 @@ for (const [width, height] of [[360, 640], [390, 844], [430, 932]]) {
       await range(page, name).click();
       await page.locator('.screen').evaluate(el => { el.scrollTop = 0; }); // 入ってくる動きの間に押すと、Playwright が画面を流すことがある
       await page.waitForTimeout(900);
-      const clash = await page.evaluate(() => {
-        const box = el => el.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1;
-        const text = [...document.querySelectorAll('.today-body [data-text]')].filter(el => el.checkVisibility({ visibilityProperty: true })), others = [...document.querySelectorAll('.screen-head h1, .screen-head .sub, .today-foot .seg, .today-foot > p')].filter(el => el.checkVisibility());
-        return text.flatMap(t => others.filter(o => hit(box(t), box(o))).map(o => `${t.textContent} と ${o.textContent}`));
-      });
-      expect(clash).toEqual([]);
+      expect(await clashes(page)).toEqual([]);
       await expectTidy(page);
     }
     await page.getByRole('button', { name: 'メニューを組む' }).click();
     await expect(sheet(page).locator('.menu-row').first()).toBeVisible();
     await expectTidy(page);
+  });
+}
+
+for (const [width, height] of [[360, 640], [390, 844]]) {
+  test(`${width}×${height}: 脚だけの日も、低い所の数字が、切り替えに重ならない`, async ({ page, server }) => {
+    server.tables.gym_exercises = server.tables.gym_exercises.map(e => (e.name === 'クランチ' ? { ...e, name: 'カーフレイズ', primary_muscle: 'calves', secondary_muscles: [] } : e));
+    addWorkout(server, at(0, -2), [['バーベルスクワット', 72.5, 8], ['カーフレイズ', 60, 15], ['カーフレイズ', 60, 15]]);
+    await page.setViewportSize({ width, height });
+    await open(page);
+    for (const name of ['今日', '回復']) {
+      await range(page, name).click();
+      await page.locator('.screen').evaluate(el => { el.scrollTop = 0; });
+      await expect(page.locator('.today-body [data-text]').filter({ hasText: 'ふくらはぎ' })).toBeVisible();
+      await page.waitForTimeout(900);
+      expect(await clashes(page)).toEqual([]);
+      await expectTidy(page);
+    }
   });
 }
 
