@@ -147,7 +147,7 @@ float inner() { return smoothstep(0.66, 0.97, texture2D(uMask, gl_FragCoord.xy /
 `;
 
 const HEAT_VERTEX = /* glsl */`
-attribute vec4 _reg;   // x=部位 y=となりの部位 z=筋肉の番号（フォーム用の体の芯では、筋肉におおわれている度合い 0〜255）
+attribute vec4 _reg;   // x=部位 y=となりの部位 z=筋肉の番号（フォーム用の体の芯では、筋肉におおわれている度合い 0〜255） w=フォーム用の体の筋肉が、芯に溶けこむ度合い 0〜255
 attribute vec4 _wgt;   // x=部位の重み y=となりの重み z=肉づき w=くぼみの暗さ（フォーム用の体の皮ふでは、縁の光の強さ）
 varying float vTemp;   // この場所の温度（濃さ × 中心への近さ）
 varying float vCool;   // 回復の色の濃さ
@@ -206,6 +206,7 @@ varying vec4 vA;       // x=筋の横方向の位置 y=縦方向の位置 z=肉�
 varying float vId;
 #ifdef SKINNED
 varying float vEnd;
+varying float vMelt;   // 筋肉の端が、芯に溶けこむ度合い（首の上・手首・手）
 #endif
 void main() {
   heat();
@@ -223,6 +224,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
 #ifdef SKINNED
   vEnd = abs(dot(normalize(normalMatrix * axis), normalize(mv.xyz)));
+  vMelt = _reg.w / 255.0;
 #endif
 #if defined(SKINNED) && !defined(FIBER)
   // 筋肉にすっかりおおわれている芯は、奥行きだけ奥にあることにする。大きく曲げた所で、筋肉の上にまだらに出ないように
@@ -237,6 +239,9 @@ ${COMMON}
 ${EDGE}
 varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
 varying vec3 vN; varying vec3 vP; varying vec4 vA; varying float vId;
+#ifdef SKINNED
+varying float vMelt;
+#endif
 float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h11(i), h11(i + 1.0), f); }
 void main() {
@@ -273,6 +278,9 @@ void main() {
   vec3 col = mix(deep, mid * tint, d1 * d1 * (0.45 + 0.55 * ao));
   col = mix(col, hi * 0.42, (1.0 - vA.z) * 0.22 * d1);
   col *= 0.88 + 0.24 * strand;
+#ifdef SKINNED
+  col = mix(col, mix(deep * 0.75, mid * 0.60, d1 * d1 * (0.4 + 0.6 * ao)), vMelt);
+#endif
 #else
   vec3 col = mix(deep * 0.75, mid * 0.60, d1 * d1 * (0.4 + 0.6 * ao));
 #endif
@@ -315,13 +323,14 @@ varying vec3 vN; varying vec3 vP;
 varying float vEnd;
 varying float vOpen;   // 縁の光の強さ。しわの奥や、強く引き伸ばされた所と、データ（_wgt.w）で消してある所は 0
 varying float vFront;   // 肩の前（三角筋の前の、真ん中のあたり）は 1
+varying float vMatte;   // 映りこみを消す度合い（顔。目のくぼみや頬で割れて、傷やしみに見える）
 #endif
 void main() {
   heat();
   vec3 at = position, nor = normal;
   bend(at, nor); warm(at);
 #ifdef SKINNED
-  vOpen = smoothstep(0.1, 0.65, open) * _wgt.w;
+  vOpen = smoothstep(0.1, 0.65, open) * _wgt.w; vMatte = _reg.w / 255.0;
   vFront = 1.0 - smoothstep(0.05, 0.09, distance(vec3(-abs(position.x), position.yz), vec3(-0.155, 1.306, 0.106)));
 #endif
   vec4 mv = modelViewMatrix * vec4(at, 1.0);
@@ -338,7 +347,7 @@ ${EDGE}
 varying float vTemp; varying float vCool; varying float vPulse; varying float vFocus;
 varying vec3 vN; varying vec3 vP;
 #ifdef SKINNED
-varying float vOpen; varying float vFront;
+varying float vOpen; varying float vFront; varying float vMatte;
 #endif
 void main() {
   vec3 n = normalize(vN), v = normalize(-vP);
@@ -367,7 +376,7 @@ void main() {
   float top = smoothstep(0.70, 0.97, r.y);
   float gloss = boxL * 0.17 + boxR * 0.13 + top * 0.20;
 #ifdef SKINNED
-  gloss *= crease;
+  gloss *= crease * (1.0 - 0.85 * vMatte);
 #endif
   vec3 c = mix(vec3(0.07, 0.30, 0.82), vec3(0.70, 0.92, 1.00), smoothstep(0.05, 0.85, rim + wide * 0.35));
   float a = 0.11 + wide * 0.36 + rim * 0.85;

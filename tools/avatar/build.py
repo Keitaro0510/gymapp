@@ -28,6 +28,7 @@ def mesh(v, f, merge=True):
     return m
 def load(n):
     v, f = load_obj(os.path.join(OBJ, n + '.obj')); return mesh(v, f)
+def unit3(a): return a / np.linalg.norm(a)
 def smoothstep(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def cut_half(m):  # x<=0 だけ残す（左右を合わせたときに重ならないように）
@@ -37,10 +38,11 @@ def ml(m):
     ms = pymeshlab.MeshSet(); ms.add_mesh(pymeshlab.Mesh(np.asarray(m.vertices, float), np.asarray(m.faces, np.int32))); return ms
 def unml(ms):
     c = ms.current_mesh(); return trimesh.Trimesh(c.vertex_matrix(), c.face_matrix(), process=False)
-def decimate(m, n, bw=2.0):
+def decimate(m, n, bw=2.0, keep=None):   # keep: 頂点ごとの、細かく残したい度合い
     if len(m.faces) <= n: return m
-    ms = ml(m)
-    ms.meshing_decimation_quadric_edge_collapse(targetfacenum=int(n), qualitythr=0.4, preserveboundary=True, boundaryweight=bw, preservenormal=True, preservetopology=False, optimalplacement=True, planarquadric=True, planarweight=0.002, autoclean=True)
+    ms = ml(m) if keep is None else pymeshlab.MeshSet()
+    if keep is not None: ms.add_mesh(pymeshlab.Mesh(np.asarray(m.vertices, float), np.asarray(m.faces, np.int32), v_scalar_array=np.asarray(keep, float)))
+    ms.meshing_decimation_quadric_edge_collapse(targetfacenum=int(n), qualityweight=keep is not None, qualitythr=0.4, preserveboundary=True, boundaryweight=bw, preservenormal=True, preservetopology=False, optimalplacement=True, planarquadric=True, planarweight=0.002, autoclean=True)
     return unml(ms)
 def taubin(m, n=10):
     trimesh.smoothing.filter_taubin(m, lamb=0.5, nu=0.53, iterations=n); return m
@@ -203,6 +205,12 @@ parts['FJ1452'] = resheet(parts['FJ1452']); parts.pop('FJ1448', None); log('abs 
 if FORM:   # ここから先は、わきと股を開いた皮ふ（carve.py）で作る
     from weights import Weights, graph, matrices
     z_ = np.load(FORM + '/form.npz'); skin = trimesh.Trimesh(z_['V'], z_['T'], process=False); Fskin = z_['F']; W = Weights(OBJ, FORM)
+    # 手: 手首で切りそろえずに、腱を指の付け根まで続け、手の中の筋肉（光らせない）を足す
+    for k in HAND: MUSCLES[k] = (None, 'spindle', {}, 2.0); parts[k] = load(k)
+    KNUCKLE = np.array([W.at[k + 'AR'] for k in ('lit', 'rng', 'mid', 'idx')])[::-1]; THUMB_ = [W.at['thuBR'], W.at['thuCR'], W.thumbtip]
+    def beyond(x, y, z):   # 指の付け根の関節から、指の先の方へ何 mm か（親指は、付け根から2つめの関節から）。手でない所は、大きな負の数
+        u = 0.88 * (np.interp(x, KNUCKLE[:, 0], KNUCKLE[:, 2]) - z) - 0.47 * (y + 140); a, b = THUMB_[0], unit3(THUMB_[2] - THUMB_[0]); p = [q - o for q, o in zip((x, y, z), a)]
+        t = sum(q * o for q, o in zip(p, b)); r = np.sqrt(np.maximum(sum(q * q for q in p) - t * t, 0)); return np.where((x < -170) & (z < 850), np.where((r < 17) & (x < -292), np.maximum(t, u * 0 + t), u), -999.0)
 else: np.savez(os.path.join(OUT, '..', 'skin.npz'), V=skin.vertices, T=skin.faces, LV=lat.vertices, LT=lat.faces)   # carve.py が使う
 
 # ---------- 芯 ----------
@@ -212,26 +220,36 @@ def make_core():
     foot = smoothstep(42, 8, Z)
     head = smoothstep(1392, 1432, Z)
     ins = 70 - np.maximum(np.maximum(hand, foot) * (70 - 3.2), head * (70 - 6.0))
+    if FORM: ins = np.where(hand > 0, ins + hand * (0.4 - 1.4 * smoothstep(-8, 8, beyond(X, Y, Z))), ins)   # 指の芯は、皮ふのすぐ内側まで。甲と手のひらは、上に腱と筋肉がのる分、深く
     F = np.maximum(Fcore - 3.2, Fskin - ins)
     if FORM:   # もとのデータでは空洞の所を、皮ふの d mm 内側までの丸い詰め物でふさぐ: 骨盤の底（深く曲げると、後ろから穴が見える）と、下腹の中（横から、脚の付け根のすき間ごしに、向こう側が透ける）
         for c, r, d in (((0, -76, 808), (44, 74, 58), 14), ((0, -130, 900), (55, 60, 85), 20)):
             b = tuple(slice(max(int((p - 1.2 * q - o) / h), 0), int((p + 1.2 * q - o) / h)) for p, q, o in zip(c, r, lo)); x, y, z = X[b[0]], Y[:, b[1]], Z[:, :, b[2]]
             a = np.minimum(Fskin[b] - d, r[0] * (1 - np.sqrt(((x - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2))); F[b] = np.maximum(F[b], a) + np.maximum(8 - np.abs(F[b] - a), 0) ** 2 / 32
-    F = np.minimum(F, Fskin - 2.6)
+    F = np.minimum(F, Fskin - (2.6 - 0.6 * (hand > 0) if FORM else 2.6))
+    if FORM: b = (slice(0, 84), slice(None), slice(360, 476)); fingers = ndi.gaussian_filter(F[b].astype(np.float32), 0.6)
     F = ndi.gaussian_filter(F.astype(np.float32), 1.1)
-    k0 = int((1380 - lo[2]) / h); Fh = ndi.gaussian_filter(F[:, :, k0:], 4.0); w_ = smoothstep(1398, 1440, Z[:, :, k0:]); F[:, :, k0:] = F[:, :, k0:] * (1 - w_) + Fh * w_   # 頭の中は、目鼻を作らずなめらかに
+    if FORM: F[b] += (fingers - F[b]) * hand[b[0], :, b[2]]
+    k0 = int((1380 - lo[2]) / h); Fh = ndi.gaussian_filter(F[:, :, k0:], 2.0 if FORM else 4.0); w_ = smoothstep(1398, 1440, Z[:, :, k0:]); F[:, :, k0:] = F[:, :, k0:] * (1 - w_) + Fh * w_   # 頭の中は、目鼻を作らずなめらかに
     v, f, _, _ = measure.marching_cubes(F, 0.0)
     m = trimesh.Trimesh(v * h + lo, f, process=False)
     m = max(m.split(only_watertight=False), key=lambda q: len(q.faces))
     if (m.face_normals * np.array([[0, 1, 0]])).sum(1)[m.triangles_center[:, 1] > 0].mean() < 0: m.invert()
     m = cut_half(m); taubin(m, 12); return m
 core = make_core(); log('core', len(core.faces))
+if FORM: near_core = cKDTree(core.vertices); core_n = np.asarray(core.vertex_normals)
+def surface_hand(v):   # 手の腱と筋肉は、皮ふから深くて芯に隠れるので、太さの形のまま、頂が芯から 1.5mm 出る所まで持ち上げる
+    i = np.where((v[:, 0] < -170) & (v[:, 2] < 826))[0]
+    if len(i) == 0: return v
+    j = near_core.query(v[i])[1]; d = ((v[i] - core.vertices[j]) * core_n[j]).sum(1); near = cKDTree(v[i]).query_ball_point(v[i], 5.0); top = np.array([d[q].max() for q in near])
+    up = np.clip(1.5 - top, 0, 9) * smoothstep(-9, -6, top); up = np.array([up[q].mean() for q in near]) * smoothstep(826, 802, v[i, 2]); v[i] += core_n[j] * up[:, None]; return v
 
 # ---------- 筋肉: 半分に切る・手首と足首の先を落とす・皮ふの内側へ押し込む ----------
 def prep(k, m):
     m = cut_half(m)
     c = m.triangles_center
     drop = ((c[:, 0] < -170) & (c[:, 2] < 806)) | (c[:, 2] < 14)
+    if FORM: drop = (beyond(*c.T) > 7) | (c[:, 2] < 14)
     if k == 'FJ1518': drop |= (m.vertices[m.faces][:, :, 0].max(1) > -201) & (c[:, 2] < 925)   # 元のデータのとげ
     if drop.any(): m.update_faces(~drop); m.remove_unreferenced_vertices()
     if len(m.faces) == 0: return None
@@ -239,7 +257,7 @@ def prep(k, m):
     for _ in range(2):
         s = at(Fskin, v); bad = s < 2.4
         if bad.any(): v[bad] += grad(Fskin, v[bad]) * (2.4 - s[bad])[:, None]
-    m.vertices = v
+    m.vertices = surface_hand(v) if FORM else v
     return m
 full = {k: prep(k, m) for k, m in parts.items()}
 full = {k: m for k, m in full.items() if m is not None}
@@ -312,7 +330,6 @@ def trim(m, s, level=0.3):   # フォーム用の cull。s を面に沿ってな
     q.update_faces(mk); q.remove_unreferenced_vertices(); return lift(smooth_border(q, 4))
 def lift(m, gap=1.2):   # 芯のすぐ下にもぐる頂点を、芯の上へ出す（ほとんど重なる2つの面がまざって、縁がぎざぎざに見えるのを防ぐ）
     v = np.array(m.vertices); i = near_core.query(v)[1]; n = core_n[i]; h_ = ((v - core.vertices[i]) * n).sum(1); b = (h_ > -8) & (h_ < gap); v[b] += n[b] * (gap - h_[b])[:, None]; m.vertices = v; return m
-if FORM: near_core = cKDTree(core.vertices); core_n = np.asarray(core.vertex_normals)
 def snap(m):   # 正中の縁の頂点を、ぴったり x=0 にそろえる（左右の継ぎ目を消す）
     e = np.sort(m.edges, 1); u_, c_ = np.unique(e, axis=0, return_counts=True); b = np.unique(u_[c_ == 1]); v = np.array(m.vertices)
     b = b[np.abs(v[b, 0]) < 3.0]; v[b, 0] = 0; m.vertices = v; return m
@@ -322,7 +339,7 @@ class Fine:   # 細かい元メッシュの法線を、まわりの平均で写�
         d, i = self.t.query(v, k=k); w = np.exp(-(d / sig) ** 2)[..., None] + 1e-6; n = (self.n[i] * w).sum(1); return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9)
 
 # ---------- 簡略化してから、見えない面を捨てる ----------
-N_MUS, N_CORE, N_SKIN = 44000 if FORM else 46000, 11500, 16500
+N_MUS, N_CORE, N_SKIN = 45000 if FORM else 46000, 11500, 16500
 fine = {}; vis_area = {}
 for k, m in full.items():
     m.merge_vertices(digits_vertex=2); m.update_faces(m.nondegenerate_faces()); m.remove_unreferenced_vertices()
@@ -353,9 +370,10 @@ for _ in range(3):
     if 0.94 < got / N_MUS < 1.02: break
     scale *= (N_MUS / got) ** 1.15; dec = run(scale); got = sum(len(m.faces) for m in dec.values()); log('try', got)
 log('muscles decimated', len(dec), got)
-fine_core = Fine(core); n0 = 24000
+fine_core = Fine(core); n0 = 24000; FINE_CORE = None
+if FORM: N_CORE += 2500; v = core.vertices; FINE_CORE = 1 + 40 * smoothstep(-178, -196, v[:, 0]) * smoothstep(836, 800, v[:, 2])   # 手は細かく（指が、ひとかたまりに見えないように）
 for _ in range(3):
-    q = decimate(core, n0, 3.0); core_d = snap(cull(q, seen([q], dec.values())[0], 1, 2, 60, 160)); g = len(core_d.faces); log('core try', n0, g)
+    q = decimate(core, n0, 3.0, FINE_CORE); core_d = snap(cull(q, seen([q], dec.values())[0], 1, 2, 60, 160)); g = len(core_d.faces); log('core try', n0, g)
     if g < N_CORE * 1.05: break
     n0 = int(n0 * N_CORE / g)
 sk = cut_half(skin); taubin(sk, 6); fine_skin = Fine(sk)
@@ -452,12 +470,21 @@ def vnormals(m):   # 同じ位置の頂点（複製）をまとめて、角度�
     n[np.abs(v[:, 0]) < 0.01, 0] = 0   # 正中の継ぎ目で、左右の法線をそろえる
     return n / np.linalg.norm(n, axis=1, keepdims=True)
 
+def fade(k, v, t):   # フォームだけ。筋肉の端が、切り口や段に見える所で、芯に溶けこませる: 首の上の端・手の中・手首
+    x, y, z = v.T; a = np.zeros(len(v))
+    if k == 'FJ1595': a = smoothstep(1436, 1478, z)   # 胸鎖乳突筋
+    elif full[k].vertices[:, 2].max() > 1380 and z.min() > 1100: a = smoothstep(1380, 1418, z)
+    a = np.maximum(a, 0.45 * (x < -170) * smoothstep(822, 794, z))   # 手の中は、うっすらと
+    if k in HAND: return np.maximum(a, smoothstep(0.2, 0.02, np.minimum(t, 1 - t)))
+    low = full[k].vertices[:, 2].min(); return np.maximum(a, np.where(x < -170, np.maximum(smoothstep(-12, 4, beyond(x, y, z)), smoothstep(16, 2, z - low) if low < 815 else 0), 0))
 M = []
 for i, (k, m) in enumerate(sorted(dec.items())):
     m2, s, t, meat = fibers(k, m)
     rid = REGIONS.index(MUSCLES[k][0]) if MUSCLES[k][0] else NONE
     nn = vnormals(m2); fn_ = fine[k](np.asarray(m2.vertices), 4.0); fn_[(fn_ * nn).sum(1) < 0.2] = 0; nn = nn * 0.45 + fn_ * 0.9; nn[np.abs(np.asarray(m2.vertices)[:, 0]) < 0.01, 0] = 0; nn /= np.linalg.norm(nn, axis=1, keepdims=True)
-    M.append(dict(k=k, m=m2, n=nn, s=s, t=t, meat=meat, r=rid, id=i + 1))
+    melt = np.zeros(len(t))   # 芯に溶けこむ度合い
+    if FORM: v = np.array(m2.vertices); meat = meat * np.where(v[:, 0] < -170, smoothstep(800, 834, v[:, 2]), 1.0); melt = fade(k, v, t); j = near_core.query(v)[1]; d = ((v - core.vertices[j]) * core_n[j]).sum(1); v -= core_n[j] * ((d + 0.8) * smoothstep(0.4, 1, melt) * (d < 9))[:, None]; m2.vertices = v; nn = nn * (1 - melt)[:, None] + core_n[j] * melt[:, None]; nn /= np.linalg.norm(nn, axis=1, keepdims=True)
+    M.append(dict(k=k, m=m2, n=nn, s=s, t=t, meat=meat, r=rid, id=i + 1, melt=melt))
 for q in M:
     q['edge'] = np.ones(len(q['m'].vertices))
 for r in range(len(REGIONS)):
@@ -504,10 +531,10 @@ if FORM:   # くぼみの暗さは、代表の姿勢の平均（立ち姿だけ�
 else:
     ao_scene = RayMeshIntersector(trimesh.util.concatenate([decs, mirrored(decs)]))
     def shade(V, N): return ao(V, N, ao_scene)
-def pack(name, V, N, F, r1, r2, mid, w1, w2, meat, aov, s, t):
+def pack(name, V, N, F, r1, r2, mid, w1, w2, meat, aov, s, t, melt=None):
     bad = np.isnan(N).any(1); N = N.copy(); N[bad] = [0, -1, 0]
     V = V.astype(np.float32); N = N.astype(np.float32)
-    A = np.stack([r1, r2, mid, np.zeros_like(r1)], 1).astype(np.uint8)
+    A = np.stack([r1, r2, mid, np.zeros_like(r1) if melt is None else np.round(melt * 255)], 1).astype(np.uint8)
     B = np.stack([w1, w2, meat, aov], 1); B = np.round(np.clip(B, 0, 1) * 255).astype(np.uint8)
     C = np.stack([np.round(np.clip(s, -8000, 8000) * 4), np.round(np.clip(t, 0, 1) * 32767)], 1).astype(np.int16)
     np.savez(os.path.join(OUT, name + '.npz'), V=V, N=N, F=F.astype(np.uint32), A=A, B=B, C=C)
@@ -523,7 +550,8 @@ V, N, F = np.vstack(V), np.vstack(N), np.vstack(F); R, ID, S_, T_, ME, ED = map(
 o, d = nearest2(V, None)
 same = (o[:, 0] == R); r2 = np.where(same, o[:, 1], o[:, 0]); d2 = np.where(same, d[:, 1], d[:, 0])
 aom = shade(V, N); log('ao muscles')
-pack('muscles', V, N, F, np.where(R == NONE, 0, R), r2, ID, np.where(R == NONE, 0, (0.30 + 0.70 * ME) * (0.45 + 0.55 * ED)), np.exp(-(d2 / 9.0) ** 2) * 0.30, ME, aom, S_, T_)
+if FORM: a_ = np.concatenate([q['melt'] for q in M]); aom = aom * (1 - a_) + shade(np.asarray(core_d.vertices), vnormals(core_d))[cKDTree(core_d.vertices).query(V)[1]] * a_   # 芯に溶けこむ所は、暗さも芯に合わせる
+pack('muscles', V, N, F, np.where(R == NONE, 0, R), r2, ID, np.where(R == NONE, 0, (0.30 + 0.70 * ME) * (0.45 + 0.55 * ED)), np.exp(-(d2 / 9.0) ** 2) * 0.30, ME, aom, S_, T_, np.concatenate([q['melt'] for q in M]) if FORM else None)
 def finen(m, fine, sig):
     v = np.asarray(m.vertices); a = vnormals(m); b = fine(v, sig); b[(a * b).sum(1) < 0.2] = 0; n = a * 0.25 + b; n[np.abs(v[:, 0]) < 0.01, 0] = 0; return n / np.linalg.norm(n, axis=1, keepdims=True)
 V, N = np.asarray(core_d.vertices), finen(core_d, fine_core, 4.0)
@@ -534,6 +562,7 @@ if FORM:   # 筋肉にすっかりおおわれている所ほど 255。曲げた
     cover = 255 * smoothstep(1, 12, cKDTree(V[out]).query(V)[0])
 pack('core', V, N, core_d.faces, o[:, 0], o[:, 1], cover, np.exp(-(d[:, 0] / 13.0) ** 2) * 0.8, np.exp(-(d[:, 1] / 13.0) ** 2) * 0.5, z, shade(V, N), z, z)
 V, N = np.asarray(sk_d.vertices), fine_skin(np.asarray(sk_d.vertices), 3.5)
+if FORM: a_ = (smoothstep(-105, -140, V[:, 1]) * smoothstep(1410, 1440, V[:, 2]))[:, None]; N = N * (1 - a_) + fine_skin(V, 10.0, 160) * a_; matte = a_[:, 0] * smoothstep(1590, 1545, V[:, 2])   # 顔は、映りこみが割れないように、向きをなだらかにし、映りこみそのものも弱める（matte）
 N[np.abs(V[:, 0]) < 0.01, 0] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
 rim = np.ones(len(V))   # 縁の光の強さ
 if FORM:   # 曲げると細かく折れて、白い点や、はしごのような印になる所（点 a から b まで、半径 r）は消す: 股の、下から前へ回りこむ面と、わきの切れ目の前の端
@@ -541,6 +570,6 @@ if FORM:   # 曲げると細かく折れて、白い点や、はしごのよう�
         a, b = np.array(a, float), np.array(b, float); t = np.clip((V - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)[:, None]
         rim = np.minimum(rim, 1 - np.exp(-(np.linalg.norm(V - a - t * (b - a), axis=1) / r) ** 4))
 o, d = nearest2(V, None); z = np.zeros(len(V))
-pack('skin', V, N, sk_d.faces, o[:, 0], o[:, 1], z, np.exp(-(np.maximum(d[:, 0] - 5, 0) / 20.0) ** 2), np.exp(-(np.maximum(d[:, 1] - 5, 0) / 20.0) ** 2) * 0.7, z, rim, z, z)
+pack('skin', V, N, sk_d.faces, o[:, 0], o[:, 1], z, np.exp(-(np.maximum(d[:, 0] - 5, 0) / 20.0) ** 2), np.exp(-(np.maximum(d[:, 1] - 5, 0) / 20.0) ** 2) * 0.7, z, rim, z, z, matte if FORM else None)
 json.dump(dict(regions=REGIONS, muscles={q['id']: [q['k'], q['r']] for q in M}, center={REGIONS[r]: np.vstack([q['m'].vertices for q in M if q['r'] == r]).mean(0).round(1).tolist() for r in range(len(REGIONS))}), open(OUT + '/meta.json', 'w'))
 log('done')

@@ -41,12 +41,18 @@ const FINGERS: readonly { name: 'idx' | 'mid' | 'rng' | 'lit'; at: readonly [Vec
   { name: 'rng', at: [[0.247, 0.8055, 0.0606], [0.2488, 0.7699, 0.0816], [0.2512, 0.7491, 0.1011]], bend: [0.83, 0.88, 0.23], shut: 0 },
   { name: 'lit', at: [[0.2298, 0.8121, 0.0628], [0.2257, 0.7825, 0.0784], [0.2227, 0.7662, 0.0916]], bend: [0.63, 0.71, 0.45], shut: 0.08 },
 ];
-/** 親指の、真ん中と先の関節。axis は曲げの軸（W。左手）、bend は fingB の曲げの何倍か。付け根は、RigFrame の thumb のまま */
-const THUMB: readonly { name: 'thuB' | 'thuC'; at: Vec3; axis: Vec3; bend: number }[] = [
-  { name: 'thuB', at: [0.3039, 0.8425, 0.0697], axis: [-0.919, -0.378, 0.115], bend: 0.57 },
-  { name: 'thuC', at: [0.3151, 0.819, 0.0828], axis: [0.7, -0.091, -0.708], bend: 0.76 },
+/**
+ * 親指（付け根・真ん中・先）。at は関節の位置（付け根は、RigFrame の thumb）。loose は、力を抜いて人差し指のわきに添えた形、fist は、棒を握った4本の指を上から押さえる形で、
+ * どちらも、1つ手前の骨から見た、休めの姿勢からの回転（軸 × 角度。ラジアン。W。左手）。握り具合が LOOSE までは loose、1 で fist
+ */
+const THUMB: readonly { name: 'thuA' | 'thuB' | 'thuC'; at?: Vec3; loose: Vec3; fist: Vec3 }[] = [
+  { name: 'thuA', loose: [0.082, -0.03, -0.163], fist: [-0.137, -0.279, -0.208] },
+  { name: 'thuB', at: [0.3039, 0.8425, 0.0697], loose: [0.019, 0.018, 0.015], fist: [-0.856, -0.298, 0.197] },
+  { name: 'thuC', at: [0.3151, 0.819, 0.0828], loose: [-0.085, -0.063, -0.09], fist: [0.37, -0.193, -0.796] },
 ];
-const digits = new Map<string, Vec3>([...FINGERS.flatMap(f => f.at.map((at, i) => [f.name + 'ABC'[i]!, at] as const)), ...THUMB.map(t => [t.name, t.at] as const)]);
+/** FIST は、棒を握ったときの fingB の曲げ（src/forms/rig.ts の FINGER_B）。GATHER は、開いた手でも指を寄せておく分（握ったときの何倍か） */
+const FIST = 83 * Math.PI / 180, LOOSE = 0.3, GATHER = 0.6;
+const digits = new Map<string, Vec3>([...FINGERS.flatMap(f => f.at.map((at, i) => [f.name + 'ABC'[i]!, at] as const)), ...THUMB.flatMap(t => (t.at ? [[t.name, t.at] as const] : []))]);
 /** それぞれの関節の、休めの姿勢での位置（W） */
 export const BONE_REST: readonly Vec3[] = BONES.map((bone, i) => {
   if (i < CENTER) return restOf(bone as JointName);
@@ -62,6 +68,8 @@ const mul = (a: Q, b: Q): Q => [
 ];
 const inv = (q: Q): Q => [-q[0], -q[1], -q[2], q[3]];
 const about = (axis: Vec3, angle: number): Q => { const s = Math.sin(angle / 2); return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 2)]; };
+/** 軸 × 角度 で書いた回転 */
+const turnBy = (v: Vec3): Q => { const a = Math.hypot(...v); return a < 1e-6 ? [0, 0, 0, 1] : about([v[0] / a, v[1] / a, v[2] / a], a); };
 /** 回転 q の、k 倍（0〜1）。q の符号のまま（180度をこえる回転は、そのままの向きに回る） */
 function part(q: Q, k: number): Q {
   const v = Math.hypot(q[0], q[1], q[2]);
@@ -139,12 +147,14 @@ export function fillBones({ p, q }: RigFrame, out: Float32Array): void {
       for (const { bone, q: next } of rest) { at = add(at, rot(r, sub(BONE_REST[bone]!, BONE_REST[from]!))); r = next; from = bone; put(bone, r, at); }
     };
     for (const { bones, bend: [a, b, c], shut } of fingers) {
-      const side = about(PALM, shut * bendB), sums = [a * bendA, a * bendA + b * bendB, a * bendA + (b + c) * bendB];
+      const side = about(PALM, shut * Math.max(bendB, GATHER * FIST)), sums = [a * bendA, a * bendA + b * bendB, a * bendA + (b + c) * bendB];
       chain(wrist, hand, place(j.hand), bones.map((bone, i) => ({ bone, q: mul(hand, mine(mul(about(ACROSS, -sums[i]!), side))) })));
     }
-    let r = turn(j.thumb);
-    put(thumb, r, place(j.thumb));
-    chain(thumb, r, place(j.thumb), THUMB.map(t => ({ bone: thumb + (t.name === 'thuB' ? 1 : 2), q: (r = mul(r, mine(about(unit(t.axis), t.bend * bendB)))) })));
+    const k = Math.min(1, Math.max(0, (bendB / FIST - LOOSE) / (1 - LOOSE))), grip = k * k * (3 - 2 * k);
+    let r = hand;
+    const [root0, ...rest] = THUMB.map(({ loose, fist }, i) => ({ bone: thumb + i, q: (r = mul(r, mine(turnBy(add(loose, sub(fist, loose).map(x => x * grip) as [number, number, number]))))) }));
+    put(thumb, root0!.q, place(j.thumb));
+    chain(thumb, root0!.q, place(j.thumb), rest);
   }
 }
 
@@ -176,7 +186,8 @@ void bend(inout vec3 p, inout vec3 n) {
     vec4 q = uBone[j];
     float w = _bon[i];
     x[i] = spin(q, p) + uBone[j + 1].xyz;
-    at += w * x[i]; tt += w * spin(q, t); bb += w * spin(q, b); nn += w * spin(q, n); up += w * spin(q, vec3(0.0, 1.0, 0.0));
+    at += w * x[i]; tt += w * spin(q, t); bb += w * spin(q, b); nn += w * spin(q, n);
+    up += w * spin(q, vec3(0.0, 1.0, 0.0));
   }
   vec4 gt = _grt * abs(_grt) * ${GRAD.toFixed(1)}, gb = _grb * abs(_grb) * ${GRAD.toFixed(1)};
   for (int i = 0; i < 4; i++) { vec3 d = x[i] - at; tt += gt[i] * d; bb += gb[i] * d; }
