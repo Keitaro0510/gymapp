@@ -169,7 +169,8 @@ class Weights:
         return four(W / W.sum(1, keepdims=True))
     def top4(self, v):
         """番号4つと、重み（合計がちょうど255）"""
-        W = self(v); o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w[w < 0.006] = 0; w /= w.sum(1, keepdims=True)
+        W = self(v); W[:, [self.ix[b + 'R'] for b in ('clav', 'scp', 'sh1', 'sh2', 'sh3')]] *= ss(0, 14, np.abs(v[:, 0]))[:, None]   # 正中では、肩の側の動きを 0 にする（腕を上げると、左右の僧帽筋の間が、背骨に沿って細く裂ける）
+        o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w[w < 0.006] = 0; w /= w.sum(1, keepdims=True)
         q = np.floor(w * 255).astype(int); rem = 255 - q.sum(1); fr = np.argsort(-(w * 255 - q), 1)
         for k in range(4): m = rem > k; q[np.where(m)[0], fr[m, k]] += 1
         return np.where(q > 0, o, 0).astype(np.uint8), q.astype(np.uint8)
@@ -204,7 +205,7 @@ class Weights:
             for _ in range(3): need = .5 * need + .5 * (link @ need)
             f = f[:, 0] * ss(.3, 1, need); f = np.round(7 * f) / 7; mine = (f > 0) & (np.linalg.norm(d, axis=1) >= np.linalg.norm(fix[:, :3], axis=1))   # 肩と肘の範囲が重なる所は、ずれの大きい方
             fix[mine] = np.c_[d * ss(.3, 1, need)[:, None], np.full(len(d), bone)][mine]; nor[mine] = np.c_[(n - own) / 4 * 127, 28 * f + np.round(3 * np.clip(o / total, 0, 1))][mine]
-        assert np.abs(fix[:, :3]).max() < FIX; return np.round(fix * ([127 / FIX] * 3 + [1])).astype(np.int8), np.round(nor).astype(np.int8)
+        fix[:, 0] *= ss(0, 14, np.abs(V[:, 0])); assert np.abs(fix[:, :3]).max() < FIX; return np.round(fix * ([127 / FIX] * 3 + [1])).astype(np.int8), np.round(nor).astype(np.int8)
     def write(self, D, name, V, N, F):
         """メッシュ1つの、法線・番号・重み・重みの変わり方を、pack.mjs が読む形で書き出す"""
         N = np.array(N, float); f = np.abs(N[:, 1]) < 0.004; N[f, 1] = np.where(N[f, 1] > 0, 0.004, -0.004); N /= np.linalg.norm(N, axis=1, keepdims=True)   # 接線の決め方が変わる境（W の z=0）に、ちょうど乗らないように

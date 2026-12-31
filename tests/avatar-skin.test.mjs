@@ -155,6 +155,16 @@ test('フォーム用の体のデータ: 頂点は右半身と真ん中の関節
   assert.deepEqual([...used].sort((a, b) => a - b).map(i => BONES[i]), BONES.slice(0, mirrorBone(6)), '右半身の関節を、すべて使う');
 });
 
+test('フォーム用の体のデータ: 正中の頂点は、肩の側の関節で動かない（腕を上げても、左右の僧帽筋の間が裂けない）', async () => {
+  await MeshoptDecoder.ready;
+  for (const { name, mesh, scale, translation } of json.nodes) {
+    const at = json.meshes[mesh].primitives[0].attributes, joints = values(at._JNT), weights = values(at._BON);
+    const middle = values(at.POSITION).map((p, i) => [i, new DataView(p.buffer, p.byteOffset).getInt16(0, true) / 32767 * scale[0] + translation[0]]).filter(([, x]) => Math.abs(x) < 0.002);
+    assert.ok(middle.length > 50, `${name}: ${middle.length}`);
+    for (const [i] of middle) assert.ok(weights[i].reduce((s, w, k) => s + (/^(clav|scp|sh\d)/.test(BONES[joints[i][k]]) ? w : 0), 0) < 6, `${name} ${i}`);
+  }
+});
+
 test('重みの変わり方と、補正の形の目盛りが、データの作り方とシェーダーで同じ', () => {
   const py = readFileSync(new URL('../tools/avatar/weights.py', import.meta.url), 'utf8');
   assert.equal(Number(/^GRAD = ([\d.]+)/m.exec(py)?.[1]), GRAD);
