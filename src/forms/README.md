@@ -564,21 +564,21 @@ node tools/forms/check.mjs src/forms/moves/pull-up.ts   # 一覧に足す前の�
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|---|
 | ラットプルダウン | `lat-pulldown` | **見本** A | out・145/10 | `sitAt(latMachine(…).seat, { lean: -7 → -9 })` | `hold` 0.66・`latBar`・`cable`・`weight` | 後ろへ倒れて引かない。肘は体の横へ |
-| シーテッドロウ | `seated-row` | A3（上の例） | out・112/10 | `rowSeat()` ＋ `sitAt(…, { lean: 6 → -1, spine: 0 → -6 })` | `hold` 0.13・`closeGrip`・`cableStation` | 膝は軽く曲げたまま。胴の前後は小さく。みぞおちの下へ、まっすぐ水平に引く |
-| スタンディングケーブルロウ | `standing-cable-row` | A3 | out・118/8 | `stand({ width: 0.3, bend: 24, lean: 6 → 0, spine: -2 → -8 })` | 〃・`cableStation([0, 1.15, 1.2], …)`。引いた所は `torso(…).at([0, 1.13, 0.205], 'spine2')` | 胴を後ろへ倒して引かない。引いた所で、前腕とケーブルが1本の線 |
-| 懸垂 | `pull-up` | E（上の例） | out・150/3 | `fromHands` → `shouldersAt` | `hold` 0.62・`pullUpBar` | あごが棒の上まで。棒は顔の前を通る。脚を振らない |
-| ベントオーバーロウ | `bent-over-row` | A2（上の例） | out・62/11 | `stand({ bend: 24, lean: 55 })` | `hold` 0.54・`barbell` | 胴の角度を変えない。へその上へ。肘は後ろへ |
-| ワンハンドダンベルロウ | `one-arm-dumbbell-row` | G2（上の例） | out・65/14 | `{ L, R }` | `bench`・`dumbbell` | 背中は床と平行で、ひねらない。手はまっすぐ上でなく、腰の横へ |
+| シーテッドロウ | `seated-row` | A3（上の例） | out・120/10 | `rowSeat({ knee: 25 })` ＋ `sitAt(…, { lean: 6 → 1, spine: 0 → -7 })` | `hold` 0.13・`closeGrip`・`cableStation`。引いた所は `torso(…).at([0, 1.15, 0.185], 'spine2')`。取っ手は、ケーブルと前腕の間の向きに傾ける（`aim(90 - 12 → 5)`） | 膝は軽く曲げたまま。胴の前後は小さく。肩甲骨が先に寄る。へその少し上へ、ほぼ水平に引く |
+| スタンディングケーブルロウ | `standing-cable-row` | A3 | out・118/8 | `stand({ width: 0.3, out: 10, bend: 22, … })` を1回だけ解き、`lean: 4 → 1`・`spine: -1 → -6` だけを変える（お尻と脚は動かない） | 〃・`cableStation([0, 1.15, 1.2], …)`。引いた所は `torso(…).at([0, 1.11, 0.185], 'spine2')` | 胴を後ろへ倒して引かない。引いた所で、前腕とケーブルが1本の線 |
+| 懸垂 | `pull-up` | E（上の例） | out・150/3 | `fromHands` → `shouldersAt`（`lean: -2 → -8, spine: -1 → -11`）。足首は後ろで組む（`{ L, R }` で膝の曲げを 88 と 73 に分け、`toward` を内へ） | `hold` 0.63・`pullUpBar`。`thumb: [-1, 0.13 → -0.2 → 0, 0]` で、棒を手のひらに斜めに渡す（前腕の傾きの半分。手首が横へ折れない） | あごが棒の上まで。棒は顔の前を通る。脚を振らない |
+| ベントオーバーロウ | `bent-over-row` | A2（上の例） | out・66/12 | `stand({ width: 0.33, out: 13, bend: 23, lean: 58, spine: -6, neck: -12 })`（胴の傾きは、表では 55 になる） | `hold` 0.53・`barbell`。始めは足の真ん中の 0.155 前、終わりは `SPOT.barOnBelly` | 胴の角度を変えない。へその上へ。肘は後ろへ |
+| ワンハンドダンベルロウ | `one-arm-dumbbell-row` | G2（上の例） | out・65/14 | `{ L, R }`。`hips: [0.1, 0.86, -0.12], lean: 85, spine: -3`。右のすねを台に寝かせる（`thigh: aim(15), bend: 104`） | `bench({ height: 0.4, z: 0.52 })`・`dumbbell`。左腕は `upper: aim(-6 → -95, 2 → 14)` で、肘の曲げは「上腕と真下の間の角度」（前腕がいつも真下を向く） | 背中は床と平行で、ひねらない。手はまっすぐ上でなく、腰の横へ |
 | デッドリフト | `deadlift` | **見本** D | out・115/10 | `stand({ bend: 76 → 3, lean: 70 → 2, hips: -0.32 → -0.055 })` | `reachTo`・`hold` 0.52・`barbell`（床の高さ `PLATE_R`） | 始めのお尻は、膝と肩の真ん中の高さ（低いと、スクワットに見える）。バーは、すねと太もものすぐ前をまっすぐ。膝を過ぎるまで背中の角度を保ち、引き切ったら膝も股関節も伸ばす |
 
 ### 腕（`list/arms.ts`）
 | 種目 | id | 見本・型 | 力・向き | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|---|
 | ダンベルカール | `dumbbell-curl` | **見本** B | out・32/10 | `stand` | `turn` を 90 から 0 へ回す・`dumbbells` | 肘の位置を保つ |
-| ハンマーカール | `hammer-curl` | `dumbbell-curl` | out・40/8 | 〃 | `upper: aim(-2 → 8, 9)`・`bend: 8 → 132`・`turn: 88` のまま・`dumbbells` | 手首を回さない。それだけで、ダンベルカールと見分けがつく |
-| EZバーカール | `ez-bar-curl` | F2（上の例） | out・35/8 | 〃 | `ezBar`・`EZ_GRIP.wide` | バーの曲がった所を握る。バーも一緒に回す |
-| バーベルカール | `barbell-curl` | F（上の例） | out・35/8 | 〃 | `hold` 0.44・`style: 'under'`・`barbell(bar, { plate: 0.14 })` | 始めは、太ももの前にバー。重りは小さめに（大きいと、前へ倒れる重さになる） |
-| トライセプスプレスダウン | `triceps-pushdown` | F（9章の例 2） | out・120/8 | `stand({ width: 0.3, out: 12, bend: 15, lean: 8, neck: -4 })` | `barOf(… upper: aim(6), bend: 100 → 9, turn: 180)`・`hold` 0.34・`elbow: [0.2, -1, -0.6]`・`cableBar`・`cableStation`（滑車は、始めのバーのほぼ真上） | 肘は体の横で止める。上腕を前後に動かさない |
+| ハンマーカール | `hammer-curl` | `dumbbell-curl` | out・40/8 | `stand({ width: 0.28, out: 14, bend: 7, lean: 2 })` | `upper: aim(-2 → 8, 10)`・`bend: 8 → 132`・`turn: 92` のまま・`dumbbells`（上げ始めに、後ろの端が太ももをこすらない開きとひねり） | 手首を回さない。それだけで、ダンベルカールと見分けがつく |
+| EZバーカール | `ez-bar-curl` | F2（上の例） | out・35/8 | `stand({ width: 0.3, out: 14, bend: 7, lean: 2 })` | `ezBar`・`EZ_GRIP.wide`・`elbow: [0.15, -1, -0.5]`（前腕が、正面から見てまっすぐ立つ向き） | バーの曲がった所を握る。バーも一緒に回す |
+| バーベルカール | `barbell-curl` | F（上の例） | out・35/8 | 〃 | `hold` 0.44・`style: 'under'`・`elbow: [0.1, -1, -0.5]`・`barbell(bar, { plate: 0.14 })`。`thumb` で、手をバーに 5度だけななめに置く（手首が小指の側へ折れない） | 始めは、太ももの前にバー。重りは小さめに（大きいと、前へ倒れる重さになる） |
+| トライセプスプレスダウン | `triceps-pushdown` | F（9章の例 2） | out・120/8 | `stand({ width: 0.3, out: 12, bend: 12, lean: 7, neck: -4 })` | `barOf(… upper: aim(6), bend: 100 → 10, turn: 180)`・`hold` 0.34・`elbow: [0.2, -1, -0.6]`・`cableBar`・`cableStation`（滑車は、始めのバーのほぼ真上） | 肘は体の横で止める。上腕を前後に動かさない |
 | スカルクラッシャー | `skull-crusher` | F3（上の例） | back・120/18 | `lieOn(bench().back, { spine: -8 })` | `ezBar`・`EZ_GRIP.narrow` | 上腕は、真上より少し頭の側で止める。バーは額の少し後ろまで。上から握る |
 
 ### 脚（`list/legs.ts`）
