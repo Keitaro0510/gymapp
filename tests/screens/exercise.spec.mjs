@@ -365,6 +365,9 @@ test.describe('幅の違う iPhone と、長い名前', () => {
       await open(page);
       await openList(page);
       await expectTidy(page);
+      const names = page.locator('.sort-list .row-sub > span');
+      expect(await names.count()).toBeGreaterThan(20);
+      expect(await names.evaluateAll(els => els.filter(el => el.getClientRects().length > 1).map(el => el.textContent))).toEqual([]); // 部位の名前の途中で折れない
       await page.getByRole('button', { name: '編集' }).click();
       await expectTidy(page);
       await page.getByRole('button', { name: '完了' }).click();

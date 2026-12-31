@@ -80,7 +80,8 @@ function Label({ info }: { info: ExerciseInfo }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="row-title block">{info.name}<Marks info={info} /></span>
-      <span className={`row-sub block ${info.primary ? '' : 'text-ice'}`}>{describeParts(info) ?? '部位: 未設定'}</span>
+      {/* 部位の名前の途中では折り返さない */}
+      <span className={`row-sub block ${info.primary ? '' : 'text-ice'}`}>{describeParts(info)?.match(/[^・\u3000]+[・\u3000]?/g)?.map((name, i) => <span key={i} className="whitespace-nowrap">{name}</span>) ?? '部位: 未設定'}</span>
     </span>
   );
 }

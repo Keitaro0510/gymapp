@@ -82,7 +82,7 @@ export function MuscleSheet({ muscle, onClose }: { muscle: Muscle; onClose(): vo
       {hasTarget(muscle) ? <>
         <SetScale sets={sets} />
         <p className="flex justify-between gap-3 text-13 text-mist"><span className="text-ice">{week && sets > 0 ? BAND_LABEL[week.band] : ''}</span><span>伸ばす目安は、週10〜20セット</span></p>
-      </> : <p className="mt-3 text-13 text-mist">この部位には、週のセット数の決まった目安がありません</p>}
+      </> : <p className="mt-3 text-13 text-mist">この部位には、週のセット数の<span className="whitespace-nowrap">決まった目安がありません</span></p>}
       <h3 className="mt-7 text-15 font-semibold">この部位の種目</h3>
       {list.length === 0 && <p className="py-3 text-14 text-ice">この部位の種目は、まだありません。</p>}
       {list.map(({ id, name, main, last }) => (
