@@ -5,12 +5,15 @@ import { loadMove } from '../../src/forms/index.ts';
 import { glow, poseAt } from '../../src/forms/motion.ts';
 import type { Motion } from '../../src/forms/motion.ts';
 import { createProps } from '../../src/forms/props.ts';
+import type { CameraSpot } from '../../src/forms/camera.ts';
+import { gearCells } from './gear-poses.ts';
 import { POSES } from './poses.ts';
 
-interface Cell { motion: Motion; u: number; yaw: number; pitch: number; zoom: number; title: string; levels: ReturnType<typeof glow> }
-export interface SheetOptions { ids: string[]; us: number[]; views: { yaw: number; pitch: number; label: string }[]; poses: boolean; blind: boolean; zoom: number; w: number; h: number; columns?: number }
+interface Cell { motion: Motion; u: number; yaw: number; pitch: number; zoom: number; title: string; levels: ReturnType<typeof glow>; /** カメラの場所（省くと、動きの全体が入る所） */ spot?: CameraSpot }
+export interface SheetOptions { ids: string[]; us: number[]; views: { yaw: number; pitch: number; label: string }[]; poses: boolean; gear?: boolean; blind: boolean; zoom: number; w: number; h: number; columns?: number }
 
 async function cellsOf(o: SheetOptions): Promise<{ cells: Cell[]; columns: number }> {
+  if (o.gear) return gearCells(o);
   if (o.poses) {
     const names = Object.keys(POSES).filter(n => !o.ids.length || o.ids.includes(n));
     return { columns: o.columns ?? o.views.length * 3, cells: names.flatMap(name => o.views.map(v => ({ motion: POSES[name]!, u: 0, yaw: v.yaw, pitch: v.pitch, zoom: o.zoom, title: `${name}（${v.label}）`, levels: {} }))) };
@@ -38,11 +41,12 @@ async function render(o: SheetOptions): Promise<string> {
   for (const [i, cell] of cells.entries()) {
     const { rig, gear } = poseAt(cell.motion, cell.u), x = (i % columns) * o.w, row = Math.floor(i / columns), y = row * o.h;
     stage.setFrame(rig.frame); stage.setLevels(cell.levels); props.update(gear);
-    stage.setCamera(frameMove(cell.motion, cell, o.w / o.h), true);
+    stage.setCamera(cell.spot ?? frameMove(cell.motion, cell, o.w / o.h), true);
     await new Promise(done => requestAnimationFrame(done)); // 体は、この前に描かれている（先に登録した順）
     g.fillStyle = (row + (i % columns)) % 2 ? '#0c2f70' : '#0a2960'; g.fillRect(x, y, o.w, o.h);
     g.drawImage(box.querySelector('canvas')!, x, y, o.w, o.h);
     g.fillStyle = '#d9ecff'; g.fillText(cell.title, x + 8, y + 18);
+    if (o.gear) { let n = 0; props.object.traverse(m => { if ('geometry' in m) n++; }); g.fillStyle = '#7fa6dc'; g.fillText(`メッシュ ${n}`, x + 8, y + o.h - 10); }
   }
   return c.toDataURL('image/png');
 }
