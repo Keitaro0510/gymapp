@@ -290,12 +290,14 @@ def prep(k, m):
     if FORM and k in ('FJ1418', 'FJ1438', 'FJ1442'):   # おしりと、ももの横の筋肉が、腸脛靱帯の下へ入る縁: 浅い角度ですれ違うと、三角形のあらさでギザギザになるので、手前から急にもぐらせる
         v += grad(Fcore, v) * (4 * smoothstep(.6, 3, at(Fcore, v)) * smoothstep(-70, -100, v[:, 0]))[:, None]
     if FORM: v += swell(v)
-    if FORM and k in ('FJ1433', 'FJ1442'):   # 膝の皿の下の腱の、上の端: 角がとがらないように、丸くもぐらせる
+    if FORM and k == 'FJ1419': v += grad(Fskin, v) * (12 * smoothstep(846, 822, v[:, 2]))[:, None]   # 中臀筋の下の先: 立ち姿では大臀筋にかくれる暗い所が、しゃがむと、お尻の外の縁に点のように出る
+    if FORM and k in ('FJ1433', 'FJ1442'):   # 膝の皿にかかる所: 角がとがらないように、丸くもぐらせる
         v += grad(Fskin, v) * (7 * smoothstep(-3, 5, v[:, 2] - 368 + ((v[:, 0] + 86) / 21) ** 2 * 10) * (v[:, 2] < 392))[:, None]
     for _ in range(2):
         s = at(Fskin, v); bad = s < 2.4
         if bad.any(): v[bad] += grad(Fskin, v[bad]) * (2.4 - s[bad])[:, None]
     m.vertices = surface_up(k, v) if FORM else v
+    if FORM and k in ('FJ1433', 'FJ1442', 'FJ1443'): m.update_faces(m.vertices[m.faces][:, :, 2].min(1) > 385); m.remove_unreferenced_vertices()   # 膝の皿の下の腱は、入れない（光らない台形の切れ端に見える）。形は、芯に残る
     return buttock(m) if FORM and k == 'FJ1418' else m
 full = {k: prep(k, m) for k, m in parts.items()}
 full = {k: m for k, m in full.items() if m is not None}
@@ -351,8 +353,8 @@ def cull(m, s, need, ring, frag, hole=30):   # s: 面の見えた回数
     cc = [c for c in trimesh.graph.connected_components(q.face_adjacency, nodes=np.arange(len(q.faces))) if len(c) >= frag and ar[c].sum() > max(70.0, 0.03 * tot)]
     if not cc: return None
     mk = np.zeros(len(q.faces), bool); mk[np.concatenate(cc)] = True; q.update_faces(mk); q.remove_unreferenced_vertices(); return q
-def trim(m, s, more=0, fold=0, level=0.3):   # フォーム用の cull。s を面に沿ってならし、等高線で三角形を切る（面ごとに残すか決めると、縁が階段になり、曲げたときに目立つ）。more: 等高線の先を、三角形いくつ分残すか。fold: その先を、何 mm 内へ折りこむか
-    f = m.faces; v = np.asarray(m.vertices); n = len(v); a = np.repeat(m.area_faces, 3); W_ = graph(*m.edges_unique.T, n); deg = np.asarray(W_.sum(1)).ravel()
+def trim(m, s, more=0, fold=0, low=-999, high=9999, level=0.3):   # フォーム用の cull。s を面に沿ってならし、等高線で三角形を切る（面ごとに残すか決めると、縁が階段になり、曲げたときに目立つ）。more: 等高線の先を、三角形いくつ分残すか。fold: その先を、何 mm 内へ折りこむか。low・high: それをする高さ
+    f = m.faces; v = np.asarray(m.vertices); n = len(v); a = np.repeat(m.area_faces, 3); W_ = graph(*m.edges_unique.T, n); deg = np.asarray(W_.sum(1)).ravel(); on = lambda v: (v[:, 2] > low) & (v[:, 2] < high)
     x = np.bincount(f.ravel(), a * np.repeat(np.clip(s / 5, 0, 1), 3), n) / np.bincount(f.ravel(), a, n)
     for _ in range(4): x = 0.5 * x + 0.5 * (W_ @ x) / deg
     x -= level; _, g = sp.csgraph.connected_components(W_.multiply((x < 0)[:, None]).multiply((x < 0)[None]), directed=False)
@@ -361,8 +363,8 @@ def trim(m, s, more=0, fold=0, level=0.3):   # フォーム用の cull。s を�
     for _ in range(more): z = y.copy(); np.maximum.at(z, e[:, 0], y[e[:, 1]]); np.maximum.at(z, e[:, 1], y[e[:, 0]]); y = z
     if fold:
         for _ in range(3): y = 0.5 * y + 0.5 * (W_ @ y) / deg
-    if not fold: y = np.where(v[:, 2] > 695, y, x)   # もも裏と内ももは、大臀筋の縁のそばだけ
-    if fold: a, b = e[(x[e[:, 0]] < 0) != (x[e[:, 1]] < 0)].T; u = (x[a] / (x[a] - x[b]))[:, None]; HEM.append(v[a] * (1 - u) + v[b] * u); v = v + grad(Fskin, v) * (fold * smoothstep(-.1, -.3, x))[:, None]
+    y = np.where(on(v), y, x)
+    if fold: a, b = e[(x[e[:, 0]] < 0) != (x[e[:, 1]] < 0)].T; u = (x[a] / (x[a] - x[b]))[:, None]; p = v[a] * (1 - u) + v[b] * u; HEM.append(p[on(p)]); v = v + grad(Fskin, v) * (fold * on(v) * smoothstep(-.1, -.3, x))[:, None]
     x = y; t = x[f] >= 0; k = t.sum(1); r = np.arange(len(f)); i = np.where(k == 1, t.argmax(1), (~t).argmax(1)); a, b, c = (f[r, (i + j) % 3] for j in range(3)); m1, m2 = k == 1, k == 2; cut = m1 | m2
     e = np.sort(np.r_[np.c_[a, b][cut], np.c_[a, c][cut]], 1); e, inv = np.unique(e, axis=0, return_inverse=True); inv = inv.ravel() + n; ab, ac = -np.ones((2, len(f)), int); ab[cut], ac[cut] = np.split(inv, 2)
     u = (x[e[:, 0]] / (x[e[:, 0]] - x[e[:, 1]]))[:, None]; v = np.vstack([v, v[e[:, 0]] * (1 - u) + v[e[:, 1]] * u])
@@ -371,7 +373,9 @@ def trim(m, s, more=0, fold=0, level=0.3):   # フォーム用の cull。s を�
     q.update_faces(q.nondegenerate_faces()); ar = q.area_faces; mk = np.zeros(len(q.faces), bool)
     for c in trimesh.graph.connected_components(q.face_adjacency, nodes=np.arange(len(q.faces))): mk[c] = len(c) >= 6 and ar[c].sum() > max(70.0, 0.03 * ar.sum())
     if not mk.any(): return None
-    q.update_faces(mk); q.remove_unreferenced_vertices(); q = smooth_border(q, 16 if fold else 4); return q if fold else lift(q)
+    q.update_faces(mk); q.remove_unreferenced_vertices(); q = smooth_border(q, 4)
+    if not fold: return lift(q)
+    v = np.array(q.vertices); r = np.array(smooth_border(q, 12).vertices); q.vertices = v; q = lift(q); q.vertices = np.where(on(v)[:, None], r, q.vertices); return q
 def lift(m, gap=1.2):   # 芯のすぐ下にもぐる頂点を、芯の上へ出す（ほとんど重なる2つの面がまざって、縁がぎざぎざに見えるのを防ぐ）
     v = np.array(m.vertices); i = near_core.query(v)[1]; n = core_n[i]; h_ = ((v - core.vertices[i]) * n).sum(1); b = (h_ > -8) & (h_ < gap); v[b] += n[b] * (gap - h_[b])[:, None]; m.vertices = v; return m
 def snap(m):   # 正中の縁の頂点を、ぴったり x=0 にそろえる（左右の継ぎ目を消す）
@@ -403,7 +407,7 @@ def tuck(m):   # 簡略化で皮ふの外へ飛び出した頂点（とげ）を
         if not b_.any(): break
         v[b_] += grad(Fskin, v[b_]) * np.minimum(2.2 - s_[b_], 12)[:, None]
     m.vertices = v; return m
-HEM = []; HEMS = {'FJ1418': (3, 6), 'FJ1419': (2, 5), **{k: (2, 0) for k in ('FJ1395', 'FJ1402', 'FJ1403', 'FJ1421', 'FJ1435', 'FJ1436')}}   # 大臀筋と中臀筋の縁は、まわりの面の下へ折りこむ（切りっぱなしだと、曲げたときに浮いて、下が見える）。もも裏と内ももの筋肉は、その下へ、少しだけ長く残す。HEM: 折り目の点
+HEM = []; HEMS = {'FJ1418': (3, 6), 'FJ1419': (2, 5), **{k: (2, 5, -999, 430) for k in ('FJ1433', 'FJ1442', 'FJ1443')}, **{k: (2, 0, 695) for k in ('FJ1395', 'FJ1402', 'FJ1403', 'FJ1421', 'FJ1435', 'FJ1436')}}   # 大臀筋と中臀筋の縁と、ももの前の筋肉の下の端（膝の上）は、まわりの面の下へ折りこむ（切りっぱなしだと、曲げたときに浮いて、下が見える）。もも裏と内ももの筋肉は、大臀筋の縁の下へ、少しだけ長く残す。HEM: 折り目の点
 def run(scale):
     HEM.clear(); out = {}; ms = {k: decimate(full[k], max(120, full[k].area * wt[k] * scale), 1.0) for k in vis_area}
     for (k, q), s_ in zip(ms.items(), seen(ms.values(), [decimate(core, 12000)])):
