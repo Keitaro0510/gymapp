@@ -11,7 +11,7 @@ export const BACK: readonly FormSource[] = [
   },
   {
     id: 'seated-row', label: 'シーテッドロウ', aliases: ['シーテッドケーブルロウ', 'シーテッドロウ（ケーブル）', 'シーテッドローイング', 'ケーブルロウ', 'ケーブルローイング', 'ロープーリーロウ', 'ロープーリー'],
-    view: { yaw: 112, pitch: 10, zoom: 1 }, tempo: { out: 1.4, hold: 0.6, back: 2, rest: 0.3, work: 'out' },
+    view: { yaw: 112, pitch: 10, zoom: 0.9 }, tempo: { out: 1.4, hold: 0.6, back: 2, rest: 0.3, work: 'out' },
     cues: ['肩を下げてから、引き始める', '肘を、脇腹に沿って後ろへ引く', '胸を張り、おへその上へ引く'],
     mistakes: ['体を後ろへ倒して、反動で引く', '背中が丸まる'],
     load: () => import('../moves/seated-row.ts'),
@@ -39,7 +39,7 @@ export const BACK: readonly FormSource[] = [
   },
   {
     id: 'one-arm-dumbbell-row', label: 'ワンハンドダンベルロウ', aliases: ['ワンハンドロウ', 'ワンハンドローイング', 'ワンハンドダンベルローイング', 'ワンアームダンベルロウ', 'ワンアームロウ', 'ダンベルロウ', 'ダンベルローイング', '片手ダンベルロウ', '片手ロウ'],
-    view: { yaw: 65, pitch: 14, zoom: 1 }, tempo: { out: 1.3, hold: 0.4, back: 1.8, rest: 0.4, work: 'out' },
+    view: { yaw: 65, pitch: 14, zoom: 0.93 }, tempo: { out: 1.3, hold: 0.4, back: 1.8, rest: 0.4, work: 'out' },
     cues: ['背中を平らに、床と平行に保つ', '肘を、腰の方へ引く', '前腕は、いつも真下へ垂らす'],
     mistakes: ['体をひねって引き上げる', '肩の方へ、まっすぐ引く'],
     load: () => import('../moves/one-arm-dumbbell-row.ts'),
