@@ -43,8 +43,8 @@ def knob(x, y, z):   # 肘の骨の出っぱりをつないだ線からの遠さ
     return np.minimum(seg(KNOB[0], KNOB[1] - KNOB[0]), seg(KNOB[1], KNOB[2] - KNOB[1]))
 def bony(F, v, core):
     """肘の先の、曲げきったときのお手本を読む場所。伸ばしている間は、筋肉がひとつづきに見え、曲げるほど、骨を包む芯が筋肉の上へ出てくる（筋肉のままだと、引きのばされて、裂けたリボンと穴に見える）。
-    芯は、骨の出っぱりのそばほど皮ふの近く（3.5mm 内側）へ上げ、筋肉は、その 5mm 下へもぐらせる"""
-    k = knob(*v.T); d = at_field(F, v); t = 3.5 + np.maximum(k - 16, 0) ** 2 / 45; to = np.maximum(np.minimum(d, t) - np.maximum(8 - np.abs(d - t), 0) ** 2 / 32, 2.6) if core else d + np.maximum(t + 5 - d, 0) * ss(36, 26, k)
+    芯は、骨の出っぱりのそばほど皮ふの近く（5.5mm 内側。3.5mm だと、深く曲げたとき、とがった先で皮ふの外へ出て、輪郭の光が欠ける）へ上げ、筋肉は、その 5mm 下へもぐらせる"""
+    k = knob(*v.T); d = at_field(F, v); t = 5.5 + np.maximum(k - 16, 0) ** 2 / 45; to = np.maximum(np.minimum(d, t) - np.maximum(8 - np.abs(d - t), 0) ** 2 / 32, 4.6) if core else d + np.maximum(t + 5 - d, 0) * ss(36, 26, k)
     return np.where(((k < 45) & (v[:, 0] < -160))[:, None], inward(F, v, to, 8, 8), v)
 def matrices(t):   # skin.ts の表（回転 x,y,z,w と移動）→ 3×4 の行列
     t = np.array(t).reshape(-1, 8); x, y, z, w = t[:, :4].T
