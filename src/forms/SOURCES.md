@@ -35,6 +35,10 @@
 - https://www.acefitness.org/resources/everyone/exercise-library/366/bulgarian-split-squat/ … 膝くらいの高さの台に、後ろ足の甲を乗せる。足は腰幅で立ち、背中はまっすぐのまま、後ろの膝を床へ下ろす。膝が床に当たる手前で、前足で床を押して立つ
 - https://www.sussex.ac.uk/sport/documents/5-bulgarian-split-squat-dumbbell.pdf … 大学のスポーツ施設の手引き。ダンベルを両手に1つずつ。前の太ももが床と平行になるまで、腰を真下〜少し後ろへ下ろす。前の膝はつま先より前に出さない。間違いは、膝が内や外へ曲がる・かかとが浮く・前へ倒れる・前後の足が一直線になる
 
+### ルーマニアンデッドリフト
+- https://www.nasm.org/resource-center/exercise-library/romanian-deadlift-barbell … 足は腰幅、手は肩幅より少し広く、腕は太もものすぐ外。肩甲骨を下げて寄せ、膝を少しゆるめたまま、お尻を後ろへ引いて、バーをすねの真ん中か、その少し上まで下ろす。間違いは、背中が丸まる・膝を曲げすぎてスクワットになる
+- https://journals.northumbria.ac.uk/index.php/gjsscmr/article/view/1595 … 床から引くデッドリフトとくらべた大学の計測。ルーマニアンのほうが、膝の曲がりが小さい（膝を 23度までにした。下ろす深さは、背中を保てる、すねの上のほうまで）
+
 ## 肩
 
 ### ダンベルサイドレイズ

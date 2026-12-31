@@ -24,6 +24,13 @@ export const LEGS: readonly FormSource[] = [
     load: () => import('../moves/bulgarian-split-squat.ts'),
   },
   {
+    id: 'romanian-deadlift', label: 'ルーマニアンデッドリフト', aliases: ['ルーマニアンデッド', 'ルーマニアデッドリフト', 'RDL', 'バーベルルーマニアンデッドリフト', 'ルーマニアンデッドリフト（バーベル）'],
+    view: { yaw: 120, pitch: 8, zoom: 1 }, tempo: { out: 2.2, hold: 0.3, back: 1.5, rest: 0.5, work: 'back' },
+    cues: ['膝は軽く曲げたまま、変えない', 'お尻を、真後ろへ引いていく', 'バーを、脚に沿わせて下ろす'],
+    mistakes: ['背中が丸まる', '膝を曲げて、しゃがんでしまう'],
+    load: () => import('../moves/romanian-deadlift.ts'),
+  },
+  {
     id: 'deadlift', label: 'デッドリフト', aliases: ['バーベルデッドリフト', 'コンベンショナルデッドリフト', '床引きデッドリフト'],
     view: { yaw: 115, pitch: 10, zoom: 0.92 }, tempo: { out: 1.6, hold: 0.5, back: 1.8, rest: 0.8, work: 'out' },
     cues: ['バーを、すねに近づけて構える', '足で床を押して、引き始める', '背中は平らなまま、体に沿わせる'],
