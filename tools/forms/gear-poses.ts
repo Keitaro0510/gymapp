@@ -7,10 +7,10 @@ import { BAR_PAD_R, abWheel, barbell, beam, bench, cable, cableBar, cableTower, 
 import type { Gear } from '../../src/forms/gear.ts';
 import { chestPress, cableStation, lateralRaise, legCurl, legExtension, legPress, pecDeck, rowSeat } from '../../src/forms/machines.ts';
 import { add, addScaled, dist, dot, lerp, norm, scale, sub, DEG } from '../../src/forms/math.ts';
-import { aim, armsDown, feet, find, glow, hold, mix, pinTorso, reachTo, shouldersAt, sitOn, stand, torso, touchAt, SPOT } from '../../src/forms/motion.ts';
+import { aim, armsDown, dumbbells, feet, find, glow, hold, mix, pinTorso, reachTo, shouldersAt, sitOn, stand, torso, touchAt, SPOT } from '../../src/forms/motion.ts';
 import type { Motion, Scene } from '../../src/forms/motion.ts';
 import { armOf, legOf, SIZE } from '../../src/forms/rig.ts';
-import type { ArmReach, TorsoSpec } from '../../src/forms/rig.ts';
+import type { ArmReach, LegPlant, TorsoSpec } from '../../src/forms/rig.ts';
 import type { Vec3 } from '../../src/forms/skeleton.ts';
 import { DEFAULT_PARTS } from '../../src/muscles.ts';
 
@@ -26,7 +26,7 @@ export const SHELF: readonly Item[] = [
   { name: 'ラットのバー', gear: [latBar([0, 1, 0]), cable([0, 1.06, 0], [0, 1.4, 0]), mark([0, 0.85, 0])], yaw: 15 },
   { name: '狭い取っ手', gear: [closeGrip([0, 1, 0]), cable([0, 1, 0.16], [0, 1, 0.5]), mark([0, 0.86, 0])], yaw: 50 },
   { name: '片手の取っ手', gear: [handle([0, 1, 0], [1, 0, 0], [0, 1, 0]), cable([0, 1.13, 0], [0, 1.3, 0]), mark([0, 0.93, 0])] },
-  { name: 'ロープ', gear: [rope([0, 1.2, 0], { L: [0.1, 0.98, 0.05], R: [-0.1, 0.98, 0.05] }), cable([0, 1.2, 0], [0, 1.5, 0]), mark([0, 0.8, 0])] },
+  { name: 'ロープ', gear: [rope([0, 1.2, 0], { L: { grip: [0.1, 0.96, 0.05], thumb: [0.2, -1, 0.2] }, R: { grip: [-0.1, 0.96, 0.05], thumb: [-0.2, -1, 0.2] } }), cable([0, 1.2, 0], [0, 1.5, 0]), mark([0, 0.8, 0])] },
   { name: 'ローラー', gear: [abWheel([0, 0.095, 0]), mark([0, 0.03, 0.2])] },
   { name: 'ベンチ（平ら）', gear: [bench()], body: BESIDE, yaw: 50 },
   { name: 'ベンチ（斜め30）', gear: [bench({ back: 30 })], body: BESIDE, yaw: 50 },
@@ -50,7 +50,7 @@ export const SHELF: readonly Item[] = [
 
 /** 前から水平に引く、狭い取っ手のケーブル（立って・座って） */
 function cableRow(body: TorsoSpec & Pick<Scene, 'legs'>, pulley: Vec3, still: readonly Gear[] = [], touch: Scene['touch'] = []): Motion {
-  const near = add(torso(body).at(SPOT.barOnBelly, 'spine2'), [0, 0, 0.05]), grips = (at: Vec3): ArmReach => hold(at, { width: 0.13, style: 'neutral', elbow: [0.2, -1, -0.6] });
+  const near = add(torso(body).at(SPOT.barOnBelly, 'spine2'), [0, 0, 0.07]), grips = (at: Vec3): ArmReach => hold(at, { width: 0.13, style: 'neutral', elbow: [0.6, -0.9, -0.5] });
   const far = reachTo(body, near, sub(pulley, near), grips, 10), pull = (at: Vec3): Vec3 => norm(sub(pulley, at)), tie = (at: Vec3): Vec3 => addScaled(at, pull(at), 0.165), station = cableStation(pulley, tie(far));
   return u => { const at = mix(far, near, u); return { ...body, arms: grips(at), touch, gear: [...still, closeGrip(at, pull(at)), ...station(tie(at))] }; };
 }
@@ -61,13 +61,15 @@ function smithPress(back: number, low: Vec3, elbow: Vec3): Motion {
 }
 function hipThrust(): Motion {
   const seat = crossBench({ height: 0.4 }), body = (u: number): TorsoSpec => pinTorso({ lean: mix(-54, -88, u), spine: mix(8, 0, u), neck: mix(34, 14, u) }, SPOT.bladeTips, add(seat.edge, [0, -0.006, mix(0.004, -0.03, u)]));
-  const z = find(0.7, 1.3, s => 88 - legOf(body(1), feet({ z: s, width: 0.36 })).bend), hips = (u: number): Vec3 => add(SPOT.barOnHips, [0, mix(0.05, 0, u), BAR_PAD_R - 0.014 + mix(0.03, 0, u)]); // お尻を下ろすと、バーは太ももに押されて、少し腹の方へ来る
-  return u => { const t = body(u), bar = torso(t).at(hips(u), 'pelvis'); return { ...t, legs: feet({ z, width: 0.36, out: 15 }), arms: hold(bar, { width: 0.64, elbow: [1, 0.3, -1] }), touch: [{ part: 'back', gear: seat.name }, { part: 'hips', gear: 'バーベル' }], gear: [seat, barbell(bar, { pad: true })] }; };
+  const z = find(0.7, 1.3, s => 88 - legOf(body(1), feet({ z: s, width: 0.36 })).bend), hips = (u: number): Vec3 => add(SPOT.barOnHips, [0, mix(0.05, 0, u), BAR_PAD_R - 0.014 + mix(0.022, 0, u)]); // お尻を下ろすと、バーは太ももに押されて、少し腹の方へ来る
+  return u => { const t = body(u), bar = torso(t).at(hips(u), 'pelvis'); return { ...t, legs: feet({ z, width: 0.36, out: 15 }), arms: hold(bar, { width: 0.66, elbow: [1, -0.3, -0.7] }), touch: [{ part: 'back', gear: seat.name }, { part: 'hips', gear: 'バーベル' }], gear: [seat, barbell(bar, { pad: true })] }; };
 }
 function facePull(): Motion {
-  const pulley: Vec3 = [0, 1.72, 1.12], body = stand({ width: 0.34, bend: 14, lean: -4 }), side = (u: number): Vec3 => mix([0.05, 1.52, 0.455], [0.21, 1.6, 0.13], u);
-  const knot = (h: Vec3): Vec3 => { const m: Vec3 = [0, h[1], h[2]]; return addScaled(m, norm(sub(pulley, m)), Math.sqrt(0.3 ** 2 - h[0] ** 2)); }, station = cableStation(pulley, knot(side(0)));
-  return u => { const h = side(u), k = knot(h); return { ...body, arms: { grip: h, thumb: sub(h, k), elbow: mix([1, -0.6, -0.2], [1, 0, -0.5], u) }, gear: [rope(k, { L: h, R: [-h[0], h[1], h[2]] }), ...station(k)] }; };
+  // ロープは、親指を上にして握り、親指が後ろを向くまで引く。手は耳の横へ
+  const pulley: Vec3 = [0, 1.72, 1.2], body = stand({ width: 0.34, bend: 14, lean: -4 }), blades = (u: number) => ({ back: mix(-6, 14, u) });
+  const arms = (h: Vec3, u: number): ArmReach => ({ grip: h, thumb: mix([0, 1, 0.1], [0.1, 0.35, -1], u), elbow: mix([1, -0.7, -0.2], [1, -0.3, -0.5], u) });
+  const far = reachTo(body, [0.07, 1.46, 0.2], [0, 0.12, 1], h => arms(h, 0), 10, blades(0)), knot = (h: Vec3): Vec3 => { const m: Vec3 = [0, h[1], h[2]]; return addScaled(m, norm(sub(pulley, m)), Math.sqrt(0.36 ** 2 - h[0] ** 2)); }, station = cableStation(pulley, knot(far));
+  return u => { const h = mix(far, [0.27, 1.62, 0.06], u), k = knot(h); return { ...body, blades: blades(u), arms: arms(h, u), gear: rig => [rope(k, rig.arm), ...station(k)] }; };
 }
 function pressdown(): Motion {
   const body = stand({ width: 0.3, bend: 14, lean: 10, neck: -4 }), { elbow } = armOf(body, { upper: aim(2, 4), bend: 0, toward: [0, 0, 1], turn: 90 }), pulley: Vec3 = [0, 2.08, elbow[2] + 0.42];
@@ -79,11 +81,12 @@ function calfRaise(): Motion {
   return u => { const t = stand({ y: 0.12, z: -0.02, bend: 5, heel: mix(-14, 40, u), hips: ball - 0.02, width: 0.24, out: 8 }); return { ...t, arms: hold(block.rail, { width: 0.42, elbow: [0.4, -1, -0.4], wrist: 10 }), touch: [{ part: 'foot', gear: block.name }], gear: [block] }; };
 }
 function bulgarian(): Motion {
-  const rear = crossBench({ z: -0.62 }), top = rear.top.point;
-  return u => {
-    const hips: Vec3 = [0, mix(0.86, 0.53, u), mix(0.02, -0.06, u)];
-    return { hips, lean: mix(8, 24, u), neck: -6, legs: { L: { sole: [0.1, 0, 0.16], out: 6 }, R: { sole: [-0.11, top[1] + 0.075, top[2] + 0.09], up: [0, -1, 0], toe: [0, 0, -1], out: 0, knee: [0, -0.7, 1] } }, arms: armsDown({ out: 9, bend: 8 }), touch: [{ part: 'foot', gear: rear.name, side: 'R' }], gear: rig => [rear, dumbbell(rig.arm.L.grip, rig.arm.L.thumb, '左のダンベル'), dumbbell(rig.arm.R.grip, rig.arm.R.thumb, '右のダンベル')] };
-  };
+  // 後ろ足は、甲を下にして台に乗せる。つま先を 30度 下げると、足首に無理がない
+  const rear = crossBench({ z: -0.7 }), foot: LegPlant = { sole: [-0.11, rear.edge[1] + 0.069, rear.edge[2] - 0.04], up: [0, -0.87, 0.5], toe: [0, -0.5, -0.87], out: 0, knee: [0, -0.7, 1] };
+  return u => ({
+    hips: [0, mix(0.86, 0.53, u), mix(0.02, -0.06, u)], lean: mix(8, 24, u), neck: -6, legs: { L: { sole: [0.1, 0, 0.16], out: 6 }, R: foot }, arms: armsDown({ out: 9, bend: 8 }),
+    touch: [{ part: 'foot', gear: rear.name, side: 'R' }], gear: rig => [rear, ...dumbbells(rig)],
+  });
 }
 function dumbbellRow(): Motion {
   // 右の膝と手をベンチにつく。お尻を引いて、右の太ももを 28度 傾けると、左足が床に届く

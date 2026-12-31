@@ -141,10 +141,17 @@ const HANDLE = gear('取っ手', [
   rod([-0.058, 0, 0], [0.058, 0, 0], 0.0155, 'steel', { hold: true }),
   ...mirrorParts([rod([0.057, 0, 0], [0.066, 0, 0], 0.02, 'dark'), ...bent([[0.062, 0, 0.004], [0.06, 0, 0.03], [0.008, 0, 0.125]], 0.0055, 'dark', { ghost: true })]), ...eye([0, 0, 0.118], [0, 0, 0.165]),
 ]);
-/** ロープ（フェイスプル・プレスダウン）。knot はケーブルとつながる所、hands は両手の握りの中心。端の玉は、握りの先に付く */
-export function rope(knot: Vec3, hands: { L: Vec3; R: Vec3 }): Gear {
-  const strand = (h: Vec3): Part[] => { const d = norm(sub(h, knot)), end = addScaled(h, d, 0.06); return [rod(knot, end, 0.014, 'pad', { hold: true }), rod(addScaled(end, d, -0.01), addScaled(end, d, 0.026), 0.026, 'dark')]; };
-  return gear('ロープ', [...strand(hands.L), ...strand(hands.R)]);
+/**
+ * ロープ（フェイスプル・プレスダウン）。knot はケーブルとつながる所、hands は両手の握りと親指の向き（解いた手 rig.arm を、そのまま渡せる）。
+ * ひもは、小指の側から手に入り、親指の側に端の玉が出る。手の前で、握りの向きに曲がる
+ */
+export function rope(knot: Vec3, hands: Readonly<Record<'L' | 'R', { readonly grip: Vec3; readonly thumb: Vec3 }>>): Gear {
+  const strand = ({ grip: h, thumb }: { readonly grip: Vec3; readonly thumb: Vec3 }): Part[] => {
+    const t = norm(thumb), from = addScaled(h, t, -0.05), to = addScaled(h, t, 0.055), turn = addScaled(from, t, -Math.min(0.09, dist(knot, from) * 0.4));
+    const at = (k: number): Vec3 => lerp(lerp(knot, turn, k), lerp(turn, from, k), k);
+    return [...bent([0, 0.3, 0.55, 0.78, 1].map(at), 0.0135, 'dark'), rod(from, to, 0.0145, 'dark', { hold: true }), rod(addScaled(to, t, -0.004), addScaled(to, t, 0.03), 0.025, 'dark')];
+  };
+  return gear('ロープ', [rod(addScaled(knot, [0, 1, 0], -0.012), addScaled(knot, [0, 1, 0], 0.012), 0.014, 'steel', { ghost: true }), ...strand(hands.L), ...strand(hands.R)]);
 }
 /** ケーブル（細いひも） */
 export const cable = (from: Vec3, to: Vec3): Gear => gear('ケーブル', [rod(from, to, 0.0035, 'cable', { ghost: true })]);
@@ -173,9 +180,9 @@ export interface Bench extends Gear {
 export interface BenchOptions {
   /** 背もたれの角度。0 = 平ら、30〜45 = 斜め、80〜90 = 座って背を立てる */
   back?: number;
-  /** 座面の、前を上げる角度（省くと、背もたれが斜めのときだけ 6） */
+  /** 座面の、前を上げる角度（省くと、背もたれが斜めのときだけ 4） */
   tilt?: number;
-  /** 座面（平らなベンチでは台の上）の高さ。省くと 0.43 */
+  /** 座面（平らなベンチでは台の上）の高さ。省くと、平ら 0.43・背もたれつき 0.41（足の裏が床に付く高さ） */
   height?: number;
   /** クッションの幅 */
   width?: number;
@@ -196,7 +203,7 @@ const cushion = (at: Vec3, w: number, l: number, q: Quat = IDENTITY, thick = PAD
 /** ベンチ・椅子。頭は −z の側、足は ＋z の側（座ると ＋z を向く） */
 export function bench(opt: BenchOptions = {}): Bench {
   const back = opt.back ?? 0, flat = back < 5, z = opt.z ?? 0, w = opt.width ?? 0.3, name = opt.name ?? 'ベンチ';
-  const height = opt.height ?? 0.43, tilt = opt.tilt ?? (flat || back > 75 ? 0 : 6), length = opt.length ?? (flat ? 1.22 : 0.82), depth = opt.depth ?? 0.36;
+  const height = opt.height ?? (flat ? 0.43 : 0.41), tilt = opt.tilt ?? (flat || back > 75 ? 0 : 4), length = opt.length ?? (flat ? 1.22 : 0.82), depth = opt.depth ?? 0.34;
   const key = `ベンチ${[back, tilt, height, w, length, depth, z, !!opt.bare]}`, foot = (at: number, width: number): Part => strut([-width / 2, 0.03, at], [width / 2, 0.03, at], 0.06, {});
   if (flat) {
     const mid = z + 0.28 - length / 2, front = mid + length / 2 - 0.2, rear = mid - length / 2 + 0.18, under = height - PAD - BOARD;
