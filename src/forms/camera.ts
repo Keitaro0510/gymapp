@@ -7,8 +7,9 @@ import { BALLS, skinPoint } from './shape.ts';
 import { placed } from './gear.ts';
 import { add, dot, norm, scale, smooth, sub, DEG } from './math.ts';
 
-export interface CameraSpot { yaw: number; pitch: number; target: Vec3; distance: number; /** 横に回したときに、見下ろす角度に足す分（度） */ lift?: Lift }
-export type Lift = (yaw: number) => number;
+export interface CameraSpot { yaw: number; pitch: number; target: Vec3; distance: number; /** 横に回したときに、高くする分 */ lift?: Lift }
+/** 横の向き（度）→ 見下ろす角度に足す分（度）と、離れる倍率 */
+export type Lift = (yaw: number) => { up: number; back: number };
 
 /** 向き（yaw 0 = 体の正面、＋で本人の左側へ。pitch = 見下ろす角度）→ 狙いから見たカメラの方・画面の右・画面の上 */
 export function viewAxes(yaw: number, pitch: number): { toCamera: Vec3; right: Vec3; up: Vec3 } {
@@ -20,16 +21,17 @@ export function viewAxes(yaw: number, pitch: number): { toCamera: Vec3; right: V
   };
 }
 
-const LYING = 50, CLEAR = 40, MOST = 25;
+const LYING = 50, CLEAR = 40, MOST = 25, BACK = 0.01;
 /**
  * 寝る種目・水平近くまで倒れたままの種目を、足（お尻）の側へ回すほど、カメラを高くする分。低いままだと、頭が胴のかげに隠れて、首のない体に見える。
- * 相手は、骨盤から頭への向き（trunk。動きの間のもの）が、ずっと LYING 度より低い種目。胴を CLEAR 度から見下ろす所まで上げる（多くて MOST 度）。見本の向き view と、それより頭の側では 0
+ * 相手は、骨盤から頭への向き（trunk。動きの間のもの）が、ずっと LYING 度より低い種目。胴を CLEAR 度から見下ろす所まで上げる（多くて MOST 度）。見本の向き view と、それより頭の側では 0。
+ * 高くすると、上げた重りと足が、画面の上下へ広がる。題と操作の列にかからないように、高くした1度ごとに BACK だけ離れる
  */
 export function liftFor(trunk: readonly Vec3[], view: { yaw: number; pitch: number }): Lift | undefined {
   const rise = trunk.map(t => Math.asin(norm(t)[1]) / DEG), most = Math.min(MOST, CLEAR - Math.min(...rise) - view.pitch);
   if (Math.max(...rise) > LYING || most <= 0) return undefined;
   const way = trunk.reduce(add), head = Math.atan2(way[0], way[2]), far = (yaw: number) => (1 - Math.cos(yaw * DEG - head)) / 2, from = far(view.yaw); // 0 = 頭の側、1 = 足の側
-  return yaw => { const x = far(yaw); return x > from ? most * smooth(x, from, 1) : 0; };
+  return yaw => { const x = far(yaw), up = x > from ? most * smooth(x, from, 1) : 0; return { up, back: 1 + up * BACK }; };
 }
 
 /** 動きの始めから終わりまで、体と、体の近くの器具が入る場所。aspect = 画面の横 ÷ 縦、fov = 縦の画角（度） */
