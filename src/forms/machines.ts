@@ -206,7 +206,8 @@ export function rowSeat({ knee = 26, lean = 0 }: { knee?: number; lean?: number 
   const plates = joined('足の板', ...[0.13, -0.13].map(x => footPlate([x, 0.34, z], up, toe, [0.17, 0.32])));
   const base = gear('枠', [
     strut([0, 0.03, -0.5], [0, 0.03, z + 0.5], 0.07), strut([-0.25, 0.03, -0.46], [0.25, 0.03, -0.46]), strut([0, 0.03, -0.36], [0, height - 0.09, -0.36]), strut([0, 0.03, 0.12], [0, height - 0.09, 0.12]),
-    strut([-0.18, 0.25, z + 0.06], [0.18, 0.25, z + 0.06], 0.05), strut([0, 0.03, z + 0.06], [0, 0.25, z + 0.06]),
+    // 足の板の支え: 床の横木から、左右の板の真裏に1本ずつ立てる（斜め後ろから見ても、奥の板が宙に浮いて見えない）
+    strut([-0.24, 0.03, z - 0.04], [0.24, 0.03, z - 0.04]), ...[0.13, -0.13].map(x => strut([x, 0.03, z - 0.042], [x, 0.42, z + 0.083], 0.05)), strut([-0.18, 0.27, z + 0.08], [0.18, 0.27, z + 0.08], 0.05),
   ]);
-  return { gear: [chair, base, plates], seat: chair.seat, body, legs: legs(z), pulley: [0, 0.75, z + 0.42] };
+  return { gear: [chair, base, plates], seat: chair.seat, body, legs: legs(z), pulley: [0, 0.72, z + 0.42] };
 }

@@ -6,6 +6,6 @@ const body = stand({ width: 0.28, out: 14, bend: 7, lean: 2 });
 
 export const at: Motion = u => ({
   ...body, blades: { back: 8, up: -2 },
-  arms: { upper: aim(mix(-2, 8, u), 10), bend: mix(8, 132, u), toward: [0, 0, 1], turn: 92 },
+  arms: { upper: aim(mix(-2, 9, u), 11.5), bend: mix(8, 123, u), toward: [0, 0, 1], turn: 92 },
   gear: dumbbells,
 });

@@ -46,7 +46,7 @@
 
 ### スタンディングケーブルロウ
 - https://www.acefitness.org/resources/everyone/exercise-library/335/standing-row/ … 足は腰幅で、膝を軽く曲げ、背中はまっすぐ。親指を上にして手のひらを向かい合わせ、肘を脇の近くに保って引き、手がおなかの前に来たら止めて、ゆっくり戻す
-- https://www.backfitpro.com/medical-scientific-articles/2009/%5B80%5DFenwick,C.M.J.%282009%29Comparison-of-different-rowing-exercises%5BJ.Strength-and-Cond.%5D.pdf … ロウを比べた研究。ケーブルが、引く手の高さで床とほぼ平行になるように置く。背骨は自然なまま、胴をひねらず、まっすぐ胴へ引く
+- https://www.backfitpro.com/medical-scientific-articles/2009/%5B80%5DFenwick,C.M.J.%282009%29Comparison-of-different-rowing-exercises%5BJ.Strength-and-Cond.%5D.pdf … ロウを比べた研究。ケーブルが、引く手の高さで床とほぼ平行になるように置く。背骨は自然なまま、胴をひねらず、まっすぐ胴へ引く（お尻を引く量は、資料に数字がないので、10kg くらいのケーブルに前へ引かれても、足の裏の真ん中のあたりで踏める所を計算して決めた）
 
 ### 懸垂
 - https://www.acefitness.org/resources/everyone/exercise-library/191/pull-ups/ … 手のひらを前へ向け、親指も回して握る。脚を後ろで組み、お腹を締める。肩を下げてから、肘を体の横に沿って真下へ引き下ろす。あごが棒の高さに来るまで。体は振らず、腕が伸びきるまで戻る
@@ -54,7 +54,7 @@
 
 ### ベントオーバーロウ
 - https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-1 … 順手で、手は肩幅より広く。足は肩幅、膝は軽く曲げる。お尻から倒れて、背骨は自然なまま。胸の下〜おなかの上へ引く。胴の角度と膝の角度は、動く間変えない
-- https://www.unmc.edu/cfhl/_documents/barbell_row_transcript.txt … 胴を前へ 40〜60 度に倒し、背中は平ら。手は肩のすぐ外。肘を後ろへ引いて、おなかの上のほうに触れるまで。胸を上下させない。目は少し前の床。腕が伸びきるまで下ろす
+- https://www.unmc.edu/cfhl/_documents/barbell_row_transcript.txt … 胴を前へ 40〜60 度に倒し、背中は平ら。手は肩のすぐ外。肘を後ろへ引いて、おなかの上のほうに触れるまで。胸を上下させない。目は少し前の床。腕が伸びきるまで下ろす（バーの前後の位置は、どちらの資料にも数字がないので、体と 60kg のバーを合わせた重心が、動く間ずっと足の裏の真ん中のあたりに残る所を計算して決めた）
 
 ### ワンハンドダンベルロウ
 - https://www.acefitness.org/resources/everyone/exercise-library/126/single-arm-row/ … ダンベルと反対の手と膝を、ベンチに置く。手は肩の真下、膝は股関節の真下。背中は平らで、頭は背骨の線の上。腕を体の近くに保ち、胴をひねらずに引く

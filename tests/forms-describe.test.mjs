@@ -11,9 +11,15 @@ const words = async id => describeMove((await loadMove(id)).at);
 test('姿勢の言葉: 始めと終わりで、大きく変わる所だけを言う', async () => {
   assert.equal(await words('squat'), '始めは、股関節を伸ばす・膝を伸ばす。終わりは、股関節を深く曲げる・膝を深く曲げる');
   assert.equal(await words('bench-press'), '始めは、腕を前に出す・肘を伸ばす。終わりは、肘を後ろへ引く・肘を深く曲げる');
+  assert.equal(await words('bent-over-row'), '始めは、腕を下ろす・肘を伸ばす。終わりは、肘を後ろへ引く・肘を深く曲げる');
+  assert.equal(await words('one-arm-dumbbell-row'), '始めは、腕を下ろす・肘を伸ばす。終わりは、肘を後ろへ引く・肘を曲げる');
   assert.equal(await words('dumbbell-curl'), '始めは、肘を伸ばす。終わりは、肘を深く曲げる');
   assert.equal(describeMove(pecDeck().at), '始めは、腕を横に広げる。終わりは、腕を前に出す');
   assert.equal(describeMove(legPress().at), '始めは、股関節を曲げる・膝を伸ばす。終わりは、股関節を深く曲げる・膝を曲げる');
+});
+
+test('姿勢の言葉: 引く種目の終わりは、肘を後ろへ引く（肘がわきに近くても）', async () => {
+  for (const id of ['seated-row', 'standing-cable-row', 'bent-over-row', 'one-arm-dumbbell-row']) assert.match(await words(id), /終わりは、肘を後ろへ引く/, id);
 });
 
 test('姿勢の言葉: 体を倒して腕を垂らしているだけなら、腕を上げたとは言わない', async () => {
