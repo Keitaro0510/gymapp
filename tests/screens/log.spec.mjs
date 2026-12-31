@@ -493,6 +493,12 @@ test.describe('レスト', () => {
       expect(box.y).toBeGreaterThanOrEqual(above.y + above.height);
       expect(box.x).toBeGreaterThanOrEqual(12);
       expect(box.x + box.width).toBeLessThanOrEqual(width - 12);
+      // 上でシートを開いている間は、いつもの場所（題とつまみに、かぶらないように）
+      const y = async () => Math.round((await notice.boundingBox()).y);
+      await page.getByRole('button', { name: /^部位を変える/ }).click();
+      await expect.poll(y).toBe(8);
+      await page.keyboard.press('Escape');
+      await expect.poll(y).toBe(Math.round(box.y));
       await back.click();
       await expect(page.locator('.page')).toHaveCount(0);
       await expect(notice).toBeVisible();
