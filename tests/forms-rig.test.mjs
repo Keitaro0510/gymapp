@@ -5,7 +5,7 @@ import { anglesOf } from '../src/forms/angles.ts';
 import { FLOOR, bench, distanceTo, placed } from '../src/forms/gear.ts';
 import { add, addScaled, angleBetween, across, dist, dot, flip, lerp, norm, qAngle, qAxis, qBetween, qFlip, qFrame, qInv, qMul, qRot, qSlerp, qTwist, scale, sub } from '../src/forms/math.ts';
 import { aside, feet, hold, lieOn, lieOnFloor, sitAt, sitOn, stand, touchAt } from '../src/forms/motion.ts';
-import { HALF_FOOT, MAX_STRETCH, SIZE, restFrame, shoulderOf, solve } from '../src/forms/rig.ts';
+import { HALF_FOOT, LEG_STRETCH, MAX_STRETCH, SIZE, restFrame, shoulderOf, solve } from '../src/forms/rig.ts';
 import { BALLS, ballsOf } from '../src/forms/shape.ts';
 import { JOINTS, SURFACE, restOf } from '../src/forms/skeleton.ts';
 
@@ -53,7 +53,7 @@ test('手足が届かないときは、足りない長さが miss に出る。�
   const close = solve({ ...body, arms: { grip: shoulderOf(body), thumb: [-1, 0, 0], elbow: [0, -1, 0] } }).arm.L;
   assert.ok(close.miss > 0 && close.bend <= 155 + 1e-9, `近すぎる: miss ${close.miss} 肘 ${close.bend}`);
   const legs = solve({ ...body, hips: [0, 1, 0], arms: touchAt([0.3, 1.1, 0.3], [0, 0, 1], [0, 1, 0], [1, 0, 0]) }).leg.L;
-  assert.ok(legs.miss > 0.09 && legs.stretch <= MAX_STRETCH + 1e-9, `宙に浮いた足: miss ${legs.miss}`);
+  assert.ok(legs.miss > 0.09 && legs.stretch <= LEG_STRETCH + 1e-9, `宙に浮いた足: miss ${legs.miss}`);
   assert.equal(solve({ ...body, arms: touchAt([0.3, 1.1, 0.3], [0, 0, 1], [0, 1, 0], [1, 0, 0]) }).leg.L.miss, 0, '立てば届く');
 });
 
@@ -130,9 +130,9 @@ const gapOf = (rig, parts, gear) => Math.min(...ballsOf(rig).filter(b => parts.i
 const REST_ARMS = { upper: [0.3, -1, 0], bend: 30, toward: [0, 0, 1], turn: 90 };
 
 test('立つと足の裏が床に、寝る・座ると背中とお尻が台に、ぴったり付く', () => {
-  for (const bend of [8, 40, 90, 120]) for (const lean of [0, 30, 60]) for (const y of [0, 0.3]) {
+  for (const bend of [3, 8, 40, 90, 120]) for (const lean of [0, 30, 60]) for (const y of [0, 0.3]) {
     const { leg } = solve({ ...stand({ bend, lean, y, width: 0.34 }), arms: REST_ARMS });
-    for (const s of SIDES) { near(leg[s].miss, 0, 1e-9, '足が届く'); near(leg[s].heel[1], y, 1e-9, 'かかと'); near(leg[s].tip[1], y, 1e-9, 'つま先'); near(leg[s].bend, Math.max(bend, 7), 1, '膝の曲げ'); }
+    for (const s of SIDES) { near(leg[s].miss, 0, 1e-9, '足が届く'); near(leg[s].heel[1], y, 1e-9, 'かかと'); near(leg[s].tip[1], y, 1e-9, 'つま先'); near(leg[s].bend, bend, 0.5, '膝の曲げ'); }
   }
   const legs = { thigh: [0, 0.3, 1], bend: 80 }, touches = (body, gear, parts, what) => { const gap = gapOf(solve({ ...body, arms: REST_ARMS, legs }), parts, gear) * 100; assert.ok(gap < 0.5 && gap > -4, `${what}: すき間 ${gap.toFixed(1)}cm`); };
   for (const back of [0, 30, 60, 80]) for (const spine of [0, -14]) { const seat = bench({ back }), body = sitOn(seat, { spine }); touches(body, seat, ['back'], `背もたれ ${back}度の背中（反り ${spine}）`); touches(body, seat, ['hips'], `背もたれ ${back}度のお尻（反り ${spine}）`); }

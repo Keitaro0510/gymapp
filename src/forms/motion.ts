@@ -8,7 +8,7 @@ import type { BodyPart } from './shape.ts';
 import { FLOOR, dumbbell } from './gear.ts';
 import type { Gear, Surface } from './gear.ts';
 import { add, addScaled, clamp, dot, lerp, norm, scale, sub, DEG } from './math.ts';
-import { ankleOf, armOf, legLength, pinTorso, solve, torso, MAX_STRETCH, SIZE } from './rig.ts';
+import { ankleOf, armOf, legLength, pinTorso, solve, torso, LEG_STRETCH, SIZE } from './rig.ts';
 import type { Arm, ArmReach, ArmState, ArmSwing, Blades, LegPlant, LegSwing, Pose, Rig, SideName, TorsoSpec } from './rig.ts';
 
 // ---------- 動きの形 ----------
@@ -172,7 +172,7 @@ type Stance = Pick<Pose, 'hips' | 'lean' | 'turn' | 'tilt' | 'spine' | 'side' | 
 export function stand(o: StandOptions = {}): Stance {
   const legs = feet(o), bend = o.bend ?? 8, shape = shapeOf(o), ankle = ankleOf(legs), z0 = legs.sole[2];
   const flat = torso({ ...shape, hips: [0, 0, 0] }), side = ankle[0] - SIZE.hip;
-  const reach = Math.min(legLength(bend), MAX_STRETCH * (SIZE.thigh + SIZE.shin) - 1e-6);
+  const reach = Math.min(legLength(bend), LEG_STRETCH * (SIZE.thigh + SIZE.shin) - 1e-6);
   const height = (z: number): number => ankle[1] + Math.sqrt(Math.max(0.01, reach * reach - side * side - (ankle[2] - z) ** 2));
   let z = o.hips;
   if (z === undefined && o.over) z = o.over.z - flat.at(o.over.point)[2];
