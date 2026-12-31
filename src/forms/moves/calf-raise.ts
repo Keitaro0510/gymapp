@@ -3,7 +3,7 @@ import { calfBlock } from '../gear.ts';
 import { hold, mix, stand } from '../motion.ts';
 import type { Motion } from '../motion.ts';
 
-const block = calfBlock();
+const block = calfBlock(0.12, 1.15);
 
 export const at: Motion = u => ({
   // 膝はまっすぐのまま。足首から頭までを1本の線にして、重心が指の付け根に乗るだけ、前へ傾く

@@ -690,7 +690,7 @@ export const at: Motion = u => { const bar = barAt(u); return { ...body, blades,
 
 ```ts
 // 例 3: カーフレイズ。台にはつま先だけを乗せ、手は前の棒に添える
-const block = calfBlock();
+const block = calfBlock(0.12, 1.15);
 export const at: Motion = u => ({
   ...stand({ width: 0.24, out: 8, bend: -3, y: 0.12, z: -0.045, heel: mix(-17, 36, u), hips: mix(-0.009, 0.005, u), lean: mix(6, 3, u), neck: mix(-5, -2, u) }),
   arms: hold(block.rail, { width: 0.42, elbow: [0.4, -1, -0.4], wrist: 10 }), gear: [block], touch: [{ part: 'foot', gear: block.name }],
