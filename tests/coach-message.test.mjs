@@ -95,3 +95,10 @@ test('変わったデータでも落ちない。渡す順番が変わっても�
   assert.doesNotMatch(all.join(), /回復しました|停滞|サボ|怠|べき|しなければ|科学|1RM/);
   assert.ok(new Set(all).size >= 5);
 });
+
+test('消した種目の横ばいは言わない', () => {
+  const log = [pull(2), bench(4), legs(3)], plateaus = [plateau('ベンチプレス')];
+  const listed = names => names.map(name => ({ id: name, name }));
+  assert.equal(say({ workouts: log, plateaus, exercises: listed(['スミスインクラインプレス', 'ベンチプレス', 'ラットプルダウン', 'レッグプレス']) }).eyebrow, 'ベンチプレス: 3週間 65kg のまま');
+  assert.doesNotMatch(say({ workouts: log, plateaus, exercises: listed(['スミスインクラインプレス', 'ラットプルダウン', 'レッグプレス']), partsByName: partsOf([...THREE, ...known('スミスインクラインプレス')]) }).eyebrow, /ベンチプレス/);
+});

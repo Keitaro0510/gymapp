@@ -445,3 +445,26 @@ test('ログイン（maney-app と共通）や、ほかの保存には触らな�
   finishWorkout(T0 + MIN);
   for (const [k, v] of Object.entries(others)) assert.equal(storage.map.get(k), v);
 });
+
+test('置き忘れた入力があるときに組んだメニューは、その入力を保存しても捨てても、新しく始める分として残る', () => {
+  const later = T0 + 5 * HOUR, names = () => draftStore.get().plan.map(i => i.ex);
+  for (const clear of [() => finishWorkout(later), () => discardDraft()]) {
+    bench(60, 8);
+    setPlan([item('フライ'), item('腕')], later);
+    clear();
+    assert.deepEqual([setsOf(draftStore.get()), names(), draftStore.get().ex, draftStore.get().startedAt], [[], ['フライ', '腕'], 'フライ', null]);
+    discardDraft();
+    assert.deepEqual(draftStore.get(), EMPTY);
+  }
+  // 入力の途中（置き忘れではない）に組んだメニューは、終えたら終わり
+  bench(60, 8);
+  setPlan([item('フライ')], T0 + MIN);
+  finishWorkout(T0 + 2 * MIN);
+  assert.deepEqual(draftStore.get(), EMPTY);
+  // 置き忘れた入力の続きを記録したら、そのトレーニングのメニューになる
+  bench(60, 8);
+  setPlan([item('フライ')], later);
+  bench(60, 7, later + MIN);
+  finishWorkout(later + 2 * MIN);
+  assert.deepEqual(draftStore.get(), EMPTY);
+});

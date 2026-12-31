@@ -61,7 +61,11 @@ function whyToday(p: MessageInput, past: readonly Dated[], since: number, pick: 
   const thisWeek = new Set(past.filter(x => x.at >= periodStart('week', p.now)).map(x => dayKey(x.at))).size;
   if (thisWeek >= 1 && p.weeklyGoal - thisWeek === 1) return `今週はあと1日で、目標の${p.weeklyGoal}日です。`;
 
-  const flat = p.plateaus.find(x => { const primary = p.partsByName.get(x.exercise)?.primary; return x.status === 'plateau' && primary && partOf(primary) === pick.id; });
+  const listed = p.exercises && new Set(p.exercises.map(e => e.name)); // 消した種目のことは言わない
+  const flat = p.plateaus.find(x => {
+    const primary = p.partsByName.get(x.exercise)?.primary;
+    return x.status === 'plateau' && primary && partOf(primary) === pick.id && (!listed || listed.has(x.exercise));
+  });
   if (flat) return `${flat.exercise}: ${flat.headline ?? `直近${flat.sessions}回は横ばいです`}`;
   return pick.days === null ? `${label}は、まだ記録がありません。` : `${label}は${pick.days}日あいています。`;
 }

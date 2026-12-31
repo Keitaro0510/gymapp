@@ -179,6 +179,7 @@ function checked(s: Omit<DraftSet, 'rpe'> & { rpe: number | null | undefined }):
 /** セットを1つ記録して、休憩を始める。最初のセットなら、経過時間もここから。重さか回数が範囲の外ならエラー */
 export function logSet(p: { ex: string; kg: number; reps: number; rpe?: number | null; note?: string; restSec: number }, now = Date.now()): DraftSet {
   const set = checked({ id: newId(), ex: p.ex, kg: p.kg, reps: p.reps, rpe: p.rpe, note: p.note ?? '', at: now });
+  planForNext = null; // 続きを記録したので、いまのメニューは、このトレーニングのもの
   change(d => ({ ...d, startedAt: d.startedAt ?? now, sets: [...d.sets, set], ex: set.ex, rest: restFrom(now, p.restSec) }));
   return set;
 }
@@ -228,8 +229,20 @@ export function selectExercise(ex: string | null): void {
   change(d => d.ex === ex ? d : { ...d, ex });
 }
 
+/** 置き忘れた入力があるときに組んだメニュー。その入力を片づけた（保存・捨てる）あと、新しく始める分として残す */
+let planForNext: readonly MenuItem[] | null = null;
+
+/** 片づけたあとの、入力中の記録 */
+function cleared(): Draft {
+  const plan = planForNext;
+  planForNext = null;
+  return plan?.length ? { ...EMPTY, plan: [...plan], ex: plan[0]?.ex ?? null } : EMPTY;
+}
+
 /** メニューを入れて、最初の種目を選ぶ。入力済みのセットは消さない */
-export function setPlan(items: readonly MenuItem[]): void {
+export function setPlan(items: readonly MenuItem[], now = Date.now()): void {
+  loadDraft();
+  planForNext = isStaleDraft(current.get(), now) ? items : null;
   change(d => ({ ...d, plan: [...items], ex: items[0]?.ex ?? d.ex }));
 }
 
@@ -271,7 +284,8 @@ export function skipRest(): void {
 export function discardDraft(): () => void {
   loadDraft();
   const draft = current.get(), owner = key;
-  change(d => isEmpty(d) ? d : EMPTY);
+  const next = cleared();
+  change(d => isEmpty(d) ? d : next);
   let undone = false;
   return () => {
     if (undone || key !== owner) return;
@@ -320,7 +334,8 @@ export function finishWorkout(now = Date.now()): boolean {
     void flushOutbox(); // 送信待ちには入った（そのあとの、画面の描き直しで失敗した）。残すと、もう一度保存できてしまうので、保存済みとして進む
   }
   finished++;
-  change(() => EMPTY);
+  const next = cleared();
+  change(() => next);
   // 容量がいっぱいで送信待ちを端末に書けていなければ、入力中の記録を消して空いたところに、もう一度書く
   if (loadStored<unknown[]>('outbox')?.length !== state.outbox.length) storeSynced('outbox', state.outbox);
   return true;
