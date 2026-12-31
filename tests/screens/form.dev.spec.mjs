@@ -134,6 +134,18 @@ test('静止画の体が消えてから、3D の体を出す（2人が重なっ�
   expect(await page.evaluate(() => window.made.at(-1).entered)).toBe(1); // 見え始めてから、回り込む
 });
 
+test('動きを替えたら、文はいちばん上から（シートが閉じて、ボタンに読み上げの位置がもどっても、動かない）', async ({ page }) => {
+  await open(page);
+  await openForm(page);
+  const text = page.locator('.form-text'), other = page.getByRole('button', { name: /別の動きにする/ });
+  await other.click(); // 下のほうにあるので、文が送られる
+  expect(await text.evaluate(el => el.scrollTop)).toBeGreaterThan(50);
+  await page.locator('.sheet').last().getByRole('button', { name: 'クランチ', exact: true }).click();
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await expect(other).toBeFocused();
+  await expect(text).toHaveJSProperty('scrollTop', 0);
+});
+
 test('途中で失われたら、自分で1回作り直す。すぐまた失われたら知らせて、「もう一度」', async ({ page }) => {
   await open(page);
   await openForm(page);

@@ -1,6 +1,6 @@
 // 種目のフォームを見る画面と、開くボタン。
 // 上の6割は体が動く舞台（form-body.tsx。指で回す）、下はコツ・メモ・動画（縦に送る）。舞台は動かさないので、読んでいる間も体が見える
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { MENU_PARTS, partOf } from '../coach/parts.ts';
 import type { MenuPart } from '../coach/types.ts';
@@ -26,17 +26,20 @@ export function FormPage({ ex }: { ex: string }) {
   const { exerciseInfos, partsByName } = useAppState();
   const mine = exerciseInfos.find(e => e.name === ex), parts = partsByName.get(ex);
   const info = FORM_LIST.find(f => f.id === id), chosen = info !== undefined && id !== named;
+  const text = useRef<HTMLDivElement>(null);
 
   const choose = (next: string | null) => {
     chooseForm(ex, next === named ? null : next);
     setPicking(false);
-    if ((next ?? named) !== id) { setId(next ?? named); setCue(0); }
+    if ((next ?? named) === id) return;
+    setId(next ?? named); setCue(0);
+    text.current!.scrollTop = 0; // 替わったコツを、初めから読めるように
   };
 
   return (
     <SubPage bare title={ex} onClose={closeOverlay} className="form-page">
       {info ? <FormBody key={info.id} ex={ex} info={info} near={chosen} covered={picking} onCue={setCue} /> : <NoBody ex={ex} parts={parts} />}
-      <div className="form-text">
+      <div ref={text} className="form-text">
         {info ? <Points info={info} on={cue} /> : <>
           <p className="text-19 font-semibold break-keep">この種目の動きは、準備中です</p>
           <p className="mt-1 text-15 break-keep text-ice">近い動きを選ぶと、ここで見られます</p>
