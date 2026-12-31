@@ -11,6 +11,9 @@ const DEV_PORT = PORT + 1000;
 const ci = Boolean(process.env.CI);
 const site = `test-results/site-${PORT}`;
 
+// 見本の記録は、テストを動かす側（Node）の時刻で作る。ブラウザ（日本時間）とずれないように、時計をそろえる（CI の機械は UTC）
+process.env.TZ = 'Asia/Tokyo';
+
 export default defineConfig({
   testDir: 'tests/screens',
   testMatch: '*.spec.mjs',

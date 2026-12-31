@@ -1,5 +1,6 @@
 // 月・年のふり返りと、記録の初日からの早送り。DOM にも通信にも触れない純粋な関数。
 // 日数・セット・重さは、カレンダーの月の合計（stats.ts の summarizeRange）と同じ数え方
+import { muscleLoadRange, muscleShares } from '../load.ts';
 import type { Muscle } from '../muscles.ts';
 import { addDays, dayKey, daysBetween, percentile90, periodStart, summarizeRange } from '../stats.ts';
 import type { Workout } from '../types.ts';
@@ -29,7 +30,7 @@ export interface Recap {
   topExercises: { name: string; sets: number; volume: number }[];
   /** 最高の重さが上がった種目。上がり幅の大きい順に5つ */
   records: Gain[];
-  /** 部位ごとの割合（合計1。多い順）。自重の種目も数える（effort.ts） */
+  /** 部位ごとの割合（合計1。多い順）。分析の「割合」と同じ、重さ×回数での数え方（自重の種目しかない期間だけ、仮の重さで数える） */
   muscles: { muscle: Muscle; share: number }[];
   /** いちばん多くやった曜日（0 = 日曜）。記録がなければ null */
   busiestWeekday: number | null;
@@ -57,6 +58,8 @@ export function recap(workouts: readonly Workout[], partsByName: PartsByName, ki
   }
   const efforts = muscleEfforts(inRange, partsByName, typicalSetVolume(workouts));
   const total = [...efforts.values()].reduce((a, b) => a + b, 0);
+  const lifted = muscleShares(muscleLoadRange([...workouts], partsByName, from, end));
+  const shares = [...lifted.values()].some(v => v > 0) ? [...lifted] : [...efforts].map(([m, v]) => [m, v / total] as const);
 
   return {
     kind, start: from, end,
@@ -65,7 +68,7 @@ export function recap(workouts: readonly Workout[], partsByName: PartsByName, ki
     prev: previous(workouts, kind, from, end, next),
     topExercises: [...top.values()].sort((a, b) => b.sets - a.sets || b.volume - a.volume || (a.name < b.name ? -1 : 1)).slice(0, TOP_COUNT),
     records: weightGains(workouts, from, end).slice(0, TOP_COUNT),
-    muscles: [...efforts].map(([muscle, v]) => ({ muscle, share: v / total })).sort((a, b) => b.share - a.share),
+    muscles: shares.filter(([, share]) => share > 0).map(([muscle, share]) => ({ muscle, share })).sort((a, b) => b.share - a.share),
     busiestWeekday: busiestWeekday(inRange),
     streakWeeks: streakWeeks(inRange),
   };

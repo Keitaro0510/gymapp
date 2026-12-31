@@ -32,7 +32,7 @@ test('全セットが上限まで → 1刻み重く、下限の回数から', ()
 test('全セットが下限以上 → 同じ重さで、いちばん少なかった回数+1（上限まで）', () => {
   const t = bench([3, [60, 10], [60, 9], [60, 8]]);
   assert.deepEqual(pick(t), [60, 9, 10, 3, 'same']);
-  assert.equal(t.reason, '前回 10・9・8回。あと1回ずつ');
+  assert.equal(t.reason, '前回 10・9・8回。少ないセットをあと1回');
   assert.equal(bench([3, [60, 10], [60, 10], [60, 9]]).reps, 10);
 });
 
@@ -133,7 +133,7 @@ test('自重: 0kg のまま、いちばん少なかった回数+1（20回まで�
   const pull = (...days) => nextTarget(log('懸垂', ...days), '懸垂', { primary: 'lats', secondary: ['biceps', 'upper_back'] }, 'muscle', NOW);
   const t = pull([3, [0, 8], [0, 7], [0, 6]]);
   assert.deepEqual(pick(t).slice(0, 2), [0, 7]);
-  assert.equal(t.reason, '前回 8・7・6回。あと1回ずつ');
+  assert.equal(t.reason, '前回 8・7・6回。少ないセットをあと1回');
   const top = pull([3, ...same(3, 0, 20)]);
   assert.deepEqual([top.kg, top.reps, top.repsHi], [0, 20, 20]);
   assert.match(top.reason, /重り/);
@@ -202,7 +202,7 @@ test('同じ日の2回・順番がばらばら・使えないセット', () => {
   const workouts = [day(BENCH, 10, ...same(3, 57.5, 8)), second, day(BENCH, 17, ...same(3, 55, 8)), day(BENCH, 3, [60, 9], [60, 8])];
   const t = nextTarget(workouts, BENCH, CHEST, 'muscle', NOW);
   assert.deepEqual(pick(t), [60, 9, 10, 3, 'same']);
-  assert.equal(t.reason, '前回 9・8・8回。あと1回ずつ');
+  assert.equal(t.reason, '前回 9・8・8回。少ないセットをあと1回');
   assert.deepEqual(nextTarget([...workouts].reverse(), BENCH, CHEST, 'muscle', NOW), t);
 });
 

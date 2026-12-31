@@ -20,7 +20,7 @@ export function LengthSheet({ open, onClose, ex, kind }: { open: boolean; onClos
   };
   const choices = CHOICES.includes(sec) ? CHOICES : [...CHOICES, sec].sort((a, b) => a - b);
   return (
-    <Sheet open={open} onClose={onClose} title="休憩の長さ" footer={resting ? undefined : <GhostButton icon="timer" onClick={() => { startRest(sec); onClose(); }}>今から {formatClock(sec * 1000)} 休む</GhostButton>}>
+    <Sheet open={open} onClose={onClose} title="レストの長さ" footer={resting ? undefined : <GhostButton icon="timer" onClick={() => { startRest(sec); onClose(); }}>今から {formatClock(sec * 1000)} 休む</GhostButton>}>
       <p className="mb-3 text-14 text-ice">{ex}の長さとして覚えます{resting && '。選ぶと、今から数え直します'}</p>
       <div className="grid grid-cols-4 gap-2">
         {choices.map(s => <Chip key={s} className="num log-length-chip" selected={s === sec} onClick={() => choose(s)}>{formatClock(s * 1000)}</Chip>)}
