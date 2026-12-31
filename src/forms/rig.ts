@@ -103,6 +103,8 @@ export interface LegSwing {
   toward?: Vec3;
   /** 足首（0 = すねと直角、＋でつま先を上げる、−で伸ばす） */
   ankle?: number;
+  /** つま先の開き（膝の向きから。省くと、休めの姿勢と同じ 18度） */
+  out?: number;
   /** 足の指（＋で反らす） */
   toes?: number;
 }
@@ -398,7 +400,7 @@ function solveLeg(pelvis: Joint, goal: Leg): { side: Pick<Side, 'hipj' | 'thigh'
     const to = across(goal.toward ?? back, thigh) ?? anyAcross(thigh);
     thighQ = qFrame(LEG.a, LEG.flex, thigh, cross(thigh, to));
     shinQ = qMul(thighQ, qAxis(LEG.flex, bend - LEG.bend0));
-    footQ = qMul(shinQ, qAxis(X, -(goal.ankle ?? 0)));
+    footQ = qMul(qMul(shinQ, qAxis(X, -(goal.ankle ?? 0))), qAxis(Y, (goal.out ?? REST_OUT) - REST_OUT));
     toesQ = qMul(footQ, qAxis(X, -(goal.toes ?? 0)));
   }
   const K = add(H, qRot(thighQ, LEG.a)), A = add(K, qRot(shinQ, LEG.b)), T = add(A, qRot(footQ, sub(R.toes, R.foot)));

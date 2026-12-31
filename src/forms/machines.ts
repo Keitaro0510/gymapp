@@ -78,7 +78,7 @@ export function legExtension({ from = 95, to = 6 }: Range = {}): Machine {
     chair,
     at: t => {
       const bend = mix(from, to, t);
-      return { ...body, legs: { thigh, bend, ankle: 5 }, arms: side.arms, touch: [...SEATED, { part: 'shin', gear: arm.name }], gear: [...still, turned(arm, knee, X, bend), ...weights([0, 0, -0.74], (from - bend) * DEG * 0.1)] };
+      return { ...body, legs: { thigh, bend, ankle: 5, out: 6 }, arms: side.arms, touch: [...SEATED, { part: 'shin', gear: arm.name }], gear: [...still, turned(arm, knee, X, bend), ...weights([0, 0, -0.74], (from - bend) * DEG * 0.1)] };
     },
   };
 }
@@ -94,7 +94,7 @@ export function legCurl({ from = 8, to = 100 }: Range = {}): Machine {
     chair,
     at: t => {
       const bend = mix(from, to, t);
-      return { ...body, legs: { thigh, bend, ankle: 5 }, arms: side.arms, touch: [...SEATED, { part: 'shin', gear: arm.name }, { part: 'thigh', gear: press.name }], gear: [...still, turned(arm, knee, X, bend), ...weights([0, 0, -0.78], (bend - from) * DEG * 0.1)] };
+      return { ...body, legs: { thigh, bend, ankle: 5, out: 6 }, arms: side.arms, touch: [...SEATED, { part: 'shin', gear: arm.name }, { part: 'thigh', gear: press.name }], gear: [...still, turned(arm, knee, X, bend), ...weights([0, 0, -0.78], (bend - from) * DEG * 0.1)] };
     },
   };
 }

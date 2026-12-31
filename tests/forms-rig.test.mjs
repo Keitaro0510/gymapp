@@ -123,6 +123,11 @@ test('足の置き方: つま先の開き・かかと上げ・斜めの台', () 
   // 膝は、つま先の方か、書いた方へ出る
   const knee = l => { const rig = solve({ hips: [0, 0.6, -0.1], arms: { upper: [0, -1, 0], bend: 10, toward: [0, 0, 1], turn: 90 }, legs: l }); return rig.pos('shinL')[0]; };
   assert.ok(knee(feet({ width: 0.4, out: 35 })) > knee(feet({ width: 0.4, out: 0 })) + 0.05, 'つま先を開くと、膝も外へ'); assert.ok(knee({ ...feet({ width: 0.4 }), knee: [-0.5, 0.6, 1] }) < knee(feet({ width: 0.4 })) - 0.05, '書いた方へ');
+  // 浮いた足のつま先の開きも、膝の曲げに関わらず out のとおり（省くと、休めの姿勢の 18度）
+  for (const bend of [6, 95]) for (const [out, want] of [[6, 6], [undefined, 18]]) {
+    const rig = solve({ ...stand(), arms: { upper: [0, -1, 0], bend: 10, toward: [0, 0, 1], turn: 90 }, legs: { thigh: [0, 0, 1], bend, ankle: 5, out } });
+    for (const s of SIDES) { near(anglesOf(rig).leg[s].footTwist, want, 0.5, `膝 ${bend} つま先の開き`); near(anglesOf(rig).leg[s].knee, bend, 0.5, '膝'); }
+  }
 });
 
 /** 部位の皮ふと、面とのすき間（m。めり込むと負） */
