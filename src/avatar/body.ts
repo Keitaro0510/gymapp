@@ -142,7 +142,7 @@ varying float vEnd;        // 手足や胴の軸が、カメラの方を向い�
 float area(float s, float p) { float v = 1.0 - sqrt(clamp(s, 0.0, 1.0)); return 2.0 * pow(v, p + 1.0) * (v / (p + 2.0) - 1.0 / (p + 1.0)); }
 float band(float s, float w, float p) { float a = max(s - w, 0.0), b = max(s + w, a + 0.002); return (area(b, p) - area(a, p)) / (b - a); }
 /** 体の輪郭から離れた、内側の重なりほど 1 */
-float inner() { return smoothstep(0.66, 0.97, texture2D(uMask, gl_FragCoord.xy / uView).a); }
+float inner(float from, float to) { return smoothstep(from, to, texture2D(uMask, gl_FragCoord.xy / uView).a); }
 #endif
 `;
 
@@ -259,7 +259,7 @@ void main() {
   float ndv = clamp(dot(n, v), 0.0, 1.0);
 #ifdef SKINNED
   float facing = dot(n, v), s2 = facing * abs(facing);
-  float fr = band(s2, 0.6 * length(vec2(dFdx(s2), dFdy(s2))), 2.2) * (1.0 - 0.6 * smoothstep(0.5, 0.9, vEnd) * inner());
+  float fr = band(s2, 0.6 * length(vec2(dFdx(s2), dFdy(s2))), 2.2) * (1.0 - 0.6 * smoothstep(0.5, 0.9, vEnd) * inner(0.66, 0.97));
 #else
   float fr = pow(1.0 - ndv, 2.2);
 #endif
@@ -357,8 +357,9 @@ void main() {
 #ifdef SKINNED
   float facing = dot(n, v), s2 = facing * abs(facing), step1 = length(vec2(dFdx(s2), dFdy(s2)));   // step1: 1画素で s がどれだけ変わるか
   rim = band(s2, 0.6 * step1, 3.4); wide = band(s2, 0.6 * step1, 1.6);
-  rim = max(rim, 0.62 * (1.0 - smoothstep(0.7, 2.3, s2 / max(step1, 1e-5))));   // 輪郭の線は、細い手足でも2画素ぶんの太さを保つ（1画素だと、画素の境をまたぐたびに途切れて見える）
-  float in1 = inner(), end1 = smoothstep(0.5, 0.9, vEnd);
+  float in1 = inner(0.58, 0.88), end1 = smoothstep(0.5, 0.9, vEnd);
+  float face = vMatte * inner(0.5, 0.64);   // 顔の内側。鼻のわきは面が急に曲がるので、縁とみなすと傷に見える
+  rim = max(rim, 0.62 * (1.0 - face) * (1.0 - smoothstep(0.7, 2.3, s2 / max(step1, 1e-5))));   // 輪郭の線は、細い手足でも2画素ぶんの太さを保つ（1画素だと、画素の境をまたぐたびに途切れて見える）
   rim *= 1.0 - (0.55 + 0.25 * end1) * in1; wide *= 1.0 - (0.35 + 0.35 * end1) * in1;   // 縁の光は、いちばん外の輪郭に。内側の重なりは、弱く
   float crease = vOpen * smoothstep(-0.35, -0.05, facing + fwidth(facing));   // しわの奥や、裏返った所の光は、まぶしい線になるので弱める
   rim *= 0.2 + 0.8 * crease; wide *= 0.35 + 0.65 * crease;
