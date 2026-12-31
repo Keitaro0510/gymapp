@@ -7,8 +7,10 @@ import type { SupaClient } from './data.ts';
 import { downloadJson } from './download.ts';
 import { ENV } from './env.ts';
 import { offerLegacyImport } from './legacy.ts';
-import { bannerStore, installStore, loginStore, startHistory } from './navigation.ts';
+import { bannerStore, goTab, installStore, loginStore, startHistory } from './navigation.ts';
 import { toast } from './react/toast.tsx';
+import { watchRest } from './screens/log/rest.ts';
+import { draftStore, loadDraft } from './session.ts';
 import { notifyChange } from './state.ts';
 import { initSync, resyncRemote, type BannerAction } from './sync.ts';
 import { createSupa } from './supa.ts';
@@ -36,9 +38,10 @@ export function start(): void {
       hideLogin: () => loginStore.set('app'),
       updateSyncStatus: notifyChange,
       renderFirst() {
-        // ★ ここで入力中の記録を読む（計算の担当の src/session.ts がそろったら、親がつなぐ）:
-        //   loadDraft();
-        //   入力中のセットがあれば goTab('log')（記録の途中でアプリを開いたら、記録の画面から始める。設計書の5章）
+        // 入力中の記録を読む。セットがあれば、記録の画面から始める（iPhone がアプリを閉じても、続きから）
+        loadDraft();
+        if (draftStore.get().sets.length) goTab('log');
+        watchRest();
       },
       afterSync: () => offerLegacyImport({ showBanner, hideBanner, toast }),
     },
