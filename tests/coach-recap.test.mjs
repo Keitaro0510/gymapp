@@ -62,14 +62,11 @@ test('よくやった種目（セットの多い順に5つ）と、鍛えた部�
   const r = month(log, 11);
   assert.deepEqual(r.topExercises, [{ name: 'ベンチプレス', sets: 4, volume: 2400 }, { name: 'クランチ', sets: 4, volume: 0 }, { name: 'レッグカール', sets: 1, volume: 300 }]);
   near(r.muscles.reduce((a, m) => a + m.share, 0), 1);
-  // 胸2400・肩1200・三頭1200・ハム300・ふくらはぎ150。自重のクランチは、割合には入れず、体の光にだけ入れる
+  // 胸2400・肩1200・三頭1200・ハム300・ふくらはぎ150。自重のクランチは、割合には入れない
   assert.deepEqual(r.muscles.map(m => m.muscle), ['chest', 'delt_front', 'triceps', 'hamstrings', 'calves']);
   near(r.muscles[0].share, 2400 / 5250);
   const analysis = shareOf(log, PARTS, 'month', new Date(2026, 10, 30, 12)).muscles;
   for (const m of r.muscles) near(m.share, analysis.get(m.muscle));
-  near(r.levels.abs, 1); // ふだんの1セット（600）×4 = 胸と同じ
-  near(r.levels.chest, 1);
-  near(r.levels.hamstrings, 300 / 2400);
   // 自重だけの月は、仮の重さで割合を出す
   const body = month([on(2026, 11, 2, times(4, 'クランチ', 0, 20))], 11);
   near(body.muscles.reduce((a, m) => a + m.share, 0), 1);

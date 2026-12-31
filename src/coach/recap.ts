@@ -32,8 +32,6 @@ export interface Recap {
   records: Gain[];
   /** 部位ごとの割合（合計1。多い順）。分析の「割合」と同じ、重さ×回数での数え方（自重の種目しかない期間だけ、仮の重さで数える） */
   muscles: { muscle: Muscle; share: number }[];
-  /** 体の光（いちばん多く使った部位が1）。自重の種目も数える（effort.ts） */
-  levels: Levels;
   /** いちばん多くやった曜日（0 = 日曜）。記録がなければ null */
   busiestWeekday: number | null;
   /** 1回以上やった週（月曜から）が、続いた最長 */
@@ -59,7 +57,7 @@ export function recap(workouts: readonly Workout[], partsByName: PartsByName, ki
     t.volume += s.kg * s.reps;
   }
   const efforts = muscleEfforts(inRange, partsByName, typicalSetVolume(workouts));
-  const most = Math.max(0, ...efforts.values()), total = [...efforts.values()].reduce((a, b) => a + b, 0);
+  const total = [...efforts.values()].reduce((a, b) => a + b, 0);
   const lifted = muscleShares(muscleLoadRange([...workouts], partsByName, from, end));
   const shares = [...lifted.values()].some(v => v > 0) ? [...lifted] : [...efforts].map(([m, v]) => [m, v / total] as const);
 
@@ -71,7 +69,6 @@ export function recap(workouts: readonly Workout[], partsByName: PartsByName, ki
     topExercises: [...top.values()].sort((a, b) => b.sets - a.sets || b.volume - a.volume || (a.name < b.name ? -1 : 1)).slice(0, TOP_COUNT),
     records: weightGains(workouts, from, end).slice(0, TOP_COUNT),
     muscles: shares.filter(([, share]) => share > 0).map(([muscle, share]) => ({ muscle, share })).sort((a, b) => b.share - a.share),
-    levels: Object.fromEntries([...efforts].map(([m, v]) => [m, v / most])) as Levels,
     busiestWeekday: busiestWeekday(inRange),
     streakWeeks: streakWeeks(inRange),
   };

@@ -192,7 +192,7 @@ export function makeStory(workouts: readonly Workout[], partsByName: PartsByName
     repsNotes: [`${int(r.sets)}セット。すべて自重`],
     growth, most,
     muscles: r.muscles.map(m => ({ id: m.muscle, label: MUSCLE_LABEL[m.muscle], percent: Math.round(m.share * 100) })),
-    muscleLevels: r.levels,
+    muscleLevels: Object.fromEntries(r.muscles.map(m => [m.muscle, m.share / (r.muscles[0]?.share || 1)])), // 光り方も、出す割合に合わせる
     replay: { frames, first, last, final: bright(effortLevels(workouts, partsByName, first, r.end)), week: weekHeights(frames) },
   };
 }

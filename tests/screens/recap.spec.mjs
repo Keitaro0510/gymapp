@@ -148,8 +148,9 @@ test('体の部位を押すと、その部位の割合になる', async ({ page 
   await expect(scene(page)).toContainText('いちばん鍛えた部位');
   await expect(scene(page).locator('.recap-leader')).toBeAttached();
   await page.waitForTimeout(900);
-  await page.touchscreen.tap(172, 496); // 背中を向いた体の、もも裏
-  await expect(scene(page).locator('h2')).toHaveText(/ハムストリング/);
+  await expect(scene(page).locator('h2')).toHaveText('大腿四頭筋'); // 分析の「割合」と同じ、重さ×回数での1番
+  await page.touchscreen.tap(164, 211); // 前を向いた体の、胸
+  await expect(scene(page).locator('h2')).toHaveText(/胸/);
   await expect(scene(page)).toContainText(/\d+番目に鍛えた部位/);
   await expect(scene(page).locator('.recap-leader circle')).toBeVisible(); // 名前から、押した部位へ線が引かれる
   await expect(dots(page)).toContainText('6枚のうち5枚目'); // 押しても、めくれない
@@ -243,6 +244,7 @@ test('自重だけなら、重さの代わりに回数。セットのない記�
   expect(body.recap.reps).toBe(14);
   expect(body.most).toMatchObject({ name: '懸垂', sets: 2, side: 'back' });
   expect(body.muscles.map(m => m.percent).reduce((a, b) => a + b)).toBeGreaterThan(98);
+  expect(body.muscleLevels).toEqual({ lats: 1, biceps: .5 });
   const empty = makeStory([w('2026-11-10T19:00:00+09:00', [])], parts, 'month', '2026-11-01', now);
   expect(empty.scenes).toEqual(['cover', 'days', 'replay']);
   expect(empty.replay.week).toEqual([.5]);
