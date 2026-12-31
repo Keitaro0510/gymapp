@@ -20,10 +20,11 @@ export const at: Motion = u => ({
 | `list/<部位>.ts` | 一覧に出す名前・別名・見せる向き・時間・コツ・間違い | **1項目足す** |
 | `SOURCES.md` | 見た資料と、使ったこと | **足す** |
 | `motion.ts` | 動きを書く部品（この文書の「部品」） | 使う |
-| `gear.ts` | 器具の形 | 使う |
+| `gear.ts` | 器具の形（この文書の「器具」） | 使う |
+| `machines.ts` | マシン。体に合わせて組み立てて、体・手足・器具のそろった動きを返す | 使う |
 | `rig.ts` | 体の置き方の型（`Pose`）と、関節の計算 | 使う・直さない |
 | `skeleton.ts` | 骨組みの約束（関節の名前・位置） | 直さない |
-| `index.ts`・`form-page.tsx`・`camera.ts`・`props.ts`・`shape.ts` | 一覧の読み込み・画面・カメラ・器具の描画・体の太さ | 触らない |
+| そのほか | 一覧の読み込み（`index.ts`）・画面・カメラ・器具の描画（`props.ts`）・体の太さ（`shape.ts`） | 触らない |
 
 ---
 
@@ -64,7 +65,8 @@ export const at: Motion = u => ({
 | 肩甲骨を寄せる・下げる | `blades: { back: 10〜18, up: -4〜-8 }` |
 | 肩を前へ出す・上へ伸ばす | `blades: { back: -6〜-10 }`・`{ up: 8〜10 }`（引く種目の、腕を伸ばした所） |
 | 手首をまっすぐ | `wrist: 0`。バーを押す・担ぐ種目は `18〜24`（バーが、前腕の骨の真上に乗る） |
-| 肩幅の1.5倍の手幅 | 資料の肩幅は、ふつう肩の骨の端の間。0.40 を掛けて `width: 0.60` |
+| 肩幅の1.5倍の手幅 | 解説の「肩幅」は、ふつう肩の骨の端の間（0.40）。掛けて `width: 0.60`。m で書いてあれば、そのまま |
+| 上腕は胴から50度・肘は90度 | 手の位置に直すなら `armOf(body, { upper: …, bend: 90, toward: …, turn: … }, blades).state.grip`（`rig.ts`） |
 | 足は肩幅・つま先は少し外 | `feet({ width: 0.38, out: 18 })`。腰幅は 0.26〜0.30 |
 
 ---
@@ -172,6 +174,7 @@ arms: { upper: aim(10, 9), bend: 90, toward: [0, 0, 1], turn: 0 }
 | F 肘を止めて、前腕だけ回す | 下の例 | `barOf` |
 | G 左右で違う | 下の例 | `{ L, R }` |
 | H 台にもたれる・床で丸まる・ひざ立ち | 下の例 | `pinTorso`・`lieOnFloor`・`kneel` |
+| I マシン | 下の例 | `machines.ts` が返す動きを使い、角度の範囲と、足りない所だけを書く |
 
 以下の例は、実際に動かして確かめた、出発点の形（`import` は省いてある）。
 
@@ -207,7 +210,7 @@ export const at: Motion = u => {
 
 ```ts
 // 例 G: ブルガリアンスクワット。後ろ足は、甲を台に乗せる: up を下、toe を後ろにし、knee で膝を下へ向ける（書かないと、膝が上を向く）
-const box = put(bench({ z: 0.33 }), [0, 0, -0.78], qAxis([0, 1, 0], 90));   // ベンチを横向きに置く
+const box = crossBench({ z: -0.78 });   // 横向きに置いたベンチ
 export const at: Motion = u => ({
   hips: [0, mix(0.85, 0.53, u), mix(0.03, -0.08, u)], lean: mix(8, 24, u), spine: -4, neck: mix(0, -12, u), arms: armsDown({ out: 9, turn: 88 }),
   legs: { L: { sole: [0.1, 0, 0.18], out: 6 }, R: { sole: [-0.1, 0.505, -0.66], up: [0, -1, 0], toe: [0, 0, -1], out: 0, knee: [0, -1, 0.4] } },
@@ -219,7 +222,7 @@ export const at: Motion = u => ({
 // 例 G2: ワンハンドダンベルロウ。右手と右ひざを台に。動かすのは左（カメラの側）。腰が 0.887 より高いと、左足が届かない
 const flat = bench({ z: 0.72 }), H = 0.43;
 export const at: Motion = u => ({
-  hips: [0.1, H + 0.455, -0.1], lean: 84, spine: -3, neck: -14, blades: { L: { back: mix(-8, 16, u) }, R: {} },
+  hips: [0.1, H + 0.45, -0.1], lean: 84, spine: -3, neck: -14, blades: { L: { back: mix(-8, 16, u) }, R: {} },
   arms: { R: touchAt([-0.1, H, 0.4], [0, -1, 0], [1, 0, 0.2], [-0.3, 0, -1]),
     L: { grip: mix([0.27, 0.36, 0.38], [0.31, 0.82, 0.1], u), thumb: [0, 0, 1], elbow: [0.3, 0.6, -1], r: 0.015 } },
   legs: { R: { thigh: [0, -1, 0.28], bend: 104, ankle: -45 }, L: { sole: [0.23, 0, -0.14], out: 12 } },
@@ -228,13 +231,16 @@ export const at: Motion = u => ({
 ```
 
 ```ts
-// 例 H: ヒップスラスト。肩甲骨の下の端を、台の角に置いて、そのまわりに胴を起こす。
+// 例 H: ヒップスラスト。肩甲骨の下の端（bladeTips）を台の角に置いて、そのまわりに胴を起こす。
 // 深く曲げた所では、バーが太ももに入るので、始めだけ腹の側へずらす
-const box = put(bench({ z: 0.33, height: 0.4 }), [0, 0, -0.145], qAxis([0, 1, 0], 90)), [, HY, HZ] = SPOT.barOnHips;
+const box = crossBench({ height: 0.4, z: -0.145 }), [, HY, HZ] = SPOT.barOnHips, thick = BAR_PAD_R - 0.014;   // バーに巻いた筒の分だけ離す
 export const at: Motion = u => {
-  const body = pinTorso({ lean: mix(-46, -88, u), spine: mix(4, 0, u), neck: mix(16, 34, u) }, SPOT.bladeTips, [0, 0.4, mix(0.015, -0.02, u)]);
-  const bar = torso(body).at([0, HY + mix(0.05, 0, u), HZ + mix(0.03, 0, u)], 'pelvis');
-  return { ...body, legs: feet({ width: 0.36, z: 0.7, out: 18 }), arms: hold(bar, { width: 0.66, elbow: [1, -0.4, -0.6] }), gear: [box, barbell(bar)], touch: [{ part: 'back', gear: box.name }] };
+  const body = pinTorso({ lean: mix(-46, -88, u), spine: mix(4, 0, u), neck: mix(16, 34, u) }, SPOT.bladeTips, add(box.edge, [0, 0, mix(0.01, -0.025, u)]));
+  const bar = torso(body).at([0, HY + mix(0.05, 0, u), HZ + thick + mix(0.02, 0, u)], 'pelvis');
+  return {
+    ...body, legs: feet({ width: 0.36, z: 0.7, out: 18 }), arms: hold(bar, { width: 0.66, elbow: [1, -0.4, -0.6] }),
+    gear: [box, barbell(bar, { pad: true })], touch: [{ part: 'back', gear: box.name }, { part: 'hips', gear: 'バーベル' }],
+  };
 };
 ```
 
@@ -266,19 +272,25 @@ export const at: Motion = u => { const bar = mix(low, top, u); return { ...body,
 ```
 
 ```ts
-// 例 A3: シーテッドロウ。取っ手・ケーブル・滑車のつなぎ方
-const seat = pad([0, 0.34, -0.02], [0, 1, 0], [0, 0, 1], [0.36, 0.44, 0.07], '座面'), PULLEY: Vec3 = [0, 0.5, 1.3];
-const up: Vec3 = [0, 0.35, -0.94], toe: Vec3 = [0, 0.94, 0.35], plate = footPlate([0, 0.36, 0.82], up, toe, [0.6, 0.35]), tower = cableTower(PULLEY);
-const sit = (u: number) => sitAt(seat.face, { lean: mix(12, -4, u), spine: mix(4, -8, u), neck: mix(-8, 2, u) }), blades = (u: number) => ({ back: mix(-10, 20, u), up: mix(2, -6, u) });
-const grip = (at: Vec3): ArmReach => ({ grip: [0.065, at[1], at[2]], thumb: [0, 1, 0], elbow: [0.25, -0.5, -1] });
-const far = reachTo(sit(0), [0, 0.76, 0.2], [0, -0.1, 1], grip, 9, blades(0)), near = torso(sit(1)).at([0, 1.08, 0.2], 'spine2');
+// 例 A3: シーテッドロウ。座面・足の板・脚は rowSeat、柱とケーブルと重りは cableStation（machines.ts）が作る
+const S = rowSeat({ knee: 34 }), sit = (u: number) => sitAt(S.seat, { lean: mix(12, -4, u), spine: mix(4, -8, u), neck: mix(-8, 2, u) });
+const blades = (u: number) => ({ back: mix(-10, 18, u), up: mix(2, -6, u) }), grips = (at: Vec3) => hold(at, { width: 0.13, style: 'neutral', elbow: [0.25, -0.5, -1] });
+const far = reachTo(sit(0), torso(sit(0)).at([0, 1.2, 0.2]), [0, -0.1, 1], grips, 9, blades(0)), near = torso(sit(1)).at([0, 1.1, 0.2], 'spine2');
+const pull = (at: Vec3) => norm(sub(S.pulley, at)), tie = (at: Vec3) => addScaled(at, pull(at), 0.165);   // tie = 取っ手（長さ 0.165）と、ケーブルがつながる所
+const station = cableStation(S.pulley, tie(far));
 export const at: Motion = u => {
-  const g = mix(far, near, u);
+  const bar = mix(far, near, u);
   return {
-    ...sit(u), blades: blades(u), arms: grip(g), legs: { sole: [0.11, 0.36, 0.82], up, toe, out: 8 }, touch: [{ part: 'hips', gear: seat.name }],
-    gear: [seat, plate, tower, closeGrip(g, sub(PULLEY, g)), cable([0, g[1], g[2] + 0.15], PULLEY)],
+    ...sit(u), blades: blades(u), legs: S.legs, arms: grips(bar), gear: [...S.gear, closeGrip(bar, pull(bar)), ...station(tie(bar))],
+    touch: [{ part: 'hips', gear: 'シート' }, { part: 'foot', gear: '足の板' }],
   };
 };
+```
+
+```ts
+// 例 I: レッグエクステンション。体・手足・器具・触れる所は、マシンが返す。角度の範囲（ここでは膝の曲げ）と、変えたい所だけを書く
+const M = legExtension({ from: 100, to: 8 });
+export const at: Motion = u => ({ ...M.at(u), blades: { up: -3 } });
 ```
 
 ---
@@ -371,9 +383,9 @@ node tools/forms/sheet.mjs squat --look=handL --zoom=6             # 手元を�
 |---|---|---|---|---|---|
 | ベンチプレス | `bench-press` | **見本** A | `lieOn(bench().back)` | `hold`・`barbell` | バーは、胸の下のほうと肩の真上を結ぶ弧 |
 | スミスインクラインプレス | `incline-smith-press` | `bench-press` | `sitOn(bench({ back: 30 }), { spine: -10 })` | `hold` 0.65〜0.75・`smithRack(z)`・`smithBar` | バーは**真上と真下だけ**（前後に動かさない）。`SPOT.barOnCollar` の前後の位置に、柱を合わせる |
-| チェストプレス | `chest-press` | `bench-press` | `sitOn(bench({ back: 80 }))` | 取っ手は `grip`、動く腕は `lever` | 握りは胸の真ん中の高さ。背中を付けたまま、前へ 0.35 くらい |
-| ペックデックフライ | `pec-deck-fly` | `lateral-raise` B | 〃 | `upper: aside(80, …)` を前へ回す・縦の握り | 肘の曲げ 20 を変えない。手は水平な弧。腕の軸は、肩の真上を通る |
-| チェストディップ | `chest-dip` | E（懸垂の例） | `fromHands(腕, [0, 1, 0.1])` → `shouldersAt` | 縦握り `thumb: [0, 0, 1]`・`dipBars` | 下で胴を 35 前へ倒す（倒さないと、腕の種目に見える）。上腕が水平になるまで。膝は曲げて後ろへ |
+| チェストプレス | `chest-press` | I | `chestPress({ from: 112, to: 12 })` | マシンにふくまれる | 角度は肘の曲げ。u=0 が胸の横、1 が伸ばした所なので、力を出すのは行き。握りは胸の真ん中の高さ。肩を前へ出さない |
+| ペックデックフライ | `pec-deck-fly` | I | `pecDeck({ from: 92, to: -9 })` | 〃 | 角度は腕の開き。肘の曲げを変えない。手は水平な弧を通る |
+| チェストディップ | `chest-dip` | E（懸垂の例） | `fromHands(腕, [0, 1, 0.1])` → `shouldersAt` | 縦握り `thumb: [0, 0, 1]`・`r: 0.018`・`dipBars` | 下で胴を 35 前へ倒す（倒さないと、腕の種目に見える）。上腕が水平になるまで。膝は曲げて後ろへ |
 | ダンベルベンチプレス | `dumbbell-bench-press` | `bench-press` | `lieOn(bench().back)` | `grip` を `keys` で（上 x 0.19・下 x 0.35〜0.41）・`dumbbells` | 上は狭く下は広い「ハ」の字。前腕は、いつも床に垂直 |
 | ダンベルフライ | `dumbbell-fly` | 寝るのは `bench-press`、腕は `lateral-raise` | 〃 | `upper: aside(172 → 84, 12)`・`turn: 90`・`toward: [-1 → 0, 1, 0]` | 肘は 16〜30 で、曲げ伸ばししない。手のひらは向かい合う。下で、上腕を水平より下げすぎない |
 
@@ -384,17 +396,17 @@ node tools/forms/sheet.mjs squat --look=handL --zoom=6             # 手元を�
 | ダンベルショルダープレス | `dumbbell-shoulder-press` | `dumbbell-curl` の器具、押し方は A | `sitOn(bench({ back: 80 }))` | `grip` を `keys` で（下 x 0.41・上 x 0.22）・`dumbbells` | 前腕は縦。下は耳から肩の高さ。上で、腕を耳の横へ |
 | オーバーヘッドプレス | `overhead-press` | `squat` の立ち方＋A | `stand({ bend: 8, lean: 0 → 5 })` | `hold` 0.50・`wrist: 24`・`barbell` | 途中で顔をよける（`lean` −3・`neck` −14）。上では、バーが足の真ん中の上。腰を反らさない |
 | ダンベルサイドレイズ | `lateral-raise` | **見本** B | `stand` | `aside`・`dumbbells` | 肩の高さまで。少し前寄りの面 |
-| マシンラテラルレイズ | `machine-lateral-raise` | `lateral-raise` | `sitOn` か `sitAt` | `upper: aside(10 → 85)`・`bend: 90`・上腕の外に `pad`、腕は `lever` | マシンの軸を、肩の関節の高さと前後に合わせる。押すのは手でなく、肘の外側 |
+| マシンラテラルレイズ | `machine-lateral-raise` | I | `lateralRaise({ from: 14, to: 88 })` | マシンにふくまれる | 角度は腕を上げた角度。押し上げるのは手でなく、肘の外側。肩をすくめない |
 | アップライトロウ | `upright-row` | A | `stand({ bend: 12, lean: 5 })` | `hold` 0.44、`elbow` を外 `[1, 0.5, 0]` へ・`barbell` | 肘が手より先に、高く上がる。バーは体のすぐ前（z 0.125 → 0.165）。肘は肩の高さまで |
-| フェイスプル | `face-pull` | A3（ケーブルの例） | `stand({ bend: 14, lean: -2 })` | `rope`・`cable`・`cableTower`。`thumb` は後ろ → 上 | 手は顔の横へ、肘は肩の高さで開く。ロープの端は、手の外へ |
+| フェイスプル | `face-pull` | A3 | `stand({ bend: 14, lean: -2 })` | `rope`・`cableStation` | 手は顔の横へ、肘は肩の高さで開く。`thumb` は、結び目から手へ向かう方（`sub(手, 結び目)`） |
 | ダンベルリアレイズ | `dumbbell-rear-raise` | `lateral-raise` | `stand({ bend: 24, lean: 74, spine: -4, neck: -14 })` | `aside(6 → 86, 0)`・`toward: torso(body).dir([0, 1, 0])`・`dumbbells` | 胴を起こさない。肩甲骨を寄せすぎない。手は肩の真横へ |
 
 ### 背中（`list/back.ts`。デッドリフトだけ `list/legs.ts`）
 | 種目 | id | 見本・型 | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|
 | ラットプルダウン | `lat-pulldown` | **見本** A | `sitAt(latMachine(…).seat)` | `hold`・`latBar`・`cable` | 後ろへ倒れすぎない（胴 −8 → −19） |
-| シーテッドロウ | `seated-row` | A3（上の例） | `sitAt(低い座面, { lean: 12 → -4 })` | `closeGrip`・`cable`・`footPlate` | 膝は軽く曲げたまま。胴の前後は小さく。へその上へ引く |
-| スタンディングケーブルロウ | `standing-cable-row` | A3 | `stand({ bend: 30, lean: 24 → 10 })` | `closeGrip`・`cable`・`cableTower` | 反動に見えないように、胴の動きは小さく |
+| シーテッドロウ | `seated-row` | A3（上の例） | `rowSeat` ＋ `sitAt(…, { lean: 12 → -4 })` | `closeGrip`・`cableStation` | 膝は軽く曲げたまま。胴の前後は小さく。へその上へ引く |
+| スタンディングケーブルロウ | `standing-cable-row` | A3 | `stand({ bend: 30, lean: 24 → 10 })` | `closeGrip`・`cableStation([0, 1, 1.35], …)` | 反動に見えないように、胴の動きは小さく |
 | 懸垂 | `pull-up` | E（上の例） | `fromHands` → `shouldersAt` | `hold` 0.62・`pullUpBar` | あごが棒の上まで。棒は顔の前を通る。脚を振らない |
 | ベントオーバーロウ | `bent-over-row` | A2（上の例） | `stand({ bend: 32, lean: 66 })` | `hold` 0.56・`barbell` | 胴の角度を変えない。へその上へ。肘は後ろへ |
 | ワンハンドダンベルロウ | `one-arm-dumbbell-row` | G2（上の例） | `{ L, R }` | `bench`・`dumbbell` | 背中は床と平行で、ひねらない。手は腰の横へ（まっすぐ上でなく、少し後ろへ） |
@@ -407,44 +419,60 @@ node tools/forms/sheet.mjs squat --look=handL --zoom=6             # 手元を�
 | ハンマーカール | `hammer-curl` | `dumbbell-curl` | 〃 | `turn: 88` のまま | 手首を回さない。それだけで、ダンベルカールと見分けがつく |
 | EZバーカール | `ez-bar-curl` | F2（上の例） | 〃 | `ezBar`・`EZ_GRIP.wide` | バーの曲がった所を握る。バーも一緒に回す |
 | バーベルカール | `barbell-curl` | F（上の例） | 〃 | `hold` `style: 'under'`・`barbell` | 始めは、太ももの前にバー |
-| トライセプスプレスダウン | `triceps-pushdown` | F | `stand({ bend: 16, lean: 12 })` | `barOf(… upper: aim(6, 6), bend: 104 → 9, turn: 180)`・`hold` 0.34・`cableBar`・`cable`・`cableTower([0, 2.05, 0.42])` | 肘は体の横で止める。柱が前に立つので、向きは 110〜140 |
+| トライセプスプレスダウン | `triceps-pushdown` | F | `stand({ bend: 16, lean: 12 })` | `barOf(… upper: aim(6, 6), bend: 104 → 9, turn: 180)`・`hold` 0.34・`cableBar`・`cableStation([0, 2.05, 0.42], …)` | 肘は体の横で止める。柱が前に立つので、向きは 110〜140 |
 | スカルクラッシャー | `skull-crusher` | F | `lieOn(bench().back, { spine: -8 })` | `barOf(… upper: [0, 1, -0.1〜-0.2], bend: 9 → 112, toward: [0, 0, -1], turn: 180)`・`ezBar` | 上腕は、真上より少し頭の側で止める。額の上か、少し後ろまで |
 
 ### 足（`list/legs.ts`）
 | 種目 | id | 見本・型 | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|
 | バーベルスクワット | `squat` | **見本** C | `stand({ over })` | `hold`・`barbell` | バーは足の真ん中の上。太ももが床と平行より下まで |
-| レッグプレス | `leg-press` | `sitOn`＋足の板 | `sitOn(bench({ back: 45 }))` | `legs: { sole, up, toe, moving: true }`・`footPlate`・`rails` | 膝は胸のほうへ。お尻が座面から浮かない。膝を伸ばしきらない |
-| ブルガリアンスクワット | `bulgarian-split-squat` | G（上の例） | `hips` を直に書く | `armsDown`・`dumbbells`・`bench` を横向き | 前足に乗る。後ろの膝は、床のすぐ上まで |
+| レッグプレス | `leg-press` | I | `legPress({ from: 10, to: 92, width: 0.32, out: 12, high: 0 })` | マシンにふくまれる | 角度は膝の曲げ。u=0 が伸ばした所なので、力を出すのは戻り。お尻が座面から浮かない・膝を伸ばしきらない |
+| ブルガリアンスクワット | `bulgarian-split-squat` | G（上の例） | `hips` を直に書く | `armsDown`・`dumbbells`・`crossBench` | 前足に乗る。後ろの膝は、床のすぐ上まで |
 | ルーマニアンデッドリフト | `romanian-deadlift` | `deadlift`・C | `stand({ bend: 12 → 24, lean: 3 → 70, spine: -4 })` | `reachTo(… [0, -1, 0])`・`barbell` | 膝はほとんど動かず、お尻が後ろへ。バーは足に沿って、すねの真ん中まで（z 0.108 → 0.05） |
-| レッグエクステンション | `leg-extension` | `sitOn`＋脚を `thigh`・`bend` で | `sitOn(bench({ back: 80 }))` | `roller`・`lever` | マシンの軸を、膝の関節に合わせる。パッドは、足首のすぐ上の前 |
-| レッグカール | `leg-curl` | 〃 | 座る形なら `sitOn` | 〃 | 軸は膝。パッドは、足首のすぐ上の後ろ |
-| ヒップスラスト | `hip-thrust` | H（上の例） | `pinTorso(…, SPOT.bladeTips, …)` | `hold` 0.66・`barbell`・`bench` を横向き | 上で、肩から膝までが一直線。すねは床に垂直。腰を反らさない |
-| カーフレイズ | `calf-raise` | C | `stand({ y: 0.12, heel: -14 → 42 })` | `step([0, 0.12, 0.18])` | 足の指の付け根だけを台に。膝は伸ばしたまま。いちばん上で止める |
+| レッグエクステンション | `leg-extension` | I（上の例） | `legExtension({ from: 100, to: 8 })` | マシンにふくまれる | 角度は膝の曲げ。上で止める。お尻を浮かせない |
+| レッグカール | `leg-curl` | I | `legCurl({ from: 6, to: 100 })` | 〃 | 座って行う形。角度は膝の曲げ。太ももは上から押さえられている |
+| ヒップスラスト | `hip-thrust` | H（上の例） | `pinTorso(…, SPOT.bladeTips, …)` | `hold` 0.66・`barbell(bar, { pad: true })`・`crossBench` | 上で、肩から膝までが一直線。すねは床に垂直。腰を反らさない |
+| カーフレイズ | `calf-raise` | C | `stand({ y: 0.12, z: -0.02, bend: 5, heel: -14 → 40, hips: 0.03 })` | `calfBlock()`。手は `hold(台.rail, …)` で前の棒に添える | 足の指の付け根だけを台に。膝は伸ばしたまま。いちばん上で止める |
 
 ### 腹（`list/abs.ts`）
 | 種目 | id | 見本・型 | 体 | 腕・器具 | 気をつける所 |
 |---|---|---|---|---|---|
 | クランチ | `crunch` | H2（上の例） | `lieOnFloor` ＋ `spine` | 手は耳の横・`mat` | 腰は床に付けたまま。起き上がりすぎない（肩甲骨が浮くまで） |
-| レッグレイズ | `leg-raise` | H2 | `lieOnFloor` | `legs: { thigh: aim(96 → 176, 2), bend: 8 }`・手は体の横・`mat` | 腰が床から浮かない。足は、床に付く手前まで下ろす |
+| レッグレイズ | `leg-raise` | H2 | `lieOnFloor` | `legs: { thigh: aim(96 → 176, 2), bend: 8 }`・手は体の横・`mat` | 床に寝る形（ぶら下がる形は、ふつう「ハンギングレッグレイズ」と呼び分ける）。腰が床から浮かない。足は、床に付く手前まで |
 | アブローラー | `ab-wheel` | H3（上の例） | `kneel` | `hold` 0.24・`abWheel` | 腕は伸ばしたまま。腰が落ちて反らない（`spine` を＋のまま） |
 
 ---
 
-## 9. 器具（`gear.ts`）
+## 9. 器具（`gear.ts`・`machines.ts`）
 
 形は「棒」と「箱」だけでできていて、描く側と、当たりを確かめる側が、同じデータを使う。位置（`at`）は、ほとんどが**握る所か、面の真ん中**。
-`node tools/forms/sheet.mjs --gear` で全部を並べて見られる。マシンの置き方の見本（仮の姿勢つき）は `tools/forms/gear-poses.ts`。
+
+```sh
+node tools/forms/sheet.mjs --gear --out=…                         # 全部の器具を、名前つきで並べる
+node tools/forms/sheet.mjs --gear=fit フェイスプル --us=0,1 --out=…  # 体が入った仮の姿勢（tools/forms/gear-poses.ts。写して始めてよい）
+```
 
 | 種類 | 部品 |
 |---|---|
-| 持つもの | `barbell(at)`・`ezBar(at, 回転)`・`dumbbell(at, 棒の向き)`・`smithBar(at)`・`latBar(at)`・`cableBar(at)`・`closeGrip(at, ケーブルの方)`・`handle(at, 棒の向き, ケーブルの方)`・`rope(結び目, { L, R })`・`abWheel(at)` |
-| ひも | `cable(から, まで)`。滑車の柱は `cableTower(滑車)` |
-| 台 | `bench({ back, height, z })` … `back`（背中の面）・`seat`（お尻の面）を持つ。`step(at)` … `top`。`mat(z)` |
-| 立つもの | `pullUpBar(高さ)`・`dipBars(高さ, 間)`・`smithRack(z)` |
-| マシン | `latMachine({ seat, thigh, pulley })`・`pad`（平たいパッド。`face` が当たる面）・`roller`（丸いパッド）・`lever`（回る腕）・`grip`（握り）・`footPlate`・`rails`・`beam`・`stack` |
+| 持つもの | `barbell(at)`（腰に当てる筒つきは `{ pad: true }`）・`ezBar(at, 回転)`・`dumbbell(at, 棒の向き)`・`smithBar(at)`・`latBar(at)`・`cableBar(at)`・`closeGrip(at, ケーブルの方)`・`handle(at, 棒の向き, ケーブルの方)`・`rope(結び目, { L, R })`・`abWheel(at)` |
+| 台 | `bench({ back, height, z })` … `back`（背中の面）・`seat`（お尻の面）。`crossBench({ height, z })` … 横向き。`top`（上の面）・`edge`（体の側の角）。`step(at)` … `top`。`calfBlock()` … `top`・`rail`（手を添える棒の真ん中）。`mat(z)` |
+| 立つもの | `pullUpBar(高さ)`・`dipBars(高さ, 間)`・`smithRack(z)`・`cableTower(滑車)` |
+| 組み立てる部品 | `latMachine({ seat, thigh, pulley })`・`cable(から, まで)`・`pad`（平たいパッド）・`roller`（丸いパッド）・`lever`（回る腕）・`grip`（握り）・`footPlate`・`rails`・`beam`・`strut`・`stack`・`weight` |
+| 置き方 | `put(器具, 場所, 回転)` … 置き場所を変える。`turned(器具, 軸の点, 軸の向き, 度)` … 軸で回す。`joined(名前, …)` … 1つにまとめる。`mirrored(器具)` … 左から右を作る |
 
-- 置き場所と向きを変えるのは `put(器具, 場所, 回転)`。`put(bench(), [0, 0, -0.8], qAxis([0, 1, 0], 90))` で横向き
+**マシン**（`machines.ts`）。`legExtension()` などは `{ at, chair }` を返す。`at(u)` に、体・手足・器具・触れる所が全部入っている。回る軸は、体の関節の位置に合わせてある。
+
+| 部品 | 種目 | `from`（u=0）→ `to`（u=1）の角度と、省いたときの値 |
+|---|---|---|
+| `legPress({ from, to, width, out, high })` | レッグプレス（45度） | 膝の曲げ 10 → 92。`width` 足の間・`out` つま先の開き・`high` 足を置く高さ（頭の方へ＋） |
+| `legExtension({ from, to })` | レッグエクステンション | 膝の曲げ 100 → 8 |
+| `legCurl({ from, to })` | レッグカール（座って行う形） | 膝の曲げ 6 → 100 |
+| `chestPress({ from, to, width })` | チェストプレス | 肘の曲げ 112 → 12。`width` 始めの握りの間 |
+| `pecDeck({ from, to })` | ペックデックフライ | 腕の開き 92 → −9（0 = まっすぐ前、90 = 真横） |
+| `lateralRaise({ from, to })` | マシンラテラルレイズ | 腕を上げた角度 14 → 88 |
+| `rowSeat({ knee, lean })` | シーテッドロウ | 動きではなく、`gear`（座面・枠・足の板）・`seat`・`body`・`legs`・`pulley`（滑車）を返す |
+| `cableStation(滑車, 始めの結び目)` | ケーブルの種目 | 返る関数に、いまの結び目（取っ手とケーブルがつながる所）を渡すと、柱・ケーブル・持ち上がる重りになる |
+
 - `touch` は名前（`gear.name`）で探すので、同じ名前の器具を2つ置かない
-- 体が通りぬけてよい柱などには、`ghost` が付いている。自分で `rod`・`box` を足すときも、奥の柱には付ける
+- 体が通りぬけてよい柱などには、`ghost` が付いている（当たりを確かめない。体の手前に来たら透ける）。自分で `rod`・`box` を足すときも、奥の柱には付ける
 - 商品の名前は、器具の名前にも、文にも書かない
