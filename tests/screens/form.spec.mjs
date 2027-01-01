@@ -90,7 +90,7 @@ test('使う部位・コツ・間違いが、待たずに読める。体を回�
   await page.route(/form-body-.*\.glb/, () => { /* いつまでも届かない */ });
   await openForm(page, SQUAT);
   await expect(form(page).getByText('大腿四頭筋')).toBeVisible();
-  await expect(form(page).getByRole('listitem')).toHaveText([/足の真ん中に体重を乗せる/, /つま先と同じ向きに膝を出す/, /胸を張ったまま、床を押して立つ/, /膝が内側に入る/, /腰が丸まる/]);
+  await expect(form(page).getByRole('listitem')).toHaveText([/足の真ん中に体重を乗せる/, /つま先と同じ向きに膝を出す/, /胸を張ったまま、\u200B?床を押して立つ/, /膝が内側に入る/, /腰が丸まる/]);
   await expect(page.locator('.form-stage.wait .form-still')).toBeVisible(); // 真っ白にしない
   await expect(form(page).getByRole('status')).toHaveText('動きを読んでいます');
   await expect(page.locator('.form-ctrl')).toHaveJSProperty('inert', true); // 体が来る前に押しても、始めの姿勢で止まったままにならない
