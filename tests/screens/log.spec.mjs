@@ -392,6 +392,18 @@ test.describe('レスト', () => {
     await expect(page.getByText(/レスト終わり/)).toHaveCount(0);
   });
 
+  test('セットが増えても、「レスト終わり」が重さの数字に重ならない', async ({ page }) => {
+    const sets = Array.from({ length: 6 }, (_, i) => set(`s${i}`, 'ラットプルダウン', 47.5, 10, NOW - (1000 - i * 160) * 1000));
+    await openWith(page, { startedAt: NOW - 1000e3, ex: 'ラットプルダウン', sets, rest: { startedAt: NOW - 200e3, endsAt: NOW - 50e3 } });
+    for (const [width, height] of [[390, 844], [393, 852], [390, 797], [430, 932]]) {
+      await page.setViewportSize({ width, height });
+      await expect(page.getByText(/レスト終わり/)).toBeVisible();
+      const [word, number] = await page.evaluate(() => ['.log-over', '.log-entry .dial-num b'].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return { top: b.top, bottom: b.bottom, size: b.height }; }));
+      expect(word.bottom, `${width}×${height}`).toBeLessThanOrEqual(number.top + number.size * 0.12); // 数字の上には、字の高さの1割ほど、何もない所がある
+      await expectTidy(page);
+    }
+  });
+
   /** 音と、画面を消さない頼みを数える */
   const watch = page => page.addInitScript(() => {
     window.beeps = 0; window.locks = 0;

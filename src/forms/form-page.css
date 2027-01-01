@@ -57,7 +57,8 @@
   .form-lost .btn { flex: none; }
 
   /* ---------- 読む所 ---------- */
-  .form-text { container-type: inline-size; flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 18px 20px calc(28px + var(--safe-b)); mask-image: linear-gradient(transparent, #000 18px); -webkit-mask-image: linear-gradient(transparent, #000 18px); }
+  /* 2本の指が体から外れて文に落ちても、ページごと広がらない（touch-action） */
+  .form-text { container-type: inline-size; flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; padding: 18px 20px calc(28px + var(--safe-b)); mask-image: linear-gradient(transparent, #000 18px); -webkit-mask-image: linear-gradient(transparent, #000 18px); }
   /* 体がいましていることに合うコツが光る。すぐに点き、前のコツはゆっくり消える（体の動きに、おくれて見えない・ちかちかしない） */
   .form-cues li { position: relative; display: flex; align-items: baseline; gap: 14px; padding: 5px 0; font-size: min(17px, 6.15cqi); font-weight: 600; line-height: 1.45; }
   .form-cues li::before { content: ""; position: absolute; inset: -14px 0 -14px -20px; background: radial-gradient(78% 50% at 0 50%, rgb(70 145 255 / .5), transparent); opacity: 0; transition: opacity .4s; }
@@ -66,7 +67,7 @@
   .form-cues .on::before, .form-cues .on b { opacity: 1; transition-duration: .2s; }
   .form-bad li { display: flex; align-items: center; gap: 14px; margin-top: 6px; font-size: 15px; color: #d5e8ff; }
   .form-bad svg { width: 20px; color: var(--color-warn); }
-  /* 1行に入らないときは「、」で折る（1字だけ次の行に落ちたり、言葉の途中で折れたりしない） */
+  /* 1行に入らないときは「、」で折る（1字だけ次の行に落ちたり、言葉の途中で折れたりしない）。折ってよい所は、form-page.tsx の Words が入れる */
   .form-cues li, .form-bad li { word-break: keep-all; overflow-wrap: anywhere; }
   .form-memo { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 22px; text-align: left; font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; }
   .form-memo:active { transform: none; opacity: .6; }

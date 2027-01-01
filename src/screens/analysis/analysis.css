@@ -149,7 +149,7 @@
 
   /* ---------- 目次と、深さ ---------- */
   .an-depth { position: sticky; z-index: -1; top: 0; height: 0; }
-  .an-depth > i { position: absolute; left: -20px; right: -20px; top: calc(-18px - var(--safe-t)); height: 100dvh; opacity: 0; background: linear-gradient(#08265c, #051a40 45%, var(--color-deep)); }
+  .an-depth > i { position: absolute; left: -20px; right: -20px; top: calc(-18px - var(--safe-t)); height: var(--screen-h); opacity: 0; background: linear-gradient(#08265c, #051a40 45%, var(--color-deep)); }
   .an-nav { position: sticky; z-index: 4; top: 0; height: 0; }
   .an-nav > div { position: absolute; left: -20px; right: -20px; top: calc(-18px - var(--safe-t)); padding: calc(6px + var(--safe-t)) 12px 6px; display: grid; grid-template-columns: repeat(5, 1fr); background: linear-gradient(rgb(5 24 60) 82%, rgb(5 24 60 / 0)); opacity: 0; transform: translateY(-14px); pointer-events: none; visibility: hidden; transition: opacity .25s, transform .35s var(--ease-out), visibility 0s .25s; }
   .an-nav[data-on] > div { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }

@@ -10,6 +10,7 @@ import { COVER, StillBody, describeLevels, useReducedMotion } from './avatar-sti
 import type { Flash } from './avatar-still.tsx';
 import { Callouts, stillTip } from './callouts.tsx';
 import type { AvatarLabel, CalloutsHandle, Tip } from './callouts.tsx';
+import { loadThree } from './three.ts';
 
 export type { Flash, Palette, Side } from './avatar-still.tsx';
 export type { AvatarLabel } from './callouts.tsx';
@@ -85,7 +86,7 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
     const head = (s: Side) => { if (!gone && s !== asked.current) { asked.current = s; now.current.onSide(s); } };
     const show = () => { if (gone) return; shownAt = performance.now(); setLive(true); setSettled(now.current.side); };
     const start = async () => {
-      const load = import('./avatar.ts');
+      const load = loadThree().then(() => import('./avatar.ts'));
       load.catch(() => { /* 下の await で受ける */ });
       await Promise.all([visible.seen, wait(again ? RETRY_AFTER : START_AFTER)]);
       const { createAvatar } = await load;

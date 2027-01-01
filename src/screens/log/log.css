@@ -45,6 +45,8 @@
 
   /* ---------- 中央: 数字・休憩・次の種目 ---------- */
   .log-stage { flex: 1 0 216px; min-height: 0; }
+  /* セットが増えて一覧が伸びても、上に出る「レスト終わり」が、重さの数字に重ならない高さを残す（背の低い画面では、「次の種目」が下のタブに隠れるので、しない） */
+  @media (min-height: 700px) { .log-stage { flex-basis: 256px; } .log-entry { padding-top: 22px; } }
   .log-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; transition: opacity .3s, transform .4s var(--ease-out); }
   .log-face[inert] { opacity: 0; pointer-events: none; }
   .log-entry[inert] { transform: scale(1.06); }

@@ -54,7 +54,11 @@
     --safe-b: env(safe-area-inset-bottom, 0px);
     /* 下のタブの高さ（ホームバーの分を含む） */
     --tab-h: calc(70px + var(--safe-b));
+    --screen-h: 100dvh;
   }
+  /* iPhone のホーム画面から開くと、dvh は画面より 47px 低いことがあり（開き直したとき）、縦に持ちかえたあとなどに、しばらく行き来する。lvh はいつも画面の高さ。
+     Safari のタブでは、lvh は下の帯の裏まで入るので使わない */
+  @media (display-mode: standalone) { :root { --screen-h: 100lvh; } }
   html, body { height: 100%; background: var(--color-deep); }
   body {
     overflow: hidden; overscroll-behavior: none;
@@ -79,7 +83,7 @@
 
   /* ---------- 外枠 ---------- */
   .app {
-    position: relative; display: flex; flex-direction: column; height: 100dvh; max-width: 480px; margin-inline: auto; overflow: hidden;
+    position: relative; display: flex; flex-direction: column; height: var(--screen-h); max-width: 480px; margin-inline: auto; overflow: hidden;
     background: radial-gradient(120% 62% at 50% 34%, #1450b4 0%, #0c3580 34%, #0a2a63 52%, rgb(4 18 46 / 0) 100%), linear-gradient(#071d49, var(--color-deep));
   }
   .app-main { position: relative; flex: 1; min-height: 0; }
@@ -119,7 +123,7 @@
   .page.bare .page-body { padding: 0; }
 
   /* ---------- 下から出るシート ---------- */
-  .veil { position: fixed; inset: 0; z-index: 20; min-height: 100dvh; background: rgb(2 9 26 / .62); opacity: calc(1 - var(--drawer-swipe-progress, 0)); transition: opacity .3s; }
+  .veil { position: fixed; inset: 0; z-index: 20; min-height: var(--screen-h); background: rgb(2 9 26 / .62); opacity: calc(1 - var(--drawer-swipe-progress, 0)); transition: opacity .3s; }
   @supports (-webkit-touch-callout: none) { .veil { position: absolute; } }
   .veil[data-starting-style], .veil[data-ending-style] { opacity: 0; }
   .veil[data-swiping] { transition-duration: 0s; }
@@ -199,6 +203,7 @@
   .field:focus { border-color: var(--color-ice); }
   .field[aria-invalid="true"] { border-color: var(--color-warn); }
   textarea.field { resize: none; field-sizing: content; min-height: 84px; }
+  textarea.field[rows="4"] { min-height: calc(4lh + 24px); } /* Safari は、薄く出す例が4行あっても、3行分の高さにする */
   select.field { padding-right: 40px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9d2ff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 24px; }
   select.field option { background: #0c3277; color: #fff; }
 

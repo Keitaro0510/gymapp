@@ -157,7 +157,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   document.addEventListener('visibilitychange', onVisibility);
   canvas.addEventListener('webglcontextlost', onContextLost);
   const seen = new IntersectionObserver(list => { onScreen = list[list.length - 1]?.isIntersecting ?? true; invalidate(); });
-  const sized = new ResizeObserver(() => resize());
+  // 大きさを変えると、面の絵が消える。次のコマを待たずに描く（iPhone は、縦に持ちかえたあとなど、画面の高さが続けて変わることがある）
+  const sized = new ResizeObserver(() => { resize(); draw(); });
   seen.observe(canvas); sized.observe(container);
 
   return {

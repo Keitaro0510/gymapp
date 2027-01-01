@@ -48,13 +48,14 @@ export function SubPage({ title, onClose, right, children, open = true, bare = f
 }) {
   const { shown, onComplete } = useLayer(open, onClose);
   const last = useLast({ title, right, children }, shown);
+  const close = () => { if (shown) onClose(); }; // 右へ出ていく途中にもう一度押しても、下の画面まで閉じない
   return (
     // 外側を押しても閉じない（全画面なので、押すのは上に出た知らせだけ）
-    <Dialog.Root open={shown} onOpenChange={o => { if (!o) onClose(); }} onOpenChangeComplete={onComplete} disablePointerDismissal>
+    <Dialog.Root open={shown} onOpenChange={o => { if (!o) close(); }} onOpenChangeComplete={onComplete} disablePointerDismissal>
       <Dialog.Portal>
         <Dialog.Popup className={`page ${bare ? 'bare' : ''} ${className}`}>
           <header className="page-head">
-            <IconButton name="back" label="もどる" size={26} onClick={onClose} />
+            <IconButton name="back" label="もどる" size={26} onClick={close} />
             <Dialog.Title render={<h1 className={bare ? 'sr-only' : ''} />}>{last.title}</Dialog.Title>
             <div className="flex justify-end">{last.right}</div>
           </header>

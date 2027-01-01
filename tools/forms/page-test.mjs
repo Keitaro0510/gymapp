@@ -137,6 +137,24 @@ check('2本の指: 下の指が操作の帯に乗っていても広がり、棒�
   return `下の指が帯の上で ${wide.toFixed(2)}倍。いちばん広げて ${most.toFixed(2)}倍、ずらしたあと ${then.toFixed(2)}倍`;
 });
 
+check('画面の高さが変わった瞬間も、体が消えない（iPhone は、縦に持ちかえたあとなど、高さが続けて変わることがある）', async ({ page, button }) => {
+  await page.waitForTimeout(1500);
+  await button('止める').click(); await page.waitForTimeout(900); // 止めている間は、ほかに描くものがない
+  const filled = await page.evaluate(async () => {
+    const stage = document.querySelector('.form-stage'), small = document.createElement('canvas'), out = []; small.width = 195; small.height = 258;
+    const to = small.getContext('2d', { willReadFrequently: true }), gl = window.probe.contexts.at(-1);
+    // アプリのあとに見張るので、アプリが大きさを合わせ終わったあと、画面に出る前の絵が見える
+    const seen = new ResizeObserver(() => { to.clearRect(0, 0, 195, 258); to.drawImage(gl.canvas, 0, 0, 195, 258); const px = to.getImageData(0, 0, 195, 258).data; let n = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 20) n++; out.push(n); });
+    seen.observe(stage);
+    for (let i = 0; i < 24; i++) { stage.style.height = i % 2 ? '61%' : '55%'; await new Promise(done => requestAnimationFrame(done)); }
+    seen.disconnect(); stage.style.height = '';
+    return out.slice(1); // はじめの1回は、見張り始めたとき
+  });
+  assert.ok(filled.length > 15, `高さが変わった回数: ${filled.length}`);
+  assert.ok(Math.min(...filled) > 1500, `どの瞬間にも体がある: ${filled.join(' ')}`);
+  return `体の画素 ${Math.min(...filled)}〜${Math.max(...filled)}`;
+});
+
 check('1回の長さは、動きで決めたとおり。「ゆっくり」は半分の速さ', async ({ page, button }) => {
   /** 1回くり返す時間（秒） */
   const lap = () => page.evaluate(() => new Promise(done => {

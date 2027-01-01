@@ -1,6 +1,6 @@
 // 種目のフォームを見る画面と、開くボタン。
 // 上の6割は体が動く舞台（form-body.tsx。指で回す）、下はコツ・メモ・動画（縦に送る）。舞台は動かさないので、読んでいる間も体が見える
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { MENU_PARTS, partOf } from '../coach/parts.ts';
 import type { MenuPart } from '../coach/types.ts';
@@ -41,8 +41,8 @@ export function FormPage({ ex }: { ex: string }) {
       {info ? <FormBody key={info.id} ex={ex} info={info} near={chosen} covered={picking} onCue={setCue} /> : <NoBody ex={ex} parts={parts} />}
       <div ref={text} className="form-text">
         {info ? <Points info={info} on={cue} /> : <>
-          <p className="text-19 font-semibold break-keep">この種目の動きは、まだありません</p>
-          <p className="mt-1 text-15 break-keep text-ice">近い動きを選ぶと、ここで見られます</p>
+          <p className="text-19 font-semibold break-keep"><Words of="この種目の動きは、まだありません" /></p>
+          <p className="mt-1 text-15 break-keep text-ice"><Words of="近い動きを選ぶと、ここで見られます" /></p>
           <PrimaryButton className="mt-5" onClick={() => setPicking(true)}>近い動きを選ぶ</PrimaryButton>
         </>}
         {mine && <Memo notes={mine.notes} onEdit={() => goTo({ kind: 'exercise', id: mine.id })} />}
@@ -57,15 +57,18 @@ export function FormPage({ ex }: { ex: string }) {
   );
 }
 
+/** 「、」のあとで折れる文。Safari は、言葉の途中で折らない形（keep-all）のとき、「、」のあとでも折らないので、折ってよい所を入れる */
+const Words = ({ of }: { of: string }) => <span>{of.split(/(?<=、)/).map((s, i) => <Fragment key={i}>{i > 0 && <wbr />}{s}</Fragment>)}</span>;
+
 /** コツ（3つ。体がいましていることに合う1つが光る）と、よくある間違い */
 function Points({ info, on }: { info: FormInfo; on: CueNo | 0 }) {
   return <>
     <h2 className="sr-only">コツ</h2>
     <ol className="form-cues">
-      {info.cues.map((c, i) => <li key={c} className={on === i + 1 ? 'on' : ''}><b className="num" aria-hidden="true">{i + 1}</b><span>{c}</span></li>)}
+      {info.cues.map((c, i) => <li key={c} className={on === i + 1 ? 'on' : ''}><b className="num" aria-hidden="true">{i + 1}</b><Words of={c} /></li>)}
     </ol>
     <h2 className="mt-5 text-13 text-mist">よくある間違い</h2>
-    <ul className="form-bad">{info.mistakes.map(m => <li key={m}><Icon name="close" size={16} />{m}</li>)}</ul>
+    <ul className="form-bad">{info.mistakes.map(m => <li key={m}><Icon name="close" size={16} /><Words of={m} /></li>)}</ul>
   </>;
 }
 
