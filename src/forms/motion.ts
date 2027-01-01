@@ -26,7 +26,7 @@ export type Motion = (u: number) => Scene;
 /** 種目の動き。loadMove が、種目の情報（FormInfo）と動きを合わせて返す */
 export interface Move { readonly info: FormInfo; readonly at: Motion }
 
-/** 種目の動きを解いて、体の形（rig.frame を体に渡す）と、器具（props.ts に渡す）を出す。frame を渡すと、そこに書く */
+/** 種目の動きを解いて、体の形（rig.frame を体に渡す）と、器具（src/avatar/props.ts に渡す）を出す。frame を渡すと、そこに書く */
 export function poseAt(at: Motion, u: number, frame?: RigFrame): { rig: Rig; gear: readonly Gear[]; scene: Scene } {
   const scene = at(clamp(u, 0, 1)), rig = solve(scene, frame);
   return { rig, scene, gear: typeof scene.gear === 'function' ? scene.gear(rig) : scene.gear ?? [] };

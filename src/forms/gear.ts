@@ -1,5 +1,5 @@
 // 器具のデータ（three を読まない）。形は「棒（rod）」と「箱（box）」の組み合わせだけ。
-// 1つの形を、描く（props.ts）のと、体との当たりを確かめる（check.ts）のとの両方に使う。
+// 1つの形を、描く（src/avatar/props.ts）のと、体との当たりを確かめる（check.ts）のとの両方に使う。
 // 座標は W（床が y=0、体の左が＋x、前が＋z。単位 m）。寸法は本物に合わせる
 import type { Quat, Vec3 } from './skeleton.ts';
 import { add, addScaled, dist, dot, flip, len, lerp, norm, qAxis, qFlip, qFrame, qMul, qRot, scale, sub, DEG, IDENTITY } from './math.ts';

@@ -1,4 +1,4 @@
-// 器具（src/forms/gear.ts）とマシン（machines.ts）の、形・寸法・握る所と、描く側（props.ts）が動かすだけで済むことのテスト
+// 器具（src/forms/gear.ts）とマシン（machines.ts）の、形・寸法・握る所と、描く側（src/avatar/props.ts）が動かすだけで済むことのテスト
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
@@ -12,7 +12,7 @@ import { cableStation, chestPress, lateralRaise, legCurl, legExtension, legPress
 import { add, addScaled, dist, dot, flip, lerp, norm, qAxis, qRot, sub, IDENTITY } from '../src/forms/math.ts';
 import { FORM_LIST, loadMove } from '../src/forms/index.ts';
 import { poseAt } from '../src/forms/motion.ts';
-import { createProps } from '../src/forms/props.ts';
+import { createProps } from '../src/avatar/props.ts';
 
 const near = (a, b, within, message) => assert.ok(Math.abs(a - b) <= within, `${message}: ${a}（${b} ± ${within}）`);
 const AT = [0.3, 1.1, -0.2], Q = qAxis([0.3, 1, -0.4], 70);

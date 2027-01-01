@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX, PointerEvent } from 'react';
 import { AvatarStill, SPOKEN, StillBody, sideFor, useReducedMotion } from '../avatar/avatar-still.tsx';
+import { loadThree } from '../avatar/three.ts';
 import type { Levels } from '../coach/types.ts';
 import { MUSCLE_LABEL } from '../muscles.ts';
 import type { Muscle, Parts } from '../muscles.ts';
@@ -86,8 +87,7 @@ export function FormBody({ ex, info, near, covered, onCue }: FormBodyProps): JSX
       if (shownAt && (round === 0 || performance.now() - shownAt > 5000)) { setPhase('wait'); setRound(round + 1); } else setPhase('lost');
     };
     const start = async () => {
-      // 大きい道具（three）は、先にそれだけを読む。Safari は、中の部品を一度読めないと、つながったあとも、その親を読み直せない（「もう一度」が効かなくなる）
-      const load = Promise.all([loadMove(info.id), import('three').then(() => import('./player.ts'))]);
+      const load = Promise.all([loadMove(info.id), loadThree().then(() => import('./player.ts'))]);
       load.catch(() => { /* 下の await で受ける */ });
       await wait(round ? RETRY_AFTER : START_AFTER);
       const [move, { createPlayer }] = await load;

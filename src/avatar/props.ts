@@ -2,12 +2,12 @@
 // 青いガラスの体より目立たないように、暗い金属と、角に走る薄い水色の光だけで描く。
 // 1つの器具の中で、見た目の同じ部品は1つのメッシュにまとめる（描く回数を減らす）
 import { BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, MathUtils, Matrix4, Mesh, PerspectiveCamera, Quaternion, ShaderMaterial, Vector3 } from 'three';
-import { placed } from './gear.ts';
-import type { Gear, Look, Part, Rod } from './gear.ts';
-import { poseAt } from './motion.ts';
-import type { Motion } from './motion.ts';
-import { jointIndex } from './rig.ts';
-import type { JointName, RigFrame, Vec3 } from './skeleton.ts';
+import { placed } from '../forms/gear.ts';
+import type { Gear, Look, Part, Rod } from '../forms/gear.ts';
+import { poseAt } from '../forms/motion.ts';
+import type { Motion } from '../forms/motion.ts';
+import { jointIndex } from '../forms/rig.ts';
+import type { JointName, RigFrame, Vec3 } from '../forms/skeleton.ts';
 
 export interface PropsView {
   readonly object: Group;

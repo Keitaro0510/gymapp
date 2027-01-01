@@ -6,7 +6,7 @@ import type { Aims } from '../../src/forms/light.ts';
 import { glow, poseAt } from '../../src/forms/motion.ts';
 import type { Motion } from '../../src/forms/motion.ts';
 import type { FormInfo } from '../../src/forms/types.ts';
-import { createProps } from '../../src/forms/props.ts';
+import { createProps } from '../../src/avatar/props.ts';
 import type { JointName } from '../../src/forms/skeleton.ts';
 import type { CameraSpot } from '../../src/forms/camera.ts';
 import { gearCells } from './gear-poses.ts';

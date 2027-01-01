@@ -2,12 +2,12 @@
 // three を読むので、画面（form-body.tsx）からは import() で、あとから読む
 import { createFormStage } from '../avatar/form-stage.ts';
 import type { FormCamera } from '../avatar/form-stage.ts';
+import { createProps } from '../avatar/props.ts';
 import { frameMove } from './camera.ts';
 import { describeMove } from './describe.ts';
 import { DEG } from './math.ts';
 import { clock, find, glow, poseAt, stepOf } from './motion.ts';
 import type { Move, Step } from './motion.ts';
-import { createProps } from './props.ts';
 import { makeFrame } from './rig.ts';
 
 export interface PlayerOptions {
