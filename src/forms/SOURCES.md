@@ -91,6 +91,7 @@
 ### レッグカール
 - https://app.achievable.me/study/cscs/learn/exercise-technique-for-free-weight-and-machine-training-exercise-list-part-4 … 指導者の資格試験の教材。座って背中を付け、足首をパッドに乗せ、膝をマシンの軸に合わせる。パッドを座面の下まで巻き込み、戻すときは膝を固めない。間違いは、お尻と腰が浮く
 - https://pmc.ncbi.nlm.nih.gov/articles/PMC7969179/ … 座る形とうつ伏せの形を12週間くらべた大学の研究。座る形（股関節の曲げ 90度）のほうが、うつ伏せ（30度）より、もも裏の筋肉が大きくなった（+14% と +9%）。膝は 0〜90度。ここでは座る形にした
+- https://www.konami.com/sportsclub/fitness/machine/leg-curl.html … 日本の大きなスポーツクラブの、マシンの使い方。座って、頭・肩・背中をシートから離さずに曲げ伸ばしする。日本の施設の案内を5つ見くらべると、座る形が4つ、うつ伏せが1つだった
 
 ### ヒップスラスト
 - https://us.humankinetics.com/blogs/excerpt/barbell-glute-hip-thrust … 台の高さは 30〜40cm。背中の真ん中を台に、足は腰幅、バーはパッドを巻いて骨盤の上に乗せる。かかとで押し、体が床と平行になるまで上げる。あごを引き、お尻をしめる

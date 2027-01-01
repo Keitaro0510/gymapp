@@ -14,7 +14,7 @@ import type { FormInfo, FormSource } from './types.ts';
 
 const SOURCES: readonly FormSource[] = [...CHEST, ...BACK, ...LEGS, ...SHOULDERS, ...ARMS, ...ABS];
 
-/** 動きのある種目。空のうちは、「フォーム」のボタンを出さない */
+/** 動きのある種目（標準の39種目） */
 export const FORM_LIST: readonly FormInfo[] = SOURCES.map(({ aliases: _, load: __, ...info }) => {
   const parts = DEFAULT_PARTS[info.label], primary = parts?.primary as Muscle;
   return { ...info, part: partOf(primary), primary, secondary: parts?.secondary ?? [] };
