@@ -98,8 +98,9 @@ export async function createPlayer(box: HTMLElement, { info, at }: Move, o: Play
     seek(u) {
       const now = time.at(t);
       drag ??= { back: now.phase === 'back', edge: now.u };
-      // 指が向きを変えたら、行きと戻りを入れかえる（体の動く向きに合うコツが光る）。わずかなふるえでは変えない
-      if (drag.back ? u > drag.edge + 0.04 : u < drag.edge - 0.04) drag = { back: !drag.back, edge: u };
+      // 指が向きを変えたら、行きと戻りを入れかえる（体の動く向きに合うコツが光る）。わずかなふるえでは変えない。
+      // 始めまでもどっていれば、その先は行きしかないので、すぐに変える（待つと、動き出しで一瞬「戻り」のコツが光る）
+      if (drag.back ? u > drag.edge + (drag.edge > 0 ? 0.04 : 0) : u < drag.edge - 0.04) drag = { back: !drag.back, edge: u };
       else drag.edge = drag.back ? Math.min(drag.edge, u) : Math.max(drag.edge, u);
       t = timeOf(now.u, drag.back); goal = timeOf(u, drag.back); speed = want = 0; stage.onFrame(tick);
     },

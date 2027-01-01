@@ -187,8 +187,9 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   /** 体に触れている間は、操作の帯に指を渡さない（form-page.css）。下の指が帯に乗っても、2本の指で広げられる */
   const hold = () => { container.toggleAttribute('data-held', fingers.size > 0); };
   const down = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (e.isPrimary) fingers.clear(); // 1本めの指。離れたことが届かなかった、前の指が残っていれば忘れる
-    if (fingers.size > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (fingers.size > 1) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); spin = 0; last = e.timeStamp;
     press = { x: e.clientX, y: e.clientY, at: e.timeStamp, still: fingers.size === 1 };
     if (fingers.size === 2) { wish = zoom = zoomNow; pan.copy(panNow); }
