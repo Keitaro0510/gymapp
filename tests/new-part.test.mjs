@@ -35,12 +35,15 @@ test('デッドリフトとルーマニアンは脊柱起立筋、肩のプレ�
 });
 
 test('デッドリフトのあと脊柱起立筋が回復中でも、背中の日のすすめ方は変わらない', () => {
-  const log = [{ date: new Date(NOW.getTime() - 25 * 3600e3).toISOString(), sets: times(4, 'デッドリフト', 100, 5) }, daysAgo(6, times(4, 'ラットプルダウン'))];
-  const back = parts => partStatuses(log, parts, muscleRecovery(log, parts, NOW), NOW).find(p => p.id === 'back');
-  const now = new Map(Object.entries(DEFAULT_PARTS)), { primary, secondary } = now.get('デッドリフト'), before = new Map([...now, ['デッドリフト', { primary, secondary: secondary.filter(m => m !== 'erector') }]]);
-  assert.equal(muscleRecovery(log, now, NOW).find(r => r.muscle === 'erector').hoursLeft, 47);
-  assert.deepEqual(back(now), back(before));
-  assert.equal(back(now).rested, true);
+  const now = new Map(Object.entries(DEFAULT_PARTS));
+  for (const ex of ['デッドリフト', 'ルーマニアンデッドリフト']) {
+    const log = [{ date: new Date(NOW.getTime() - 25 * 3600e3).toISOString(), sets: times(10, ex, 100, 5) }, daysAgo(6, times(2, 'ラットプルダウン'))];
+    const back = parts => partStatuses(log, parts, muscleRecovery(log, parts, NOW), NOW).find(p => p.id === 'back');
+    const { primary, secondary } = now.get(ex), before = new Map([...now, [ex, { primary, secondary: secondary.filter(m => m !== 'erector') }]]);
+    assert.equal(muscleRecovery(log, now, NOW).find(r => r.muscle === 'erector').hoursLeft, 47);
+    assert.deepEqual(back(now), back(before), `${ex}: 週のセット数も、脊柱起立筋の分でふくらませない`);
+    assert.equal(back(now).rested, true);
+  }
 });
 
 // ---------- デッドリフトの主を、脊柱起立筋に変えた人 ----------

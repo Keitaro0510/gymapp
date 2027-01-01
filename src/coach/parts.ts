@@ -22,8 +22,8 @@ const SIDE_MUSCLES: readonly Muscle[] = ['calves', 'forearm', 'abs', 'erector'];
 export const isSideMuscle = (m: Muscle): boolean => SIDE_MUSCLES.includes(m);
 /** ついでの種目か。デッドリフトは、主が脊柱起立筋でも、その日の主役（背中の日に数える） */
 const isSideLift = (ex: string, primary: Muscle): boolean => isSideMuscle(primary) && !(primary === 'erector' && ex.normalize('NFKC').includes('デッドリフト'));
-/** 部位が休めたかを見るときに、数えない部位。デッドリフトのあと腰が回復中（72時間）でも、背中の日のすすめ方は変えない */
-const NOT_WAITED: readonly Muscle[] = ['erector'];
+/** 部位が休めたか・今週どれだけやったかを見るときに、数えない部位。脚の日のデッドリフトやルーマニアンデッドリフトで腰を使っても、背中の日のすすめ方は変えない */
+const NOT_COUNTED: readonly Muscle[] = ['erector'];
 
 // 部位の選び方のしきい値。目安で、根拠のある値ではない
 /** 直近この日数に1回もやっていない部位・種目は、「ふだんやっていない」とみなす */
@@ -48,7 +48,7 @@ export interface PartStatus {
   hoursLeft: number;
   /** 最後に主の部位として鍛えた日からの日数。記録がなければ null */
   days: number | null;
-  /** 直近7日のセット数（部位の中で、いちばん多い筋肉） */
+  /** 直近7日のセット数（部位の中で、いちばん多い筋肉。脊柱起立筋は、ふつう数えない） */
   weekSets: number;
   /** すすめる順の段。小さいほど先 */
   rank: number;
@@ -80,14 +80,14 @@ export function partStatuses(workouts: readonly Workout[], partsByName: PartsByN
     }, null);
     const days = last ? daysBetween(last, now) : null;
     const used = days !== null && days <= RECENT_DAYS;
-    // 背中の記録が、主が脊柱起立筋の種目だけの人（背中の種目がデッドリフトだけ、など）には、脊柱起立筋の回復も待つ
-    const waited = muscles.filter(m => !NOT_WAITED.includes(m) || (lastAt.has(m) && muscles.every(x => x === m || !lastAt.has(x))));
+    // 背中の記録が、主が脊柱起立筋の種目だけの人（背中の種目がデッドリフトだけ、など）には、脊柱起立筋も数える
+    const counted = muscles.filter(m => !NOT_COUNTED.includes(m) || (lastAt.has(m) && muscles.every(x => x === m || !lastAt.has(x))));
     return {
       id,
-      rested: waited.every(m => isRested(byMuscle.get(m))),
-      hoursLeft: Math.max(0, ...waited.map(m => byMuscle.get(m)?.hoursLeft ?? 0)),
+      rested: counted.every(m => isRested(byMuscle.get(m))),
+      hoursLeft: Math.max(0, ...counted.map(m => byMuscle.get(m)?.hoursLeft ?? 0)),
       days,
-      weekSets: Math.max(...muscles.map(m => week.get(m) ?? 0)),
+      weekSets: Math.max(...counted.map(m => week.get(m) ?? 0)),
       // 始めたばかりの人には、まだの部位を先に。続けている人には、ふだんやっている部位を先に
       rank: used === settled ? 0 : 1,
     };
