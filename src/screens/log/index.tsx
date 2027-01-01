@@ -21,7 +21,7 @@ import { FinishSheet } from './finish-sheet.tsx';
 import { dayText, itemText, lastLine, minutesText, nextStep, OVER_MS, recordsOf, restPhase, setText, stepsOf, totals } from './log-core.ts';
 import { LengthSheet } from './length-sheet.tsx';
 import { PlanSheet } from './plan-sheet.tsx';
-import { Countdown, Effort, RestOver, RestWater, SmallCountdown } from './rest-view.tsx';
+import { Countdown, Effort, OverClock, RestOver, RestWater, SmallCountdown } from './rest-view.tsx';
 import { restEndStore } from './rest.ts';
 import { RecordFlash } from './record-flash.tsx';
 import { SetSheet } from './set-sheet.tsx';
@@ -174,7 +174,10 @@ function SetView({ draft, ex, onFinish, onEdit }: { draft: Draft; ex: string; on
           {step ? <span>{n <= step.item.sets ? `${on ? 'このあと' : 'いま'}（全${step.item.sets}セット）` : '追加のセット'}</span>
             : target ? <button type="button" className="log-target" aria-pressed={entry.kg === target.kg && entry.reps === target.reps} onClick={() => setEntry({ kg: target.kg, reps: target.reps })}>目安 {setText(target)}</button>
               : <span>{on ? 'このあと' : 'いま'}</span>}
-          <button type="button" className="log-length" aria-label={`レストの長さ ${formatClock(restSec * 1000)}`} onClick={() => setSheet('length')}><Icon name="timer" size={18} />{formatClock(restSec * 1000)}</button>
+          <button type="button" className="log-length" aria-label={`レストの長さ ${formatClock(restSec * 1000)}`} onClick={() => setSheet('length')}><Icon name="timer" size={18} />
+            {phase === 'over' && face === 'entry' && rest && <span className="log-over-row"><small className="text-14">終わり </small><OverClock endsAt={rest.endsAt} /></span>}
+            <span className="log-length-sec">{formatClock(restSec * 1000)}</span>
+          </button>
         </div>
         {reason && <p className="log-reason">{reason}</p>}
       </div>

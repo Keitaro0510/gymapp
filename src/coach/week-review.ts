@@ -114,6 +114,8 @@ function highlight(f: WeekFacts, w: Words): string {
   const up = f.prev.volume > 0 ? Math.round((f.volume / f.prev.volume - 1) * 100) : 0;
   if (up >= VOLUME_UP_PCT) return `合計の重さは、${w.prev}より${up}%多めです。`;
   const top = f.parts[0];
+  // カーフレイズだけの週など。「いちばん多かったのは脚」のすぐあとに「脚が12日あいている」と言わない（日数は、ついでの種目だけの日を数えない）
+  if (top?.part === f.gap?.part) return '';
   return top ? `いちばん多かったのは${PART_LABEL[top.part]}の${top.sets}セット。` : '';
 }
 

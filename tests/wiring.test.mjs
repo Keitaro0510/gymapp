@@ -25,7 +25,10 @@ test('起動しないときの備え: 前の版を開く・読み込み直すが
 
 test('manifest とアイコンは、Vite に触らせない（名前が変わると、ホーム画面のアプリが壊れる）', () => {
   assert.match(html, /<link rel="manifest" href="manifest\.json" vite-ignore>/);
-  assert.match(html, /<link rel="apple-touch-icon" href="icon-192\.png" vite-ignore>/);
+  assert.match(html, /<link rel="apple-touch-icon" href="icon-180\.png" vite-ignore>/);
+  const icon = readFileSync(new URL('../icon-180.png', import.meta.url));
+  assert.deepEqual([icon.readUInt32BE(16), icon.readUInt32BE(20), icon[25]], [180, 180, 2], '180×180 で、透明を持たない（iPhone は、透明な所を黒くぬる）');
+  assert.match(read('vite.config.mjs'), /STATIC_FILES = \[.*'icon-180\.png'/, '公開するファイルに入れる');
 });
 
 test('地の色は「深い青」: theme-color・manifest・index.html・src/styles/app.css でそろえる', () => {

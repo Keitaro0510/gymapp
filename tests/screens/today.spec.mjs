@@ -307,6 +307,23 @@ test.describe('メニューを組む', () => {
 });
 
 test.describe('部位のシート', () => {
+  test('「背中でメニューを組む」を速く2回押しても、組んだメニューが開いたままで、始まらない', async ({ page }) => {
+    await open(page);
+    await turned(page);
+    for (const slid of [0, 300, 600]) {
+      await tapMuscle(page, 'back', 'lats');
+      const go = sheet(page).getByRole('button', { name: '背中でメニューを組む' });
+      await expect(go).toBeVisible();
+      await page.waitForTimeout(700);
+      const b = await go.boundingBox();
+      await pressTwice(page, [b.x + b.width / 2, b.y + b.height / 2], slid);
+      await page.waitForTimeout(700);
+      await expect(page.locator('.menu')).toBeVisible();
+      await page.goBack();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+
   test('体を押すと開く。その部位の種目と、メニューへ行ける', async ({ page }) => {
     await open(page);
     await expect(range(page, '後')).toBeChecked();

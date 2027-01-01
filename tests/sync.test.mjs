@@ -2,7 +2,7 @@
 // Supabase の代わりに、テーブルと apply_op を真似る偽物を使う
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { initSync, commit, flushOutbox, isOutboxSaved, loadRemote, currentRows, useServerVersion, loadStored } from '../src/sync.ts';
+import { initSync, commit, flushOutbox, isOutboxSaved, loadRemote, resyncRemote, currentRows, useServerVersion, loadStored } from '../src/sync.ts';
 import { state } from '../src/state.ts';
 import { saveWorkoutChanges, addExerciseChanges, deleteExerciseChanges, deleteWorkoutChanges } from '../src/gym-rows.ts';
 import { offerLegacyImport } from '../src/legacy.ts';
@@ -263,4 +263,26 @@ test('どうしても端末に書けないときは、「この端末に残っ�
   const last = ui.banners.at(-1).msg;
   assert.match(last, /アプリを閉じないでください/);
   assert.doesNotMatch(last, /この端末に残っていて/);
+});
+
+test('写しなしで圏外のまま開き、開いたまま電波がもどっても、読み込んで送る（前は、送ったあとで止まり、画面が出なかった）', async () => {
+  await loadRemote();
+  sv.mode = 'network';
+  commit(rows => saveWorkoutChanges(rows, [set('ベンチ', 60, 8)], new Date('2026-11-05T10:00:00Z'), () => `w-${++n}`));
+  await drain();
+  // 圏外で開き直す。端末には、送信待ちだけが残っている
+  Object.assign(state, { server: null, workouts: [], remoteReady: false });
+  const from = sv.from;
+  sv.ops.length = 0;
+  sv.from = () => { throw new TypeError('Failed to fetch'); };
+  await loadRemote();
+  await flushOutbox();
+  assert.equal(state.outbox.length, 1, '送信待ちは残す');
+  assert.equal(sv.ops.length, 0, '写しがない間は、送らない');
+  // 電波がもどる
+  sv.from = from; sv.mode = 'ok';
+  await resyncRemote();
+  assert.equal(sv.ops.length, 1, '1回だけ送る');
+  assert.equal(sv.tables.gym_sets.length, 1);
+  assert.deepEqual([state.outbox.length, state.workouts.length, state.remoteReady], [0, 1, true]);
 });

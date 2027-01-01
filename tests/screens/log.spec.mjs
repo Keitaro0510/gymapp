@@ -404,6 +404,47 @@ test.describe('レスト', () => {
     }
   });
 
+  test('背の低い画面と、「保存できていません」の間は、終わってからの時間を、いまのセットの行に出す', async ({ page }) => {
+    const sets = Array.from({ length: 4 }, (_, i) => set(`s${i}`, 'ラットプルダウン', 47.5, 10, NOW - (1000 - i * 160) * 1000));
+    await openWith(page, { startedAt: NOW - 1000e3, ex: 'ラットプルダウン', sets, rest: { startedAt: NOW - 200e3, endsAt: NOW - 50e3 } });
+    const inRow = page.locator('.log-over-row'), above = page.locator('.log-over');
+    await expect(inRow).toBeHidden();
+    await expect(above).toHaveCSS('opacity', '1');
+    for (const [width, height] of [[375, 667], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      await page.reload(); // 一覧がいちばん下まで送られるのは、画面を開いたときとセットが増えたとき
+      await expect(inRow).toHaveText(/^終わり \+0:5\d$/);
+      expect((await page.locator('.log-target').boundingBox()).height).toBe(44); // 「目安」が折れない
+      expect((await page.locator('.log-set.now').evaluate(el => el.scrollWidth - el.clientWidth))).toBe(0);
+      await expect(above).toHaveCSS('opacity', '0'); // 重さの数字の上には出さない
+      const [word, row] = await page.evaluate(() => ['.log-over-row', '.log-sets'].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; }));
+      expect(word.top).toBeGreaterThanOrEqual(row.top);
+      expect(word.bottom).toBeLessThanOrEqual(row.bottom + 1);
+      await expectTidy(page);
+    }
+  });
+
+  test('4セット記録したあとの休憩中に数字を直しても、「レスト」の板が、重さの数字に重ならない', async ({ page }) => {
+    const sets = Array.from({ length: 4 }, (_, i) => set(`s${i}`, 'ラットプルダウン', 62.5, 10, NOW - (1000 - i * 160) * 1000));
+    await openWith(page, { startedAt: NOW - 1000e3, ex: 'ラットプルダウン', sets, rest: { startedAt: NOW - 20e3, endsAt: NOW + 130e3 } });
+    await page.setViewportSize({ width: 402, height: 780 }); // iPhone 17 の、上下の空きを除いた高さ
+    await press(page, /^次は 5セット目/);
+    await settle(page);
+    const [plate, number] = await page.evaluate(() => ['.log-peek', '.log-entry .dial-num b'].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return { top: b.top, bottom: b.bottom, size: b.height }; }));
+    expect(plate.bottom - 8).toBeLessThanOrEqual(number.top + number.size * 0.14); // 見える板は、押せる所より8px内側。数字の上には、字の高さの16%ほど、何もない所がある
+  });
+
+  test('ほかの種目へ移ったあとの、きつさの説明は、かぎかっこの途中で折れない', async ({ page }) => {
+    const sets = [set('a', 'トライセプスプレスダウン', 25, 12, NOW - 20e3)];
+    await openWith(page, { startedAt: NOW - 200e3, ex: 'ラットプルダウン', sets, rest: { startedAt: NOW - 20e3, endsAt: NOW + 130e3 } });
+    for (const width of [402, 393, 375, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const words = page.locator('.log-effort p span');
+      await expect(words).toHaveText('10は「もう限界」');
+      expect((await words.boundingBox()).height, `${width}`).toBeLessThan(24);
+    }
+  });
+
   /** 音と、画面を消さない頼みを数える */
   const watch = page => page.addInitScript(() => {
     window.beeps = 0; window.locks = 0;

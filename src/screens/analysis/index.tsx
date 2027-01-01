@@ -20,6 +20,7 @@ export function AnalysisScreen() {
   const names = useMemo(() => exercisesByFrequency(workouts), [workouts]);
   const [chosen, setChosen] = useState(prefs.exercise);
   const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState(0); // 種目を選んだ回数
   const [rest, setRest] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   // 先に、いちばん上の場面だけを出す。下の場面は、そのすぐあとに作る（タブを押してすぐ画面が出るように）
@@ -29,9 +30,12 @@ export function AnalysisScreen() {
   const name = names.some(n => n.name === chosen) ? chosen as string : names[0]?.name;
   const unit = useMemo(() => name ? exerciseSeries(workouts, name).unit : 'kg', [workouts, name]);
   const pick = (v: string): void => {
-    setChosen(v); prefs.setExercise(v); setPicking(false);
-    top.current?.closest('.screen')?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    setChosen(v); prefs.setExercise(v); setPicking(false); setPicked(n => n + 1);
   };
+  // いちばん上へもどすのは、選んだ種目を描いてから。先に送り始めると、途中で中身の高さが変わり、Safari では少し下で止まる
+  useEffect(() => {
+    if (picked) top.current?.closest('.screen')?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [picked]);
 
   if (!name) {
     return <Screen title="分析" className="an"><Nothing loading={!remoteReady && loadingRemote} /></Screen>;
