@@ -1,6 +1,6 @@
 // 種目のフォームを見る画面と、開くボタン。
 // 上の6割は体が動く舞台（form-body.tsx。指で回す）、下はコツ・メモ・動画（縦に送る）。舞台は動かさないので、読んでいる間も体が見える
-import { Fragment, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { MENU_PARTS, partOf } from '../coach/parts.ts';
 import type { MenuPart } from '../coach/types.ts';
@@ -57,8 +57,8 @@ export function FormPage({ ex }: { ex: string }) {
   );
 }
 
-/** 「、」のあとで折れる文。Safari は、言葉の途中で折らない形（keep-all）のとき、「、」のあとでも折らないので、折ってよい所を入れる */
-const Words = ({ of }: { of: string }) => <span>{of.split(/(?<=、)/).map((s, i) => <Fragment key={i}>{i > 0 && <wbr />}{s}</Fragment>)}</span>;
+/** 「、」のあとで折れる文。Safari は、言葉の途中で折らない形（keep-all）のとき、「、」のあとでも折らないので、折ってよい印（幅のない空白）を入れる */
+const Words = ({ of }: { of: string }) => <span>{of.replaceAll('、', '、\u200B')}</span>;
 
 /** コツ（3つ。体がいましていることに合う1つが光る）と、よくある間違い */
 function Points({ info, on }: { info: FormInfo; on: CueNo | 0 }) {

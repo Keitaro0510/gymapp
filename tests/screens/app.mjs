@@ -131,3 +131,16 @@ export async function press(page, locator, ms) {
   const box = await locator.boundingBox();
   await drag(page, [[box.x + box.width / 2, box.y + box.height / 2]], { hold: ms });
 }
+
+/**
+ * 同じ所 [x, y] を、速く2回押す。画面の時計を止めて押すので、遅い機械でも、2回目は1回目のすぐあとになる。
+ * slid は、その間に、閉じる動きだけを進めておく時間（ミリ秒）。0 なら、2回目は、出ていく途中の画面に当たる
+ */
+export async function pressTwice(page, at, slid = 0) {
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now())));
+  await page.mouse.click(...at);
+  await page.clock.runFor(50);
+  await page.waitForTimeout(slid);
+  await page.mouse.click(...at);
+  await page.clock.resume();
+}

@@ -1,7 +1,7 @@
 // フォームを見る画面と、3つの入口（今日のメニュー・記録・種目のページ）。
 // CI の機械には GPU がなく、3D は出ない（静止画の体と「もう一度」）。どちらでも通るように書く。
 // 操作（止める・ゆっくり・なぞる）は form.dev.spec.mjs、本物の3Dの動きは tools/forms/page-test.mjs（手元だけ）
-import { test, expect, expectTidy, goTab, NOW, open } from './app.mjs';
+import { test, expect, expectTidy, goTab, NOW, open, pressTwice } from './app.mjs';
 
 const GPU = !process.env.CI && process.env.SCREENS_GPU !== 'off';
 const SQUAT = 'バーベルスクワット', SWING = 'ケトルベルスイング'; // スクワットは動きがある。スイングは、部位も動きもない
@@ -22,6 +22,8 @@ async function openForm(page, ex) {
 }
 const chosen = page => page.evaluate(() => JSON.parse(localStorage.getItem('gym:form-by-ex') ?? '{}'));
 const sheet = page => page.locator('.sheet').last();
+/** いちばん上の画面の「もどる」の真ん中 */
+const backAt = async page => { const b = await button(page, 'もどる').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 
 test('3つの入口から開き、「もどる」と、端からの「戻る」で閉じる', async ({ page }) => {
   await open(page);
@@ -57,17 +59,30 @@ test('「もどる」を速く2回押しても、下のメニューは閉じな�
     await sheet(page).getByRole('button', { name: `${mine[0]}のフォームを見る` }).click();
     await expect(form(page)).toBeVisible();
     await page.waitForTimeout(700); // 右から入り終わるまで
-    const back = await button(page, 'もどる').boundingBox(), at = [back.x + back.width / 2, back.y + back.height / 2];
-    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()))); // 画面の時計を止めて押す（遅い機械でも、2回目が、閉じてすぐになるように）
-    await page.mouse.click(...at);
-    await page.clock.runFor(50);
-    await page.waitForTimeout(slid); // 画面の時計は止まったまま、フォームだけが出ていく
-    await page.mouse.click(...at);
-    await page.clock.resume();
+    await pressTwice(page, await backAt(page), slid);
     await expect(form(page)).toHaveCount(0);
     await page.waitForTimeout(700);
     expect(await names()).toEqual(mine);
   }
+});
+
+test('「もどる」を速く2回押しても、下の種目のページは閉じない。1回ずつ押せば、1枚ずつ閉じる', async ({ page }) => {
+  await open(page);
+  await button(page, '設定').click();
+  await page.getByRole('button', { name: /種目の管理/ }).click();
+  await page.locator('.sort-list').getByRole('button', { name: new RegExp(`^${SQUAT}`) }).click();
+  const titles = () => page.locator('.page h1').allTextContents(), below = ['設定', '種目の管理', SQUAT];
+  for (const slid of [0, 600]) {
+    await button(page, `${SQUAT}のフォームを見る`).click();
+    await expect(form(page)).toBeVisible();
+    await page.waitForTimeout(700);
+    await pressTwice(page, await backAt(page), slid);
+    await expect.poll(titles).toEqual(below);
+    await page.waitForTimeout(700);
+    expect(await titles()).toEqual(below);
+  }
+  await button(page, 'もどる').click();
+  await expect.poll(titles).toEqual(below.slice(0, 2));
 });
 
 test('使う部位・コツ・間違いが、待たずに読める。体を回す所と、縦に送る所は別', async ({ page }) => {
@@ -239,6 +254,7 @@ test('幅 320 でも、コツと間違いは「、」のあとで折れる（1�
   const ends = await page.locator('.form-cues li > span, .form-bad li > span').evaluateAll(spans => spans.flatMap(span => {
     const walk = document.createTreeWalker(span, NodeFilter.SHOW_TEXT), range = document.createRange(), out = [];
     for (let node, last = null; (node = walk.nextNode());) for (let i = 0; i < node.length; i++) { // 1字ずつ、縦の位置を見る
+      if (node.data[i] === '\u200B') continue;
       range.setStart(node, i); range.setEnd(node, i + 1);
       const { top } = range.getBoundingClientRect();
       if (last && top > last.top + 4) out.push(last.char);
@@ -248,6 +264,9 @@ test('幅 320 でも、コツと間違いは「、」のあとで折れる（1�
   }));
   expect(ends.length).toBeGreaterThan(0);
   expect(new Set(ends)).toEqual(new Set(['、']));
+  // ここで動かす Chrome と WebKit は、印がなくても「、」のあとで折る。iPhone の Safari は折らないので、折ってよい印（幅のない空白）があることも見る
+  const bare = await page.locator('.form-cues li > span, .form-bad li > span').evaluateAll(spans => spans.map(s => s.textContent).filter(t => /、(?!\u200B)./.test(t)));
+  expect(bare).toEqual([]);
 });
 
 test('文の上で2本の指を広げても、画面ごと大きくならない（「もどる」が外へ出ない）', async ({ page, browserName }) => {

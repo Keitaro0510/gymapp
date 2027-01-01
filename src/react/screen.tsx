@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { openOverlay, topStore } from '../navigation.ts';
 import { IconButton } from './buttons.tsx';
-import { useLast, useLayer } from './layers.tsx';
+import { mayClose, useLast, useLayer } from './layers.tsx';
 import { NoticeMark } from './notice.tsx';
 import { useStore } from './store.ts';
 
@@ -48,14 +48,15 @@ export function SubPage({ title, onClose, right, children, open = true, bare = f
 }) {
   const { shown, onComplete } = useLayer(open, onClose);
   const last = useLast({ title, right, children }, shown);
-  const close = () => { if (shown) onClose(); }; // 右へ出ていく途中にもう一度押しても、下の画面まで閉じない
+  const popup = useRef<HTMLDivElement>(null); // 最初の焦点は、画面そのものに置く。「もどる」に置くと、iPhone で丸い枠が付いて見える
   return (
     // 外側を押しても閉じない（全画面なので、押すのは上に出た知らせだけ）
-    <Dialog.Root open={shown} onOpenChange={o => { if (!o) close(); }} onOpenChangeComplete={onComplete} disablePointerDismissal>
+    <Dialog.Root open={shown} onOpenChange={o => { if (!o && shown) onClose(); }} onOpenChangeComplete={onComplete} disablePointerDismissal>
       <Dialog.Portal>
-        <Dialog.Popup className={`page ${bare ? 'bare' : ''} ${className}`}>
+        <Dialog.Popup ref={popup} initialFocus={popup} className={`page ${bare ? 'bare' : ''} ${className}`}>
           <header className="page-head">
-            <IconButton name="back" label="もどる" size={26} onClick={close} />
+            {/* 速く2回押しても、下の画面まで閉じない。shown は、右へ出ていく途中なら false */}
+            <IconButton name="back" label="もどる" size={26} onClick={() => { if (shown && mayClose()) onClose(); }} />
             <Dialog.Title render={<h1 className={bare ? 'sr-only' : ''} />}>{last.title}</Dialog.Title>
             <div className="flex justify-end">{last.right}</div>
           </header>

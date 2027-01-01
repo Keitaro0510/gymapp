@@ -1,7 +1,7 @@
 // 今日の画面: 体・コーチのひとこと・記録のつづき・メニューを組む・部位のシート・週の目標・講評
 import { fitFrame } from '../../src/avatar/callouts.ts';
 import { STILL } from '../../src/avatar/still/data.ts';
-import { test as base, expect, expectTidy, drag, FAKE_USER, goTab, NOW, open, stored } from './app.mjs';
+import { test as base, expect, expectTidy, drag, FAKE_USER, goTab, NOW, open, pressTwice, stored } from './app.mjs';
 
 const MISSING = { code: 'PGRST205', details: null, hint: null, message: "Could not find the table 'public.gym_reviews' in the schema cache" };
 /** 講評の表（gym_reviews）。reviews.rows が null なら、本番と同じで、表がまだない（404）。reviews.asked は聞かれた回数 */
@@ -280,6 +280,27 @@ test.describe('メニューを組む', () => {
     await expect(page.locator('.veil')).toHaveCount(1);
     await expect(page.locator('.menu')).toBeVisible();
     await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('替えるシートの外側を速く2回押しても、下のメニューは閉じない（外した種目がもどらない）', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'メニューを組む' }).click();
+    const swap = () => sheet(page).getByRole('button', { name: /替える・外す/ }).first().click(), names = () => page.locator('.menu-row p:first-child').allTextContents();
+    await swap();
+    await page.getByRole('button', { name: 'メニューから外す' }).click();
+    await expect(page.locator('.menu-swap')).toHaveCount(0);
+    const mine = await names(), outside = [195, 90]; // どちらのシートよりも上で、「外しました」の知らせよりは下
+    for (const slid of [0, 600]) {
+      await swap();
+      await expect(page.locator('.menu-swap')).toBeVisible();
+      await page.waitForTimeout(700); // 出たばかりのシートは、外側を押しても閉じない
+      await pressTwice(page, outside, slid);
+      await expect(page.locator('.menu-swap')).toHaveCount(0);
+      await page.waitForTimeout(700);
+      expect(await names()).toEqual(mine);
+    }
+    await page.mouse.click(...outside); // 1回なら、いつもどおり閉じる
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });

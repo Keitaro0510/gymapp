@@ -7,7 +7,7 @@
   .form-page .page-head button { pointer-events: auto; }
 
   /* ---------- 舞台 ---------- */
-  .form-stage { position: relative; flex: none; display: flex; flex-direction: column; height: 61%; }
+  .form-stage { position: relative; flex: none; display: flex; flex-direction: column; height: 61%; touch-action: pan-y; }
   .form-stage > * { position: relative; }
   /* 体のうしろの光。力を出すときに、少し明るくなる */
   .form-light { position: absolute; inset: 4% 0 0; pointer-events: none; opacity: .65; will-change: opacity; background: radial-gradient(64% 46% at 50% 50%, rgb(58 136 255 / .6), transparent); }

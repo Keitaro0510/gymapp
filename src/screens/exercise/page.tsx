@@ -69,6 +69,7 @@ function HowTo({ info }: { info: ExerciseInfo }) {
       <TextField
         label="動画のリンク" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="done" placeholder="https://www.youtube.com/watch?v=…"
         value={video.value} onChange={video.onChange} onBlur={video.onBlur} error={video.error} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+        onFocus={e => e.currentTarget.scrollIntoView({ block: 'center' })} // iPhone は、字の入る線だけを見える所に入れるので、欄の下と説明が、キーボードに隠れる
         note={video.done ? '保存しました' : '貼っておくと、上の「動画を開く」から、すぐ見られます'}
       />
     </div>

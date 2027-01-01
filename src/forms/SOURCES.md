@@ -120,6 +120,7 @@
 - https://www.unmc.edu/cfhl/_documents/dumbbell_lateral_raise_transcript.txt … 肩を耳に近づけない。肘と手を一緒に上げ、ゆっくり下ろす
 
 ### マシンラテラルレイズ
+- https://gravitus.com/guides/exercises/lateral-raise-machine … 肩の関節の真ん中が、マシンの腕が回る軸と同じ高さになるように座る。低すぎるとパッドが肘のほうへ、高すぎると肩のほうへずれる
 - https://www.uwo.ca/campusrec/orientation/equipment_guides/shoulders.html … 曲げた腕とパッドが合う高さに座る。肘は 90°、肘から先に上へ押す。背骨は自然なまま、足は床にしっかり付ける
 - https://www.mdpi.com/1660-4601/17/17/6015 … サイドレイズの形をくらべた大学の研究。座って、肘を 90° に曲げて前腕を前へ向けた形では、上腕を 90° まで横へ上げる。上げる2秒・下ろす2秒で、上下で短く止める
 

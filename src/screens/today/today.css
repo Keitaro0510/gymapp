@@ -11,6 +11,8 @@
     position: absolute; left: 0; right: 0; top: var(--top);
     height: min(100cqh - var(--top), (100cqh - var(--foot) - 4px - var(--top)) / .7);
   }
+  /* 横向きでは、字のすぐ下に札が来て、引き出し線が札のうしろに入る。線と丸は出さない（数字は残す） */
+  @media (max-height: 500px) { .today-body [data-text] ~ i { display: none; } }
   .today-rings { position: absolute; inset: 0; width: 100%; height: 100%; }
   .today-rings ellipse { fill: none; stroke: #8cc4ff; transform-box: fill-box; transform-origin: center; }
   /* 部位が灯るときに、輪が1つ広がる */

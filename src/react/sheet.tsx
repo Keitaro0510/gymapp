@@ -1,11 +1,7 @@
 // 下から出るシート。下に引くと閉じる（中がスクロールしているときは、一番上まで戻ってから引ける）
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Drawer } from '@base-ui/react/drawer';
-import { useActive, useLast, useLayer } from './layers.tsx';
-
-/** 開いた直後と、上に重ねた画面からもどった直後の、外側を押しても何も起きない時間。
-    体を押した指や、速く2回押したときの2回目は、まだ上がる途中のシートや、もどってきたシートの外側に当たる */
-const GUARD_MS = 400;
+import { mayClose, TWICE_MS, useLast, useLayer } from './layers.tsx';
 
 /**
  * いつも置いておいて、open で開け閉めする（閉じる動きが見えるように。open のときだけ置く、はしない）。
@@ -18,12 +14,12 @@ export function Sheet({ open, onClose, title, children, footer, label, className
 }) {
   const { shown, onComplete } = useLayer(open, onClose);
   const last = useLast({ title, children, footer }, shown);
-  const since = useRef(0), front = useActive();
-  useLayoutEffect(() => { if (shown && front) since.current = performance.now(); }, [shown, front]);
-  const justOpened = (): boolean => performance.now() - since.current < GUARD_MS;
+  const since = useRef(0);
+  useLayoutEffect(() => { if (shown) since.current = performance.now(); }, [shown]);
+  const justOpened = (): boolean => performance.now() - since.current < TWICE_MS; // 体を押した指の2回目は、まだ上がる途中のシートの外側に当たる
   return (
     <Drawer.Root open={shown} onOpenChangeComplete={onComplete} onOpenChange={(o, e) => {
-      if (e.reason === 'outside-press' && justOpened()) e.cancel();
+      if (e.reason === 'outside-press' && (justOpened() || !mayClose())) e.cancel();
       else if (!o) onClose();
     }}>
       <Drawer.VirtualKeyboardProvider>
