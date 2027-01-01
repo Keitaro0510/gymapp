@@ -87,7 +87,7 @@ export const DEFAULT_PARTS: Readonly<Record<string, Parts>> = {
   'バーベルスクワット': P('quads', 'glutes', 'hamstrings'),
   'レッグプレス': P('quads', 'glutes', 'hamstrings'),
   'ブルガリアンスクワット': P('quads', 'glutes', 'hamstrings'),
-  'ルーマニアンデッドリフト': P('hamstrings', 'glutes'),
+  'ルーマニアンデッドリフト': P('hamstrings', 'glutes', 'erector'),
   'レッグエクステンション': P('quads'),
   'レッグカール': P('hamstrings', 'calves'),
   'ヒップスラスト': P('glutes', 'hamstrings'),

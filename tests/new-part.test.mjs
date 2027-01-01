@@ -28,8 +28,8 @@ test('ふり返りの終わりに、どの部位もともる', () => {
   assert.deepEqual(rise?.sort(), MUSCLES.map(m => m.id).sort());
 });
 
-test('デッドリフトは脊柱起立筋、肩のプレスはどれも肩の中部を、補助にふくむ', () => {
-  assert.equal(DEFAULT_PARTS['デッドリフト'].secondary[0], 'erector', 'フォームの題の下に名前が出るのは、2つ目まで');
+test('デッドリフトとルーマニアンは脊柱起立筋、肩のプレスはどれも肩の中部を、補助にふくむ', () => {
+  for (const ex of ['デッドリフト', 'ルーマニアンデッドリフト']) assert.ok(DEFAULT_PARTS[ex].secondary.slice(0, 2).includes('erector'), `${ex}: フォームの題の下に名前が出るのは、2つ目まで`);
   assert.deepEqual(DEFAULT_PARTS['スミスショルダープレス'], DEFAULT_PARTS['ダンベルショルダープレス'], '同じ動き');
   assert.ok(DEFAULT_PARTS['オーバーヘッドプレス'].secondary.includes('delt_side'));
 });

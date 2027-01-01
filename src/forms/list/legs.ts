@@ -27,8 +27,8 @@ export const LEGS: readonly FormSource[] = [
   },
   {
     id: 'romanian-deadlift', label: 'ルーマニアンデッドリフト', aliases: ['ルーマニアンデッド', 'ルーマニアデッドリフト', 'RDL', 'バーベルルーマニアンデッドリフト', 'ルーマニアンデッドリフト（バーベル）'],
-    view: { yaw: 120, pitch: 8, zoom: 1 }, tempo: { out: 2.2, hold: 0.3, back: 1.5, rest: 0.5, work: 'back' },
-    light: { hamstrings: { spot: 'hamBack' }, glutes: { spot: 'gluteMax', sides: [1.2, 1.2] } },
+    view: { yaw: 135, pitch: 18, zoom: 0.92 }, tempo: { out: 2.2, hold: 0.3, back: 1.5, rest: 0.5, work: 'back' },
+    light: { hamstrings: { spot: 'hamBack' }, glutes: { spot: 'gluteMax', sides: [1.2, 1.2] }, erector: { sides: [1.45, 1.45] } },
     cues: ['膝は軽く曲げたまま、変えない', 'お尻を、真後ろへ引いていく', 'バーを、脚に沿わせて下ろす'],
     mistakes: ['背中が丸まる', '膝を曲げて、しゃがんでしまう'],
     load: () => import('../moves/romanian-deadlift.ts'),

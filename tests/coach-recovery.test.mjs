@@ -63,6 +63,8 @@ test('脊柱起立筋だけは、重い種目の補助でも主の部位と同�
   const left = (n, m) => of([ago(25, times(n, 'デッドリフト', 100, 5))], m, NOW, new Map(Object.entries(DEFAULT_PARTS))).hoursLeft;
   assert.deepEqual(['glutes', 'erector', 'hamstrings'].map(m => left(3, m)), [47, 47, 0], '臀部（主）と同じ72時間。ほかの補助は24時間のまま');
   assert.equal(left(2, 'erector'), 23, '2セットなら、ふつうの48時間');
+  const rdl = m => of([ago(25, times(3, 'ルーマニアンデッドリフト', 80, 8))], m, NOW, new Map(Object.entries(DEFAULT_PARTS))).hoursLeft;
+  assert.deepEqual(['hamstrings', 'erector', 'glutes'].map(rdl), [47, 47, 0], 'ルーマニアンも同じ。主はハムストリング');
   const row = new Map([['ベントオーバーロウ', { primary: 'lats', secondary: ['erector'] }]]);
   assert.equal(of([ago(20, times(3, 'ベントオーバーロウ'))], 'erector', NOW, row).hoursLeft, 4, '重い種目でなければ、ほかの補助と同じ24時間');
 });
