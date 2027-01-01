@@ -93,6 +93,15 @@ test('指でめくれる。端では止まり、画面の右を押しても進�
   await expect(page.locator('.cal-grid[data-on]')).toBeVisible();
 });
 
+test('画面の右を速く続けて押すと、押した数だけ進む（二度押しの見張りに止められない）', async ({ page }) => {
+  await openMonth(page);
+  await arrived(page);
+  await page.clock.pauseAt(NOW + 60_000); // 時計を止めて押すので、遅い機械でも、続けて押したことになる
+  for (let i = 0; i < 3; i++) { await page.mouse.click(300, 420); await page.clock.runFor(150); }
+  await page.clock.resume();
+  await expect(scene(page)).toHaveAttribute('aria-label', '伸びた種目');
+});
+
 test('早送りの波形をなぞると、その週の体になる。ページはめくれない', async ({ page }) => {
   await openMonth(page);
   for (let i = 0; i < 5; i++) { await next(page); await expect(dots(page)).toContainText(`6枚のうち${i + 2}枚目`); }

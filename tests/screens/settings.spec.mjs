@@ -80,6 +80,7 @@ test('目的・週の目標・レスト・音・画面を消さない: 選ぶと
   // 自動・いつもの回数に、もどせる
   await page.getByRole('group', { name: 'レストの長さ' }).getByRole('button', { name: '自動' }).click();
   expect(await saved(page, 'gw_rest_sec')).toBe(null);
+  await page.waitForTimeout(450); // 画面が送られて、次に押す所が、いまと同じ位置に来ることがある。0.4秒以内だと、2回押しとして受けない
   await page.getByRole('radio', { name: /筋肉を大きく/ }).click();
   await expect(page.getByRole('switch', { name: 'いつもの回数に合わせる' })).not.toBeChecked();
   await page.getByRole('switch', { name: 'いつもの回数に合わせる' }).click();
