@@ -11,7 +11,7 @@ let failed = 0;
 
 /** WebGL の文脈と、描いた回数を数え、描いた直後の絵を調べられるようにする */
 function watch() {
-  const probe = window.probe = { contexts: [], draws: 0, times: [], look: null };
+  const probe = window.probe = { contexts: [], draws: 0, times: [], look: null, size: 0 };
   const get = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, ...a) {
     const c = get.call(this, kind, ...a);
@@ -22,6 +22,8 @@ function watch() {
     const draw = WebGL2RenderingContext.prototype[name];
     WebGL2RenderingContext.prototype[name] = function (...a) { probe.draws++; return draw.apply(this, a); };
   }
+  const matrix = WebGL2RenderingContext.prototype.uniformMatrix4fv; // 遠近のあるカメラで、体がどれだけ大きく写るか
+  WebGL2RenderingContext.prototype.uniformMatrix4fv = function (at, flip, m, ...a) { if (m[11] === -1) probe.size = m[5]; return matrix.call(this, at, flip, m, ...a); };
   const raf = window.requestAnimationFrame.bind(window), one = new Uint8Array(4);
   window.requestAnimationFrame = fn => raf(now => {
     const before = probe.draws, start = performance.now();
@@ -106,6 +108,35 @@ check('止めると描くのも止まり、止めたまま回せる・寄れる�
   assert.notEqual(await at(), u);
 });
 
+check('2本の指: 下の指が操作の帯に乗っていても広がり、棒は動かない。いちばん広げてから何度ずらしても、大きさは変わらない', async ({ page, at, button }) => {
+  await page.waitForTimeout(1500);
+  await button('止める').click(); await page.waitForTimeout(900);
+  const u = await at(), size = () => page.evaluate(() => window.probe.size), base = await size(), rail = await page.locator('.form-rail').boundingBox(), low = rail.y + rail.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) });
+  await touch('touchStart', [190, low - 110]); await touch('touchStart', [190, low - 110], [210, low]); // 下の指は、棒の上
+  for (let d = 0; d <= 100; d += 10) await touch('touchMove', [190, low - 110 - d], [210, low]);
+  await touch('touchEnd'); await page.waitForTimeout(500);
+  const wide = await size() / base;
+  assert.ok(wide > 1.6, `広がる: ${wide.toFixed(2)}倍`);
+  assert.equal(await at(), u, '棒は動かない'); assert.equal(await button('動かす').count(), 1, '止まったまま');
+  await page.touchscreen.tap(rail.x + rail.width - 10, rail.y + 40); await page.waitForTimeout(300);
+  assert.equal(await at(), 1, '指を離したあとは、棒に触れる');
+
+  await touch('touchStart', [150, 280], [240, 280]);
+  for (let d = 0; d <= 100; d += 10) await touch('touchMove', [150 - d, 280], [240 + d, 280]);
+  await touch('touchEnd'); await page.waitForTimeout(500);
+  const most = await size() / base;
+  for (let i = 0; i < 3; i++) {
+    await touch('touchStart', [130, 280], [230, 280]);
+    for (const k of [1, -1]) for (let d = 0; d <= 60; d += 6) await touch('touchMove', [130 + d * k, 280], [230 + d * k, 280]);
+    await touch('touchEnd'); await page.waitForTimeout(200);
+  }
+  const then = await size() / base;
+  assert.ok(Math.abs(then / most - 1) < 0.005, `ずらしても同じ大きさ: ${most.toFixed(3)}倍 → ${then.toFixed(3)}倍`);
+  return `下の指が帯の上で ${wide.toFixed(2)}倍。いちばん広げて ${most.toFixed(2)}倍、ずらしたあと ${then.toFixed(2)}倍`;
+});
+
 check('1回の長さは、動きで決めたとおり。「ゆっくり」は半分の速さ', async ({ page, button }) => {
   /** 1回くり返す時間（秒） */
   const lap = () => page.evaluate(() => new Promise(done => {
@@ -139,7 +170,7 @@ check('フォームの下に隠れた今日の画面の体は、描かない。�
   const today = () => page.evaluate(() => window.probe.contexts.length); // 今日の体の 3D ができるまで待つ
   await page.waitForFunction(() => window.probe.draws > 0, null, { timeout: 20000 }); await page.waitForTimeout(800);
   assert.equal(await today(), 1); assert.ok(await draws(300) > 0, '今日の体は動いている');
-  await open(); await live(); await button('止める').click(); await page.waitForTimeout(900);
+  await open(); await live(); await button('止める').click(); await page.waitForTimeout(1500); // 回り込みが終わるまで
   assert.equal(await draws(500), 0, 'フォームを止めると、何も描かれない');
   await page.evaluate(() => window.demo.closeOverlay()); await page.waitForTimeout(700);
   assert.ok(await draws(400) > 0, '閉じると、今日の体がまた動く');

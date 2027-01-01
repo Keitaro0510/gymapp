@@ -176,6 +176,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   const fingers = new Map<number, Point>();
   let last = 0;
   let parted = -Infinity;                   // 2本の指の、片方を離した時刻
+  let wish = 1;                             // 2本の指の間から決まる大きさ。上限を超えた分も覚えておく（いちばん広げてずらす間に、指の間のわずかな伸び縮みで、少しずつ小さくならないように）
   let home: FormCamera | null = null;       // 初めの見え方（最後に setCamera で決めた所）
   let press = { x: 0, y: 0, at: 0, still: false }, tapped = { x: 0, y: 0, at: -Infinity }; // いま押している指と、前に押して離した所
   /** 2本の指の間と、その真ん中（画面の真ん中から。縦の長さを 1 とする） */
@@ -183,11 +184,15 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
     const [a, b] = [...fingers.values()] as [Point, Point], r = stage.canvas.getBoundingClientRect();
     return { gap: Math.hypot(a.x - b.x, a.y - b.y), x: ((a.x + b.x) / 2 - r.left - r.width / 2) / r.height, y: ((a.y + b.y) / 2 - r.top - r.height / 2) / r.height };
   };
+  /** 体に触れている間は、操作の帯に指を渡さない（form-page.css）。下の指が帯に乗っても、2本の指で広げられる */
+  const hold = () => { container.toggleAttribute('data-held', fingers.size > 0); };
   const down = (e: PointerEvent) => {
+    if (e.isPrimary) fingers.clear(); // 1本めの指。離れたことが届かなかった、前の指が残っていれば忘れる
     if (fingers.size > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); spin = 0; last = e.timeStamp;
     press = { x: e.clientX, y: e.clientY, at: e.timeStamp, still: fingers.size === 1 };
-    if (fingers.size === 2) { zoom = zoomNow; pan.copy(panNow); }
+    if (fingers.size === 2) { wish = zoom = zoomNow; pan.copy(panNow); }
+    hold();
     try { stage.canvas.setPointerCapture(e.pointerId); } catch { /* 指がもう離れている */ }
   };
   const move = (e: PointerEvent) => {
@@ -198,7 +203,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
     if (Math.hypot(f.x - press.x, f.y - press.y) > TAP.still) press.still = false;
     if (before) {
       const after = pair(), was = zoom;
-      if (before.gap > 0 && after.gap > 0) zoom = zoomNow = clamp((zoom * before.gap) / after.gap, ...ZOOM);
+      if (before.gap > 0 && after.gap > 0) { wish *= before.gap / after.gap; zoom = zoomNow = clamp(wish, ...ZOOM); }
       pan.set(after.x - ((before.x - pan.x) * was) / zoom, after.y - ((before.y - pan.y) * was) / zoom); // 指の真ん中にあった所が、いまの指の真ん中に来る
       keepIn(); panNow.copy(pan);
     } else if (e.timeStamp - parted > 120) { // 2本の指を離すときの、残った指のずれでは回さない
@@ -210,6 +215,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   };
   const up = (e: PointerEvent) => {
     if (!fingers.delete(e.pointerId)) return;
+    hold();
     if (fingers.size) { parted = e.timeStamp; if (Math.abs(1 / zoom - 1) < 0.08) zoom = 1; } // だいたい元の大きさなら、ぴったり元へ
     // 2回続けて押したら、初めの見え方へ。なぞった・長く押した・2本の指で触ったものは、数えない
     const tap = e.type === 'pointerup' && press.still && e.timeStamp - press.at < TAP.long;
@@ -239,7 +245,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
     onFrame(fn) { tick = fn; stage.invalidate(); },
     resize: () => stage.resize(), pause: () => stage.pause(), resume: () => stage.resume(),
     dispose() {
-      tick = null;
+      tick = null; fingers.clear(); hold();
       canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up);
       stage.dispose();
