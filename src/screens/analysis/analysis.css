@@ -104,10 +104,15 @@
   .an-value small { font-size: 13px; letter-spacing: 0; color: var(--color-ice); }
   /* 上の目盛り（少なめ・維持・目安・多め）。目安の帯は、全部の行の後ろを光の柱がつらぬく */
   .an-zone { position: absolute; inset: 0 var(--value) 0 var(--name); font: 13px/20px var(--font-num); color: var(--color-ice); transition: opacity .3s; pointer-events: none; }
-  .an-zone::before { content: ""; position: absolute; top: 0; bottom: 4px; left: calc(var(--from) * 100%); width: calc((var(--to) - var(--from)) * 100%); border-radius: 10px; background: linear-gradient(90deg, rgb(150 200 255 / .22), rgb(150 200 255 / .1)); }
+  .an-zone::before {
+    content: ""; position: absolute; top: 0; bottom: 4px; left: calc(var(--from) * 100%); width: calc((var(--to) - var(--from)) * 100%); border-radius: 10px; background: linear-gradient(90deg, rgb(150 200 255 / .22), rgb(150 200 255 / .1));
+    /* 目安のない行（脊柱起立筋）には、光の柱をかけない。見出しも行も、高さは 46px */
+    --y: calc((var(--free) + 1) * 46px); mask: linear-gradient(#000 calc(var(--y) - 3px), transparent calc(var(--y) + 3px) calc(var(--y) + 43px), #000 calc(var(--y) + 49px));
+  }
   .an-zone span, .an-zone em { position: absolute; top: 3px; transform: translateX(-50%); font-style: normal; white-space: nowrap; }
   .an-zone span[data-band="low"] { margin-left: -6px; }
   .an-zone span[data-band="range"] { font-weight: 600; color: var(--color-snow); }
+  .an-zone span[data-band="free"] { top: calc((var(--free) + 1) * 46px + 13px); color: var(--color-mist); }
   .an-zone em { top: 22px; font-size: 13px; }
   .an-muscles[data-share] .an-zone { opacity: 0; }
   .an-muscles ul { position: relative; padding-top: 46px; transition: transform .5s var(--ease-out); }

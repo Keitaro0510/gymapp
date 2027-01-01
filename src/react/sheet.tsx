@@ -1,7 +1,10 @@
 // 下から出るシート。下に引くと閉じる（中がスクロールしているときは、一番上まで戻ってから引ける）
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { useLast, useLayer } from './layers.tsx';
+
+/** 開いた直後の、外側を押しても何も起きない時間。体を押した指や、速く2回押したときの2回目は、まだ上がる途中のシートの外側に当たる */
+const GUARD_MS = 400;
 
 /**
  * いつも置いておいて、open で開け閉めする（閉じる動きが見えるように。open のときだけ置く、はしない）。
@@ -14,12 +17,20 @@ export function Sheet({ open, onClose, title, children, footer, label, className
 }) {
   const { shown, onComplete } = useLayer(open, onClose);
   const last = useLast({ title, children, footer }, shown);
+  const since = useRef(0);
+  useLayoutEffect(() => { if (shown) since.current = performance.now(); }, [shown]);
+  const justOpened = (): boolean => performance.now() - since.current < GUARD_MS;
   return (
-    <Drawer.Root open={shown} onOpenChange={o => { if (!o) onClose(); }} onOpenChangeComplete={onComplete}>
+    <Drawer.Root open={shown} onOpenChangeComplete={onComplete} onOpenChange={(o, e) => {
+      if (e.reason === 'outside-press' && justOpened()) e.cancel();
+      else if (!o) onClose();
+    }}>
       <Drawer.VirtualKeyboardProvider>
         <Drawer.Portal>
-          <Drawer.Backdrop className="veil" />
-          <Drawer.Viewport className="sheet-view">
+          {/* forceRender: 押した先の画面やシートの上に重ねて開いたときも、後ろを暗くする */}
+          <Drawer.Backdrop className="veil" forceRender />
+          {/* mousedown を止めないと、フォーカスがシートの外へ出る */}
+          <Drawer.Viewport className="sheet-view" onMouseDown={e => { if (e.target === e.currentTarget && justOpened()) e.preventDefault(); }}>
             <Drawer.Popup className={`sheet ${className}`} aria-label={last.title == null ? label : undefined}>
               {last.title != null && <Drawer.Title className="sheet-title">{last.title}</Drawer.Title>}
               <Drawer.Content className="sheet-body">{last.children}</Drawer.Content>

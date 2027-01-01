@@ -7,7 +7,8 @@ import type { Levels } from '../coach/types.ts';
 import { NO_WAVE, REGIONS, createBody, loadParts } from './body.ts';
 import type { Body, Palette } from './body.ts';
 import { FRAME } from './frame.ts';
-import { spineAt } from './spine.ts';
+import { opensSpine, spineAt } from './spine.ts';
+import type { Shine } from './spine.ts';
 import { createStage } from './stage.ts';
 import type { Stage } from './stage.ts';
 
@@ -170,7 +171,7 @@ function createTurning(container: HTMLElement, options: AvatarOptions, body: Bod
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 
-  const ray = new Raycaster(), point = new Vector2();
+  const ray = new Raycaster(), point = new Vector2(), away = new Vector3(), SPINE = REGIONS.indexOf('erector');
   function pick(clientX: number, clientY: number): void {
     const r = canvas.getBoundingClientRect();
     point.set(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2);
@@ -178,13 +179,18 @@ function createTurning(container: HTMLElement, options: AvatarOptions, body: Bod
     ray.setFromCamera(point, stage.camera);
     const hit = ray.intersectObjects([...body.pickable], false)[0];
     if (!hit?.face) return;
-    // 脊柱起立筋は、体のデータに番号がないので、場所で決める（spine.ts）。左右の2本の間の溝は、指より細いので、そこも入れる
-    const at = body.object.worldToLocal(hit.point);
-    if (spineAt(Math.max(Math.abs(at.x), 0.02), at.y, at.z) > 0.5) { options.onPick('erector'); return; }
     const g = (hit.object as Mesh).geometry as BufferGeometry, reg = g.getAttribute('_reg'), wgt = g.getAttribute('_wgt'), i = hit.face.a;
     // すぐ隣が光る部位なら、そこに寄せる（指先は太い）
-    const near = wgt.getX(i) > 0.12 ? reg.getX(i) : wgt.getY(i) > 0.12 ? reg.getY(i) : -1;
-    options.onPick(REGIONS[Math.round(near)] ?? null);
+    const second = wgt.getX(i) <= 0.12, weight = second ? wgt.getY(i) : wgt.getX(i), own = weight > 0.12 ? Math.round(second ? reg.getY(i) : reg.getX(i)) : -1;
+    // 脊柱起立筋は、体のデータに番号がないので、場所と、いまの見え方で決める（spine.ts）。明るさは body.ts の光と同じ式で、部位の真ん中ほど明るい
+    const at = body.object.worldToLocal(hit.point), { uLevel, uRecovery, uCenter, uSigma, uAim } = body.uniforms;
+    const shine = (region: number, part: number): Shine => {
+      const center = uCenter.value[region], size = uSigma.value[region], aim = uAim.value[region];
+      if (!center || !size || !aim) return { bright: 0, level: 0 };
+      away.set(-Math.abs(at.x), at.y, at.z).sub(center).divide(size);
+      return { bright: part * (aim.z + aim.w * Math.exp(-0.62 * away.lengthSq())), level: uLevel.value[region] ?? 0 };
+    };
+    options.onPick(opensSpine(at, shine(own, weight), shine(SPINE, 1), uRecovery.value > 0.5) ? 'erector' : REGIONS[own] ?? null);
   }
 
   const p = new Vector3(), n = new Vector3(), up3 = new Vector3(0, 1, 0);

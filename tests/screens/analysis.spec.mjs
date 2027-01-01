@@ -194,6 +194,10 @@ test('部位: 15部位が決まった順に並び、セット数と割合を替�
   const before = await names();
   expect(before).toHaveLength(15);
   await expect(scene.locator('.an-lead')).toContainText('（8日前）');
+  // 「目安なし」は、目安のない脊柱起立筋の行に重なる
+  const free = await scene.locator('.an-zone [data-band="free"]').boundingBox(), row = await scene.locator('.an-muscles li').filter({ hasText: '脊柱起立筋' }).boundingBox();
+  expect(free.y).toBeGreaterThan(row.y);
+  expect(free.y + free.height).toBeLessThan(row.y + row.height);
   await scene.getByRole('radio', { name: '今月の割合' }).click();
   await expect(scene.locator('.an-groups li')).toHaveText([/^押す\d+%$/, /^引く\d+%$/, /^脚\d+%$/, /^体幹\d+%$/]);
   expect(await names()).toEqual(before);

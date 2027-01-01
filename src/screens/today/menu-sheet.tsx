@@ -12,13 +12,13 @@ import { settingsStore } from '../../settings.ts';
 import { MINUTES, menuSource, saveMinutes, savedMinutes } from './menu-input.ts';
 import './today.css';
 
-/** 重さ・回数・セット。初めての種目は重さが決まっていない（0 は自重とは限らない） */
+/** 重さ・回数・セット。初めての種目は重さが決まっていない（0 は自重とは限らない）。幅に入らないときは、「×」の前で折り返す */
 export function Amount({ item: { kg, reps, sets, change } }: { item: MenuItem }) {
   return (
     <p className="menu-amount num">
-      {change !== 'first' && (kg > 0 ? <>{kg}<small>kg</small></> : <small className="text-15">自重</small>)}
-      {change !== 'first' && <i>×</i>}{reps}<small>回</small><i>×</i>{sets}<small>セット</small>
-      {change === 'up' && <span className="menu-up"><Icon name="up" size={18} /></span>}
+      {change !== 'first' && <span>{kg > 0 ? <>{kg}<small>kg</small></> : <small className="text-15">自重</small>}</span>}
+      <span>{change !== 'first' && <i>×</i>}{reps}<small>回</small></span>
+      <span><i>×</i>{sets}<small>セット</small>{change === 'up' && <b className="menu-up"><Icon name="up" size={18} /></b>}</span>
     </p>
   );
 }
@@ -39,7 +39,7 @@ function MenuRow({ item, onSwap }: { item: MenuItem; onSwap(): void }) {
   );
 }
 
-export function MenuSheet({ part, onClose }: { part?: MenuTarget; onClose(): void }) {
+export function MenuSheet({ part, lead, onClose }: { part?: MenuTarget; lead?: string; onClose(): void }) {
   const { workouts, partsByName, exerciseInfos } = useAppState(), settings = useStore(settingsStore);
   const [now] = useState(() => new Date());
   const [target, setTarget] = useState<MenuTarget>(part ?? 'auto');
@@ -51,7 +51,8 @@ export function MenuSheet({ part, onClose }: { part?: MenuTarget; onClose(): voi
   const [swapping, setSwapping] = useState<string | null>(null);
 
   const source = useMemo(() => menuSource({ workouts, partsByName, exerciseInfos }, settings, now), [workouts, partsByName, exerciseInfos, settings, now]);
-  const menu = useMemo(() => buildMenu({ ...source, target, minutes, exclude: excluded }), [source, target, minutes, excluded]);
+  // 必ず入れる種目は、時間を変えても残す。別の部位を選んだら入れない（はじめの部位にもどせば、また入る）
+  const menu = useMemo(() => buildMenu({ ...source, target, minutes, exclude: excluded, with: target === part ? lead : undefined }), [source, target, minutes, excluded, part, lead]);
   const statuses = useMemo(() => partStatuses(workouts, partsByName, muscleRecovery(workouts, partsByName, now), now), [workouts, partsByName, now]);
   const key = JSON.stringify([target, minutes, excluded]);
   const items = edit?.key === key ? edit.items : menu?.items ?? [];

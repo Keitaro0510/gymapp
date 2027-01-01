@@ -19,7 +19,8 @@ export type Overlay =
   | { kind: 'exercise'; id: string }
   /** ふり返り。start は、その月・年の最初の日（YYYY-MM-DD） */
   | { kind: 'recap'; period: 'month' | 'year'; start: string }
-  | { kind: 'menu'; part?: MenuTarget }
+  /** with は、必ず入れる種目 */
+  | { kind: 'menu'; part?: MenuTarget; with?: string }
   | { kind: 'muscle'; muscle: Muscle }
   /** 種目のフォーム（3D の体が動いて見せる。全画面） */
   | { kind: 'form'; ex: string };

@@ -56,7 +56,7 @@ function HowTo({ info }: { info: ExerciseInfo }) {
   });
   const left = NOTES_MAX - notes.value.length;
   return <>
-    <div className="mt-5 flex gap-2">
+    <div className="mt-5 flex flex-wrap gap-2">
       {isSafeLink(info.videoUrl) && <OutLink href={info.videoUrl} icon="play">動画を開く</OutLink>}
       <OutLink href={youtubeSearchUrl(info.name)} icon="search">YouTube で検索</OutLink>
     </div>
