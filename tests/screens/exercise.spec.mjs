@@ -224,6 +224,20 @@ test('部位: 体か札で選ぶ。主と同じ部位は補助に選べない。
   await expect.poll(() => onServer(server, 'ケトルベルスイング').primary_muscle).toBe(null);
 });
 
+test('部位: 後ろの体の背骨の両わきは、腰なら脊柱起立筋、その上は、光っているほうが選ばれる', async ({ page }) => {
+  await open(page);
+  await openExercise(page, 'ケトルベルスイング');
+  await page.getByRole('button', { name: '部位を選ぶ' }).click();
+  await expectTidy(page);
+  const sheet = page.locator('.sheet'), body = await sheet.getByRole('img').nth(1).boundingBox();
+  const on = name => expect(sheet.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const tap = y => page.touchscreen.tap(body.x + body.width * 286 / 600, body.y + body.height * y / 1380), WAIST = 540, UPPER = 410;
+  await tap(UPPER); await on('僧帽筋・菱形筋');
+  await tap(WAIST); await on('脊柱起立筋');
+  await tap(UPPER); // いまは脊柱起立筋の帯が光っているので、それを押したことになり、外れる
+  await expect(sheet.locator('[aria-pressed="true"]')).toHaveCount(0);
+});
+
 test('メモ: 欄を離れる・画面を閉じる・アプリが裏に回る、のどれでも保存される', async ({ page, server }) => {
   await open(page);
   await openExercise(page, 'ダンベルフライ');

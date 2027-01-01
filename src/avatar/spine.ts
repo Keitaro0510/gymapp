@@ -49,7 +49,7 @@ export function spineAt(x: number, y: number, z: number): number {
 /** 光っていないとき、押したら脊柱起立筋にする範囲: 僧帽筋の下の先（細くとがる手前）から仙骨までの高さと、背骨からの距離 */
 const WAIST = { top: 1.08, bottom: 0.83, half: 0.08 } as const;
 /** これより弱い光や、回復の色のこれより小さい差は、目ではほとんど分からない（body.ts の heatAmount） */
-const SEEN = 0.3;
+export const SEEN = 0.3;
 /** 押した所での、部位の見え方。bright = 濃さ 1 のときの明るさ（その部位でない所は 0）、level = いまの濃さ */
 export interface Shine { bright: number; level: number }
 
