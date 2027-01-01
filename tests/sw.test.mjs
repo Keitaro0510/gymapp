@@ -37,7 +37,7 @@ const SITE = {
   'sw.js': sw, 'index.html': HTML, 'manifest.json': '{}', 'icon-192.png': 'icon',
   'assets/index-abc.js': 'app', 'assets/index-abc.css': 'body{}', 'assets/index-abc.js.map': '{}',
   'assets/forms-abc.js': 'forms', // 小さなかたまりは、今までどおり先読みする
-  'assets/avatar3d-abc.js': 'three', 'assets/body-abc.glb': 'glb', 'assets/still-front-abc.webp': 'webp',
+  'assets/avatar3d-abc.js': 'three', 'assets/body-abc.glb': 'glb', 'assets/form-body-abc.glb': 'form glb', 'assets/still-front-abc.webp': 'webp',
   'old/index.html': OLD_HTML, 'old/assets/index-old.js': 'old app',
 };
 
@@ -68,7 +68,7 @@ test('ビルドしたファイルを先読みし、同じ中身なら同じ版�
 
 test('3D の体・静止画の体は先読みせず、別の一覧（HEAVY）に入れる', async t => {
   const { assets, heavy } = await publish(t);
-  assert.deepEqual(heavy, ['./assets/avatar3d-abc.js', './assets/body-abc.glb', './assets/still-front-abc.webp']);
+  assert.deepEqual(heavy, ['./assets/avatar3d-abc.js', './assets/body-abc.glb', './assets/form-body-abc.glb', './assets/still-front-abc.webp']);
   for (const url of heavy) assert.ok(!assets.includes(url), `${url} を先読みしています`);
 });
 

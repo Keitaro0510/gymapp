@@ -2,6 +2,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Meter, ShareBar } from '../../charts/index.ts';
 import type { PartsByName, VolumeBand } from '../../coach/types.ts';
+import { hasTarget } from '../../coach/weekly-sets.ts';
 import { openOverlay } from '../../navigation.ts';
 import { formatNumber, GhostButton, Icon, Seg } from '../../react/index.ts';
 import { formatDaysAgo } from '../../stats.ts';
@@ -44,7 +45,7 @@ export function Muscles({ workouts, partsByName, now }: { workouts: Workout[]; p
       <Seg className="mt-2" wide value={view} options={VIEWS} label="見るもの" onChange={setView} />
       {share ? <Groups share={share} word={view === 'week' ? '今週' : '今月'} /> : <Rest rows={rows} />}
       <Rows rows={rows} share={share} />
-      <p className="an-foot">「◯日前」は、主に使う部位だけで数えています。{share ? '割合' : 'セット数'}は、補助の部位も半分で数えています</p>
+      <p className="an-foot">「◯日前」は、主に使う部位だけで数えています。{share ? '割合' : 'セット数'}は、補助の部位も半分で数えています{!share && '。脊柱起立筋には、セット数の決まった目安がありません'}</p>
       {unset.length > 0 && (
         <button type="button" className="an-unset" onClick={() => openOverlay({ kind: 'exercises' })}>
           <span>部位が未設定の種目は、数えていません<small>{unset.join('・')}</small></span><Icon name="next" size={20} />
@@ -84,11 +85,13 @@ function Groups({ share, word }: { share: Share; word: string }) {
 function Rows({ rows, share }: { rows: MuscleRow[]; share: Share | null }) {
   // 割合は、いちばん大きい部位をいっぱいにして、部位どうしをくらべる
   const full = Math.max(FULL, ...rows.map(r => r.sets)), top = share ? Math.max(...share.muscles.values(), 0) || 1 : full;
+  const free = rows.findIndex(r => !hasTarget(r.muscle)); // 目安のない行
   return (
-    <div className="an-muscles" data-share={share ? true : undefined} style={{ '--from': EDGES[1] / full, '--to': EDGES[2] / full } as CSSProperties}>
+    <div className="an-muscles" data-share={share ? true : undefined} style={{ '--from': EDGES[1] / full, '--to': EDGES[2] / full, '--free': free } as CSSProperties}>
       <div className="an-zone" aria-hidden="true">
         {(['low', 'maintain', 'range', 'high'] as const).map((b, i) => <span key={b} data-band={b} style={{ left: `${((EDGES[i - 1] ?? 0) + (EDGES[i] ?? full)) / 2 / full * 100}%` }}>{BAND[b]}</span>)}
         {EDGES.map(n => <em key={n} style={{ left: `${n / full * 100}%` }}>{n}</em>)}
+        {(rows[free]?.sets ?? 0) < EDGES[1] && <span data-band="free" style={{ left: `${(EDGES[1] + EDGES[2]) / 2 / full * 100}%` }}>目安なし</span>}
       </div>
       <ul>
         {rows.map((r, i) => {
@@ -96,7 +99,7 @@ function Rows({ rows, share }: { rows: MuscleRow[]; share: Share | null }) {
           return (
             <li key={r.muscle}>
               <span className="an-muscle"><b>{r.label}</b><small data-long={(r.days !== null && r.days >= LONG) || undefined}>{lastText(r)}</small></span>
-              <Meter part={v / top} level={share ? 3 : LEVEL[r.band]} delay={i * 24} />
+              <Meter part={v / top} level={share || !hasTarget(r.muscle) ? 3 : LEVEL[r.band]} delay={i * 24} />
               <span className="an-value num">{share ? Math.round(v * 100) : setsText(v)}{share && <small>%</small>}</span>
             </li>
           );

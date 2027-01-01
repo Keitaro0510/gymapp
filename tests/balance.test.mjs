@@ -41,9 +41,9 @@ test('期間の負荷: 未設定の種目は数えず知らせる。記録がな
   assert.equal(muscleLoadRange(ws, parts, new Date(2026, 10, 10), new Date(2026, 10, 12)).hasWorkout, false);
 });
 
-test('まとまり（押す・引く・脚・体幹）は、14 の部位を重複なく全部ふくむ', () => {
+test('まとまり（押す・引く・脚・体幹）は、15 の部位を重複なく全部ふくむ', () => {
   const all = MUSCLE_GROUPS.flatMap(g => g.muscles);
-  assert.equal(all.length, 14);
+  assert.equal(all.length, MUSCLES.length);
   assert.deepEqual([...new Set(all)].sort(), MUSCLES.map(m => m.id).sort());
   assert.deepEqual(MUSCLE_GROUPS.map(g => g.label), ['押す', '引く', '脚', '体幹']);
   assert.equal(MUSCLE_GROUPS.find(g => g.muscles.includes('delt_side')).id, 'push', '肩の中部（サイドレイズ）は押す');

@@ -67,7 +67,7 @@ test('日付は端末の日で数える（日付をまたぐ直前・直後）',
   assert.equal(load.raw.get('chest'), 100);
 });
 
-test('人体図: 前面と背面があり、14 の部位がどちらかに出る。濃さが色に出る', () => {
+test('人体図: 前面と背面があり、15 の部位がどちらかに出る。濃さが色に出る', () => {
   const t = m => (m === 'chest' ? 1 : m === 'triceps' ? 0.5 : 0);
   const front = bodySvg('front', t), back = bodySvg('back', t);
   assert.match(front, /aria-label="人体図（前面）"/);

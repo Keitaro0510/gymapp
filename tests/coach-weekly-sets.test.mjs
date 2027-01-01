@@ -1,13 +1,13 @@
 // 部位ごとの週のセット数（src/coach/weekly-sets.ts）のテスト
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BAND_LABEL, weeklySets } from '../src/coach/weekly-sets.ts';
-import { MUSCLES } from '../src/muscles.ts';
+import { BAND_LABEL, hasTarget, weeklySets } from '../src/coach/weekly-sets.ts';
+import { DEFAULT_PARTS, MUSCLES } from '../src/muscles.ts';
 import { NOW, ODD_PARTS, PARTS, badValue, daysAgo, oddLog, sampleLog, set, shuffled, times } from './sample-log.mjs';
 
 const of = (workouts, muscle, days, now = NOW) => weeklySets(workouts, PARTS, now, days).find(m => m.muscle === muscle);
 
-test('主の部位は1、補助は0.5で数える。14部位が一覧の順に全部入る', () => {
+test('主の部位は1、補助は0.5で数える。15部位が一覧の順に全部入る', () => {
   const r = weeklySets([daysAgo(1, times(4, 'ベンチプレス'))], PARTS, NOW);
   assert.deepEqual(r.map(m => m.muscle), MUSCLES.map(m => m.id));
   const n = Object.fromEntries(r.map(m => [m.muscle, m.sets]));
@@ -29,6 +29,11 @@ test('帯: 4未満は少なめ、10未満は維持〜ゆっくり、20以下は�
   const sub = n => of([daysAgo(1, times(n, 'ベンチプレス'))], 'triceps').band;
   assert.deepEqual([7, 8, 19, 20, 40, 41].map(sub), ['low', 'maintain', 'maintain', 'range', 'range', 'high']);
   assert.deepEqual(BAND_LABEL, { low: '少なめ', maintain: '維持〜ゆっくり', range: '目安の範囲', high: '多め' });
+});
+
+test('脊柱起立筋には、週のセット数の目安を出さない（セット数は数える）', () => {
+  assert.deepEqual(MUSCLES.filter(m => !hasTarget(m.id)).map(m => m.id), ['erector']);
+  assert.equal(weeklySets([daysAgo(1, times(3, 'デッドリフト'))], new Map(Object.entries(DEFAULT_PARTS)), NOW).find(m => m.muscle === 'erector').sets, 1.5);
 });
 
 test('days=28 なら、4週の平均（1週あたり）', () => {

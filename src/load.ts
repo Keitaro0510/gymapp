@@ -61,7 +61,7 @@ export const MUSCLE_GROUPS: readonly { id: 'push' | 'pull' | 'legs' | 'core'; la
   { id: 'push', label: '押す', muscles: ['chest', 'delt_front', 'delt_side', 'triceps'] },
   { id: 'pull', label: '引く', muscles: ['lats', 'upper_back', 'delt_rear', 'biceps', 'forearm'] },
   { id: 'legs', label: '脚', muscles: ['quads', 'hamstrings', 'glutes', 'calves'] },
-  { id: 'core', label: '体幹', muscles: ['abs'] },
+  { id: 'core', label: '体幹', muscles: ['abs', 'erector'] },
 ];
 
 /** 全体の負荷のうち、各まとまりが占める割合（0〜1。負荷がなければ全部 0） */

@@ -10,6 +10,7 @@ import { COVER, StillBody, describeLevels, useReducedMotion } from './avatar-sti
 import type { Flash } from './avatar-still.tsx';
 import { Callouts, stillTip } from './callouts.tsx';
 import type { AvatarLabel, CalloutsHandle, Tip } from './callouts.tsx';
+import { loadThree } from './three.ts';
 
 export type { Flash, Palette, Side } from './avatar-still.tsx';
 export type { AvatarLabel } from './callouts.tsx';
@@ -26,6 +27,8 @@ export interface AvatarViewProps {
   flash?: Flash | null;
   /** 引き出し線と数字。3つまで。この向きから見えない部位の分は出さない。大事な順に並べる */
   labels?: readonly AvatarLabel[];
+  /** すっかり隠れている間は true（描くのを止める） */
+  covered?: boolean;
   className?: string;
 }
 
@@ -56,7 +59,7 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
   const stage = useRef<HTMLDivElement>(null), avatar = useRef<Avatar | null>(null), callouts = useRef<CalloutsHandle>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [live, setLive] = useState(false);     // 3D を見せている
-  const [again, setAgain] = useState(false);   // 途中で失われて、作り直している（1回だけ）
+  const [again, setAgain] = useState(0);       // 途中で失われて、作り直した回数
   const [settled, setSettled] = useState<Side | null>(p.side); // 止まっている向き。回っている間は null
   const flashUntil = useRef(0);
 
@@ -73,17 +76,17 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
   useEffect(() => {
     const box = stage.current;
     if (!box) return;
-    let gone = false, drawn = false, shown = false, made: Avatar | null = null, timer = 0;
-    const visible = watch(box, on => { if (on) made?.resume(); else made?.pause(); });
+    let gone = false, drawn = false, shownAt = 0, made: Avatar | null = null, timer = 0;
+    const visible = watch(box, on => { if (on && !now.current.covered) made?.resume(); else made?.pause(); });
     const end = () => {
       gone = true; clearTimeout(timer); visible.stop();
       made?.dispose(); avatar.current = null;
       setLive(false); setSettled(now.current.side);
     };
     const head = (s: Side) => { if (!gone && s !== asked.current) { asked.current = s; now.current.onSide(s); } };
-    const show = () => { if (gone) return; shown = true; setLive(true); setSettled(now.current.side); };
+    const show = () => { if (gone) return; shownAt = performance.now(); setLive(true); setSettled(now.current.side); };
     const start = async () => {
-      const load = import('./avatar.ts');
+      const load = loadThree().then(() => import('./avatar.ts'));
       load.catch(() => { /* 下の await で受ける */ });
       await Promise.all([visible.seen, wait(again ? RETRY_AFTER : START_AFTER)]);
       const { createAvatar } = await load;
@@ -94,7 +97,8 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
         onTurnStart: () => { if (drawn) setSettled(null); },
         onHead: head,
         onSettle: s => { head(s); if (drawn) setSettled(s); },
-        onLost: () => { if (gone) return; end(); if (shown && !again) setAgain(true); },
+        // iPhone は、裏にいる間に 3D を片付けることがある。何度でも作り直すが、作り直してすぐにまた失われたら、静止画のままにする
+        onLost: () => { if (gone) return; end(); if (shownAt && (!again || performance.now() - shownAt > 5000)) setAgain(again + 1); },
         onMove: () => {
           // 最初の1枚が描けたら、入れ替える（静止画が光っている間は、終わるまで待つ）
           if (!drawn) { drawn = true; timer = window.setTimeout(show, Math.max(0, flashUntil.current - performance.now())); }
@@ -105,7 +109,7 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
       made = avatar.current = body;
       const { side, levels, palette, selected } = now.current;
       body.turnTo(side, true); body.setLevels(levels, palette, true); body.select(selected ?? null);
-      if (document.visibilityState === 'hidden') body.pause();
+      if (document.visibilityState === 'hidden' || now.current.covered) body.pause();
     };
     start().catch((e: unknown) => { console.warn('3Dの体を読めませんでした。静止画で続けます', e); });
     return end;
@@ -114,6 +118,7 @@ export function AvatarView(p: AvatarViewProps): JSX.Element {
   const levelsKey = JSON.stringify(p.levels), flashKey = p.flash?.key;
   useEffect(() => { avatar.current?.setLevels(now.current.levels, p.palette); }, [levelsKey, p.palette]);
   useEffect(() => { avatar.current?.turnTo(p.side); }, [p.side]);
+  useEffect(() => { if (p.covered) avatar.current?.pause(); else avatar.current?.resume(); }, [p.covered]);
   useEffect(() => { avatar.current?.select(p.selected ?? null); }, [p.selected]);
   useEffect(() => {
     if (flashKey === undefined || !now.current.flash) return;

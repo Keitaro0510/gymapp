@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const CACHE_LINE = "const CACHE_NAME = 'gymapp-dev';";
 const OLD_CACHE_LINE = "const OLD_CACHE = 'gymapp-old';";
-const HEAVY_FILE = /^assets\/(?:avatar3d-[^/]+\.js|body-[^/]+\.glb|still-[^/]+\.webp)$/;
+const HEAVY_FILE = /^assets\/(?:avatar3d-[^/]+\.js|(?:form-)?body-[^/]+\.glb|still-[^/]+\.webp)$/;
 
 async function filesUnder(root, dir = root) {
   const files = [];

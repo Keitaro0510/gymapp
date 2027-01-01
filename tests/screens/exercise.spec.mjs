@@ -201,8 +201,10 @@ test('部位: 体か札で選ぶ。主と同じ部位は補助に選べない。
   await expect(chip('臀部')).toBeDisabled();
   await chip('ハムストリング').click();
   await chip('大腿四頭筋').click();
+  await expect(page.locator('.veil')).toHaveCSS('opacity', '1'); // 押した先の画面の上でも、後ろを暗くする
   await page.goBack(); // 保存しないで閉じる
   await expect(sheet).toHaveCount(0);
+  await expect(page.locator('.veil')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '部位を選ぶ' })).toBeVisible();
   expect(server.ops).toEqual([]);
 
@@ -220,6 +222,20 @@ test('部位: 体か札で選ぶ。主と同じ部位は補助に選べない。
   await chip('臀部').click(); // もう一度押すと、未設定にもどせる
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect.poll(() => onServer(server, 'ケトルベルスイング').primary_muscle).toBe(null);
+});
+
+test('部位: 後ろの体の背骨の両わきは、腰なら脊柱起立筋、その上は、光っているほうが選ばれる', async ({ page }) => {
+  await open(page);
+  await openExercise(page, 'ケトルベルスイング');
+  await page.getByRole('button', { name: '部位を選ぶ' }).click();
+  await expectTidy(page);
+  const sheet = page.locator('.sheet'), body = await sheet.getByRole('img').nth(1).boundingBox();
+  const on = name => expect(sheet.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const tap = y => page.touchscreen.tap(body.x + body.width * 286 / 600, body.y + body.height * y / 1380), WAIST = 540, UPPER = 410;
+  await tap(UPPER); await on('僧帽筋・菱形筋');
+  await tap(WAIST); await on('脊柱起立筋');
+  await tap(UPPER); // いまは脊柱起立筋の帯が光っているので、それを押したことになり、外れる
+  await expect(sheet.locator('[aria-pressed="true"]')).toHaveCount(0);
 });
 
 test('メモ: 欄を離れる・画面を閉じる・アプリが裏に回る、のどれでも保存される', async ({ page, server }) => {
@@ -354,7 +370,7 @@ test('種目が1つもないときは、選んで始められる', async ({ page
 });
 
 test.describe('幅の違う iPhone と、長い名前', () => {
-  for (const [width, height] of [[360, 640], [375, 667], [430, 932]]) {
+  for (const [width, height] of [[320, 568], [360, 640], [375, 667], [430, 932]]) {
     test(`${width}×${height} で、はみ出さない`, async ({ page, server }) => {
       const long = 'ワンハンドダンベルロウ（ベンチに手をついて）';
       server.tables.gym_exercises = server.tables.gym_exercises.map(e => (e.name === 'ベンチプレス' ? { ...e, name: long, secondary_muscles: ['lats', 'upper_back', 'biceps', 'triceps', 'hamstrings'] } : e));
@@ -363,6 +379,9 @@ test.describe('幅の違う iPhone と、長い名前', () => {
       await open(page);
       await openList(page);
       await expectTidy(page);
+      const names = page.locator('.sort-list .row-sub > span');
+      expect(await names.count()).toBeGreaterThan(20);
+      expect(await names.evaluateAll(els => els.filter(el => el.getClientRects().length > 1).map(el => el.textContent))).toEqual([]); // 部位の名前の途中で折れない
       await page.getByRole('button', { name: '編集' }).click();
       await expectTidy(page);
       await page.getByRole('button', { name: '完了' }).click();

@@ -22,6 +22,14 @@
 - `preloadStill()`: 絵を先に読んでおく（約470KB）。自己ベストの演出の前などに呼んでおくと、すぐ光る。`AvatarView`・`AvatarStill` を一度出せば、自分で読む
 - `describeLevels(levels, palette)`: 読み上げの文
 
+## フォームの体（`form-stage.ts`）と器具（`props.ts`）
+
+種目のフォームを見せる舞台。`src/forms/player.ts` だけが使う。three.js を読むファイルは、このフォルダの中だけに置く（画面からは、`three.ts` の `loadThree()` のあとに `import()` で読む）。
+
+- 指1本で、横になぞると回り、縦で見下ろす角度が変わる。2本の指で、触った所を広げて（2.2倍まで）、そのままずらす。2回続けて押すと、初めの見え方にもどる
+- 体に触れている間は、入れ物に `data-held` が付き、下の操作の帯は指を受けない（`form-page.css`）。2本めの指が帯に乗っても、広げられるように
+- 確かめ: `tests/forms-touch.test.mjs`（触り方）・`tests/forms-pan.test.mjs`（ずらしても体が見える）は GPU なしで動く。本物の絵では `tools/forms/page-test.mjs`
+
 ## 作り直し
 
 `body.glb` や見た目を変えたら、静止画も作り直す: `node tools/avatar/still.mjs`（[tools/avatar/README.md](../../tools/avatar/README.md)）

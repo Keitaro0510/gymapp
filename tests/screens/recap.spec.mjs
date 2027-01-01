@@ -8,7 +8,9 @@ const stage = page => page.locator('.recap-stage');
 const scene = page => page.locator('.recap-scene[data-on]');
 const dots = page => page.locator('.recap-dots');
 const next = page => page.getByRole('button', { name: '次へ' }).click();
-const openMonth = async page => { await open(page, { tab: 'calendar' }); await page.getByRole('button', { name: /11月のふり返り/ }).click(); await expect(scene(page)).toHaveAttribute('aria-label', '11月のふり返り'); };
+/** 右から入り終わるまで待つ。途中のなぞりは、下の画面に当たる */
+const arrived = page => expect.poll(() => page.locator('.page.recap').evaluate(el => el.getBoundingClientRect().x)).toBe(0);
+const openMonth = async page => { await open(page, { tab: 'calendar' }); await page.getByRole('button', { name: /11月のふり返り/ }).click(); await expect(scene(page)).toHaveAttribute('aria-label', '11月のふり返り'); await arrived(page); };
 /** 動き終わってからの場所。めくっている途中に測ると、もうそこにない所を触ってしまう */
 const settled = async locator => {
   let last = null;
@@ -72,6 +74,9 @@ test('月のふり返り: 最後までめくると、早送りが流れて、全
 
 test('指でめくれる。端では止まり、画面の右を押しても進み、「戻る」で閉じる', async ({ page }) => {
   await openMonth(page);
+  // 中の体と水は、場面より大きい。中のボタンを画面に寄せるとき、場面のほうが送られて、ずれたまま残らない
+  await page.getByRole('button', { name: '次へ' }).evaluate(el => el.scrollIntoView({ block: 'start', inline: 'start' }));
+  expect(await stage(page).evaluate(el => [el.scrollLeft, el.scrollTop])).toEqual([0, 0]);
   await drag(page, [[300, 500], [90, 506]]);
   await expect(dots(page)).toContainText('6枚のうち2枚目');
   await drag(page, [[90, 500], [300, 506]]);

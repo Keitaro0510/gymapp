@@ -47,6 +47,20 @@ test('設定 → 種目の管理 → 種目と重ねて開き、「戻る」で1
   expect(await page.evaluate(() => history.state?.gymDepth ?? 0)).toBe(0);
 });
 
+test('押した先の画面もシートも、開くときに、すべって入る', async ({ page }) => {
+  await open(page);
+  /** 押してから、いちばん上の画面が動き始めるまで待つ（動かずに、ぱっと出たら、終わらない） */
+  const slides = async (button, kind) => {
+    await page.evaluate(k => { window.slid = false; addEventListener('transitionrun', e => { if (e.target.matches(k) && e.propertyName === 'transform') window.slid = true; }); }, kind);
+    await page.getByRole('button', { name: button, exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.slid)).toBe(true);
+    await page.goBack();
+    await expect(page.locator(kind)).toHaveCount(0);
+  };
+  await slides('設定', '.page');
+  await slides('メニューを組む', '.sheet');
+});
+
 test('「進む」を押しても、閉じた画面は開かず、アプリは動き続ける', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: '設定' }).click();

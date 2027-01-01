@@ -25,6 +25,8 @@ export interface MenuInput {
   repsOf(ex: string): RepRange;
   /** 外した種目（別の種目に替えるとき） */
   exclude?: readonly string[];
+  /** 必ず先頭に入れる種目（選んだ部位の種目のときだけ） */
+  with?: string;
 }
 
 // 時間とセット数の決まり。調査をもとにした目安で、研究で決まった値ではない。調整したいときはここだけ直す
@@ -198,7 +200,7 @@ interface Pick { c: Candidate; sets: number; /** 0 = 選んだ部位、1 = 足�
 /** 部位と時間からメニューを組む。選んだ部位（おまかせなら全部）に、部位の付いた種目が1つもなければ null */
 export function buildMenu(input: MenuInput): Menu | null {
   const s = survey(input);
-  const mains = mainParts(s.candidates.map(c => c.muscle));
+  const mains = mainParts(s.candidates.map(c => c.ex), input.partsByName);
   const part = input.target === 'auto' ? pickPart(s.parts, mains) : s.parts.find(p => p.id === input.target) ?? null;
   if (!part || !s.candidates.some(c => c.part === part.id)) return null;
 
@@ -211,7 +213,8 @@ export function buildMenu(input: MenuInput): Menu | null {
 
   // 脚の日のカーフレイズのように、選んだ部位の中の小さい部位は、ついでの種目として数える（それしかなければ主役）
   const partPool = s.candidates.filter(c => c.part === part.id);
-  const bigPool = partPool.filter(c => !isSideMuscle(c.muscle));
+  // 主が脊柱起立筋の大きい種目（デッドリフト）は、休めているときだけ主役にする（背中が休めたかは、脊柱起立筋を数えずに決めているので）
+  const bigPool = partPool.filter(c => !isSideMuscle(c.muscle) || (c.kind === 'compound' && c.rested));
   const mainPool = bigPool.length ? bigPool : partPool;
   const isSide = (c: Candidate): boolean => !mainPool.includes(c);
 
@@ -274,6 +277,8 @@ export function buildMenu(input: MenuInput): Menu | null {
     }
   };
 
+  const lead = partPool.find(c => c.ex === input.with);
+  if (lead) picks.push({ c: lead, sets: fit(lead) || MIN_SETS, group: 0 });
   fill(mainPool, 0, roomInPart);
   if (!picks.length) picks.push({ c: first(mainPool, byFit) as Candidate, sets: MIN_SETS, group: 0 }); // どんなに短くても、必ず1種目
   grow(PART_SETS, GROW_FIRST);
@@ -285,7 +290,7 @@ export function buildMenu(input: MenuInput): Menu | null {
   addPart();
 
   const group = (p: Pick): number => (p.c.part === part.id ? 0 : p.group);
-  const ordered = [...picks].sort((a, b) => group(a) - group(b) || (group(a) < 2 ? KIND_ORDER[a.c.kind] - KIND_ORDER[b.c.kind] : 0));
+  const ordered = [...picks].sort((a, b) => Number(b.c === lead) - Number(a.c === lead) || group(a) - group(b) || (group(a) < 2 ? KIND_ORDER[a.c.kind] - KIND_ORDER[b.c.kind] : 0));
   const told = new Set<MenuPart>([part.id]);
   const items = ordered.map(({ c, sets }) => {
     const prefix = told.has(c.part) ? '' : `残りの時間で${PART_LABEL[c.part]}も。`;

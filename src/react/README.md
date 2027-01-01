@@ -17,11 +17,11 @@
 ## 枠
 
 - `<Screen title sub right scroll>` … タブの1画面。右上に歯車（と、通信できないときのしるし）が自動で付く。`right` はその左に並ぶ。`scroll={false}` は、中身が縦に並ぶ箱になり、画面の高さにおさまる（今日・記録）。下のボタンは `mt-auto`
-- `<SubPage title onClose right bare open>` … 右から入る全画面。`openOverlay` の画面では `onClose={closeOverlay}`。`bare` は題の帯なしの全面（ふり返り・フォーム）
-- `<Sheet open onClose title footer label>` … 下から出るシート。下に引くと閉じる。**いつも置いておき、`open` で開け閉めする**（`{open && <Sheet>}` にすると、閉じる動きが出ない）。いつも見せる下のボタンは `footer`。中で横になぞる部品には `data-base-ui-swipe-ignore="x"`
+- `<SubPage title onClose right bare open>` … 右から入る全画面。`openOverlay` の画面では `onClose={closeOverlay}`。速く2回押した「もどる」の2回目は受けない（下の画面まで閉じない）。`bare` は題の帯なしの全面（ふり返り・フォーム）
+- `<Sheet open onClose title footer label>` … 下から出るシート。下に引くか、外側を押すと閉じる（速く2回押したときに閉じないよう、開いてから0.4秒と、上の画面やシートを押して閉じてから0.4秒は、外側を押しても閉じない）。**いつも置いておき、`open` で開け閉めする**（`{open && <Sheet>}` にすると、閉じる動きが出ない）。いつも見せる下のボタンは `footer`。中で横になぞる部品には `data-base-ui-swipe-ignore="x"`
 - `<ErrorBoundary>` … 描けなかったときの案内。タブと重ねた画面には、もう付いている。3D など、だめでも画面を続けたい部品だけを囲むときに使う
 - `<SettingsButton>` … 歯車。`Screen` がもう置いているので、ふつうは使わない
-- `useActive()` … この画面がいま一番上か。シートやほかの画面が重なると false。3D を止めるのに使う
+- `useActive()` … この画面がいま一番上か。`openOverlay` で開いた画面やシートが重なると false（画面の中だけで開くシートは数えない）。3D を止めるのに使う
 
 ## 押すもの・選ぶもの
 

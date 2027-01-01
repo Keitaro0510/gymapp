@@ -15,6 +15,19 @@ export interface OverlayFrame {
 }
 export const OverlayContext = createContext<OverlayFrame | null>(null);
 
+/** 速く2回押したときの2回目とみなす時間。2回目は、いま開いたばかりのシートや、下から出てきた画面に当たる */
+export const TWICE_MS = 400;
+let closedAt = -Infinity;
+/**
+ * 「もどる」かシートの外側を押されたとき、閉じてよいか。よければ true を返し、そこから TWICE_MS の間は false を返す（下の画面まで閉じない）。
+ * 端からの「戻る」で閉じたときは数えない（すぐあとに押した、1回目の「もどる」まで止めてしまうため）
+ */
+export function mayClose(): boolean {
+  const now = performance.now(), yes = now - closedAt >= TWICE_MS;
+  if (yes) closedAt = now;
+  return yes;
+}
+
 /**
  * 開いている間、「戻る」で閉じられるようにする。
  * shown を Base UI の open に、onComplete を onOpenChangeComplete に渡す
@@ -24,7 +37,10 @@ export function useLayer(open: boolean, onClose: () => void): { shown: boolean; 
   const [me] = useState(() => ({}));
   const close = useRef(onClose);
   useLayoutEffect(() => { close.current = onClose; });
-  const shown = open && (frame?.open ?? true);
+  // 開いた形で置くと、Base UI は入る動きを付けない（ぱっと出る）。閉じた形で置いて、描かれる前に開く
+  const [placed, setPlaced] = useState(false);
+  useLayoutEffect(() => setPlaced(true), []);
+  const shown = placed && open && (frame?.open ?? true);
   const root = frame?.root;
   useLayoutEffect(() => {
     if (!shown) return;
@@ -37,7 +53,7 @@ export function useLayer(open: boolean, onClose: () => void): { shown: boolean; 
   };
 }
 
-/** この画面が、いま一番上に見えているか（ほかの画面やシートが重なっていれば false）。3D など、重い動きを止めるのに使う */
+/** この画面が、いま一番上に見えているか（openOverlay で開いたものが重なっていれば false。画面の中だけで開くシートは数えない）。3D など、重い動きを止めるのに使う */
 export function useActive(): boolean {
   const frame = useContext(OverlayContext);
   const top = useStore(overlayStore).at(-1);

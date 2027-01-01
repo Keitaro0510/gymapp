@@ -79,7 +79,7 @@ export interface Story {
 }
 
 /** 部位が見える向き */
-const BACK: readonly Muscle[] = ['delt_rear', 'lats', 'upper_back', 'triceps', 'glutes', 'hamstrings', 'calves'];
+const BACK: readonly Muscle[] = ['delt_rear', 'lats', 'upper_back', 'erector', 'triceps', 'glutes', 'hamstrings', 'calves'];
 export const sideOf = (m: Muscle): Side => (BACK.includes(m) ? 'back' : 'front');
 
 /** 引き出し線の先（体の枠の中の点。画面の左に見える側）。その向きから見えない部位は null */

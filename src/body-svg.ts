@@ -18,6 +18,7 @@ const FRONT: Blob[] = [
 // 右半身の部位（背面）
 const BACK: Blob[] = [
   { m: 'upper_back', cx: 112, cy: 82, rx: 14, ry: 16 },
+  { m: 'erector', cx: 107.5, cy: 156, rx: 5.5, ry: 34 },
   { m: 'lats', cx: 125, cy: 122, rx: 14, ry: 28, rot: -12 },
   { m: 'delt_rear', cx: 142, cy: 76, rx: 11, ry: 12 },
   { m: 'delt_side', cx: 154, cy: 86, rx: 8, ry: 12 },

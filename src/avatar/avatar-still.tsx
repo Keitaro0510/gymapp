@@ -8,6 +8,7 @@ import type { Levels } from '../coach/types.ts';
 import type { Side } from './avatar.ts';
 import type { Palette } from './body.ts';
 import { FRAME } from './frame.ts';
+import { SEEN } from './spine.ts';
 import { CURVES, STILL, stillUrl } from './still/data.ts';
 import type { Box, StillMuscle } from './still/data.ts';
 
@@ -26,7 +27,7 @@ function along(curve: readonly number[], v: number): number {
 }
 
 /** 読み上げの名前（「前部」は「全部」と聞き分けにくいので、言い換える） */
-const SPOKEN: Partial<Record<Muscle, string>> = { delt_front: '肩の前', delt_side: '肩の横', delt_rear: '肩の後ろ' };
+export const SPOKEN: Partial<Record<Muscle, string>> = { delt_front: '肩の前', delt_side: '肩の横', delt_rear: '肩の後ろ' };
 /** 体の要約。例: 「胸 100%、肩の前 70%」 */
 export function describeLevels(levels: Levels, palette: Palette): string {
   const list = MUSCLES.map(m => ({ name: SPOKEN[m.id] ?? m.label, v: Math.round(clean(levels[m.id]) * 100) }));
@@ -161,11 +162,22 @@ function Face(p: { side: Side; levels: Levels; palette: Palette; selected: Muscl
   );
 }
 
-/** 押した所の部位。部位の上でなければ、22px 以内（当たりの幅 44px）で、いちばん近い部位。体の外は undefined */
-function partAt(root: Element, x: number, y: number): Muscle | null | undefined {
+/** 脊柱起立筋の輪郭の、上から何割の所に、僧帽筋の下の先（細くとがる手前）があるか */
+const TIP = 0.49;
+/**
+ * 押した所の部位。部位の上でなければ、22px 以内（当たりの幅 44px）で、いちばん近い部位。体の外は undefined。
+ * 脊柱起立筋の輪郭は、僧帽筋・広背筋の上に重なっている。下の半分（腰）は脊柱起立筋。上の半分は、いま見えているほう（3Dの体の opensSpine と同じ考え）
+ */
+function partAt(root: Element, x: number, y: number, levels: Levels, palette: Palette): Muscle | null | undefined {
   const at = (dx: number, dy: number) => {
     const hit = document.elementFromPoint(x + dx, y + dy);
-    return hit && root.contains(hit) ? hit.getAttribute('data-part') : null;
+    if (!hit || !root.contains(hit)) return null;
+    const part = hit.getAttribute('data-part'), box = hit.getBoundingClientRect();
+    if (part !== 'erector' || y + dy > box.top + box.height * TIP) return part;
+    const own = document.elementsFromPoint(x + dx, y + dy).find(e => e !== hit && e.parentNode === hit.parentNode)?.getAttribute('data-part');
+    if (!own) return part;
+    const more = clean(levels.erector) - clean(levels[own as Muscle]);
+    return (palette === 'recovery' ? Math.abs(more) : more) > SEEN ? part : own; // 負荷の光は明るいほうが、回復の色は差があれば脊柱起立筋が見える
   };
   const here = at(0, 0);
   if (here) return here as Muscle;
@@ -209,7 +221,7 @@ export function StillBody(p: StillProps & { asleep?: boolean }): JSX.Element {
     return () => clearTimeout(timer);
   }, [ready]);
   const pick = (e: MouseEvent) => {
-    const part = root.current ? partAt(root.current, e.clientX, e.clientY) : undefined;
+    const part = root.current ? partAt(root.current, e.clientX, e.clientY, p.levels, p.palette ?? 'load') : undefined;
     if (part !== undefined) p.onPick?.(part);
   };
   return (

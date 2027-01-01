@@ -7,6 +7,7 @@ import type { Side } from '../../src/avatar/avatar.ts';
 import { REGIONS, createBody, loadParts } from '../../src/avatar/body.ts';
 import type { Palette } from '../../src/avatar/body.ts';
 import { FRAME } from '../../src/avatar/frame.ts';
+import { SPINE_GLSL } from '../../src/avatar/spine.ts';
 import { createStage } from '../../src/avatar/stage.ts';
 import type { Levels } from '../../src/coach/types.ts';
 import type { Muscle } from '../../src/muscles.ts';
@@ -140,11 +141,15 @@ const place = (L: Layer) => [L.x / L.W, L.y / L.H, L.w / L.W, L.h / L.H].map(v =
 
 // ---------- 部位の輪郭（押したかの判定・絵が読めないときの代わり） ----------
 const G = 2; // 輪郭を取る細かさ（枠の単位で 2 ごと）
-function regionMap(side: Side): Int8Array {
+/** 体のデータの番号（_reg）と重み（_wgt）で決まる部位 */
+const NUMBERED = 'vW.x > 0.3 ? floor(vR + 0.5) + 1.0 : 0.0';
+/** 脊柱起立筋は、番号がなく、場所で決まる（spine.ts）。広背筋・僧帽筋の上に重なるので、ほかの部位の輪郭は変えずに、別に取る */
+const SPINE = `spine(vRest).x > 0.5 ? ${(REGIONS.indexOf('erector') + 1).toFixed(1)} : 0.0`;
+function regionMap(side: Side, which: string): Int8Array {
   const look = new ShaderMaterial({
     side: FrontSide,
-    vertexShader: 'attribute vec4 _reg; attribute vec4 _wgt; flat varying float vR; varying vec2 vW; void main() { vR = _reg.x; vW = _wgt.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'flat varying float vR; varying vec2 vW; void main() { gl_FragColor = vec4(vW.x > 0.3 ? (floor(vR + 0.5) + 1.0) / 255.0 : 0.0, 1.0, 0.0, 1.0); }',
+    vertexShader: 'attribute vec4 _reg; attribute vec4 _wgt; flat varying float vR; varying vec2 vW; varying vec3 vRest; void main() { vR = _reg.x; vW = _wgt.xy; vRest = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `flat varying float vR; varying vec2 vW; varying vec3 vRest; ${SPINE_GLSL} void main() { gl_FragColor = vec4((${which}) / 255.0, 1.0, 0.0, 1.0); }`,
   });
   const meshes = body.pickable, was = meshes.map(m => m.material);
   meshes.forEach(m => { m.material = look; });
@@ -226,7 +231,7 @@ async function anchors(): Promise<Record<Side, Partial<Record<Muscle, Partial<Re
   return out;
 }
 
-/** 濃さ v のときの3Dに、いちばん近い opacity（全部位の平均。0.1 きざみ） */
+/** 濃さ v のときの3Dに、いちばん近い opacity（体のデータに番号のある部位の平均。0.1 きざみ） */
 type Fit = { up: number[]; down: number[] };
 const newFit = (): Fit => ({ up: Array(11).fill(0), down: Array(11).fill(0) });
 function fit(f: Fit, k: number, from: Rgb, to: Rgb, now: Rgb): void {
@@ -241,17 +246,17 @@ export async function makeStills() {
     const off = shoot(side), rested = shoot(side, {}, 'recovery'), small = flatten(off, LIGHT), dark = flatten(rested, LIGHT);
     const base = solid(off), dim = wash(flatten(off, 0.5), flatten(rested, 0.5), DARK);
     files[side] = await encode(base, 0.72); files[`${side}-dim`] = await encode(dim, 0.5);
-    const map = regionMap(side), gw = W / G, gh = H / G;
-    const shape = (test: (r: number) => boolean) => (x: number, y: number) => x >= 0 && y >= 0 && x < gw && y < gh && test(map[y * gw + x]!);
+    const numbered = regionMap(side, NUMBERED), spine = regionMap(side, SPINE), gw = W / G, gh = H / G;
     const skin = (x: number, y: number) => x >= 0 && y >= 0 && x < gw && y < gh && off[(y * G * W + x * G) * 4 + 3]! > 40;
     const muscles: Record<string, unknown> = {};
     for (const [r, m] of REGIONS.entries()) {
-      const see = (v: number, p: Palette = 'load') => flatten(shoot(side, { [m]: v }, p), LIGHT);
+      const see = (v: number, p: Palette = 'load') => flatten(shoot(side, { [m]: v }, p), LIGHT), map = m === 'erector' ? spine : numbered;
       const some = see(WARM), full = see(1), rest = see(1, 'recovery'), own = inside(map, r, small.w, small.h), hot = difference(some, full, own);
       if (hot.sum < 0.0012) continue; // この向きからは、ほとんど見えない
       const warm = difference(small, some, own), cool = difference(dark, rest, own);
       files[`${side}-${m}-warm`] = await encode(warm, 0.6); files[`${side}-${m}-hot`] = await encode(hot, 0.6); files[`${side}-${m}-cool`] = await encode(cool, 0.6);
-      muscles[m] = { area: Math.round(map.filter(v => v === r).length / map.length * 1000) / 10, path: trace(shape(v => v === r), gw, gh, 40, 1.6), ...anchor[side][m], warm: place(warm), hot: place(hot), cool: place(cool) };
+      muscles[m] = { area: Math.round(map.filter(v => v === r).length / map.length * 1000) / 10, path: trace((x, y) => x >= 0 && y >= 0 && x < gw && y < gh && map[y * gw + x] === r, gw, gh, 40, 1.6), ...anchor[side][m], warm: place(warm), hot: place(hot), cool: place(cool) };
+      if (m === 'erector') continue; // あとから足した部位で、ほかの部位の濃さが変わらないように、平均に入れない
       for (let k = 1; k <= 10; k++) {
         const v = k / 10, now = see(v);
         if (v < WARM) fit(fits.warm, k, small, some, now); else fit(fits.hot, k, some, full, now);

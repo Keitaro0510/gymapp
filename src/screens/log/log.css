@@ -16,10 +16,12 @@
 
   .log-prev { flex: none; display: flex; align-items: center; min-height: 44px; font-size: 14px; line-height: 1.5; color: var(--color-ice); font-feature-settings: "palt"; }
   .log-prev p > span { display: inline-block; margin-right: .7em; }
-  .log-prev p:first-child > span { margin-left: .5em; }
+  .log-prev p:first-child > span { margin: 0 0 0 .5em; }
   .log-prev .num { font-size: 16px; font-weight: 400; letter-spacing: 0; line-height: 1.35; font-feature-settings: normal; }
   .log-prev .top { color: #fff; font-weight: 600; }
   .log-form { flex: none; min-height: 44px; padding: 0 12px; gap: 4px; border: 0; background: none; font-size: 14px; font-weight: 400; color: var(--color-ice); }
+  /* 幅 320 の画面では、絵だけにする（字は、右のふちの外に出て見えない。読み上げの名前は残る） */
+  @media (max-width: 359px) { .log-form { justify-content: flex-start; gap: 11px; width: 44px; padding: 0 11px; overflow: hidden; white-space: nowrap; } }
   .log-prev .icon-btn { flex: none; margin-right: -10px; }
   .log-has { color: #fff; }
   .log-unsaved { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 8px 12px; border-radius: 14px; background: rgb(4 20 56 / .7); font-size: 14px; color: var(--color-warn); }
@@ -43,6 +45,12 @@
 
   /* ---------- 中央: 数字・休憩・次の種目 ---------- */
   .log-stage { flex: 1 0 216px; min-height: 0; }
+  /* セットが増えて一覧が伸びても、上に出る「レスト終わり」が、重さの数字に重ならない高さを残す。
+     背の低い画面と、「保存できていません」の帯が出ている間は、しない（いまのセットの行や「次の種目」が隠れるため） */
+  @media (min-height: 700px) {
+    .log:not(:has(> .log-unsaved)) .log-stage { flex-basis: 256px; }
+    .log:not(:has(> .log-unsaved)) .log-entry { padding-top: 16px; }
+  }
   .log-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; transition: opacity .3s, transform .4s var(--ease-out); }
   .log-face[inert] { opacity: 0; pointer-events: none; }
   .log-entry[inert] { transform: scale(1.06); }
@@ -50,7 +58,8 @@
   .log-entry .dial { flex: 0 1 142px; }
   .log-over, .log-peek { position: absolute; top: 0; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 14px; color: var(--color-ice); }
   .log-over .num, .log-peek .num { font-size: 16px; font-weight: 400; color: #fff; }
-  .log-peek { padding: 0 16px; border-radius: 22px; background: rgb(4 22 62 / .42); }
+  .log-peek { top: -8px; padding: 0 16px; }
+  .log-peek::before { content: ""; position: absolute; inset: 8px 0; z-index: -1; border-radius: 14px; background: rgb(4 22 62 / .42); } /* 押せる高さは44pxのまま、見える板だけを細くする */
   .log-peek:active { transform: translateX(-50%) scale(.94); }
   .log-rest, .log-turn { align-items: center; text-align: center; }
   .log-rest-label { flex: none; margin-top: auto; font-size: 16px; }
@@ -77,8 +86,8 @@
   .log-act > div { position: absolute; inset: 0; transition: opacity .25s; }
   .log-act > [inert] { opacity: 0; pointer-events: none; }
   .log-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .log-pair.wide { grid-template-columns: 1fr 1.5fr; }
-  .log-pair .btn { padding-inline: 12px; }
+  .log-pair.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); } /* minmax: 種目の名前が長くても、広がらずに「…」で切れる */
+  .log-pair .btn { padding-inline: 8px; white-space: nowrap; }
   .log-pair small { font-size: 13px; font-weight: 400; }
   .log-next { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 10px 2px 0; text-align: left; }
   .log-next svg { color: var(--color-ice); }

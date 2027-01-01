@@ -9,7 +9,7 @@ import type { Muscle } from '../../muscles.ts';
 /** 丸の真ん中に置く点と、丸に入れる幅（FRAME の単位）。左右にある小さい部位は、片方に寄せる */
 const VIEW: Record<Muscle | 'none', readonly [x: number, y: number, span: number]> = {
   chest: [300, 340, 330], delt_front: [405, 315, 230], delt_side: [425, 325, 230], delt_rear: [415, 335, 250],
-  lats: [300, 450, 360], upper_back: [300, 330, 350], biceps: [430, 435, 240], triceps: [425, 440, 250], forearm: [455, 590, 260],
+  lats: [300, 450, 360], upper_back: [300, 330, 350], erector: [300, 475, 340], biceps: [430, 435, 240], triceps: [425, 440, 250], forearm: [455, 590, 260],
   abs: [300, 530, 340], glutes: [300, 640, 340], quads: [300, 870, 400], hamstrings: [300, 880, 400], calves: [300, 1075, 400],
   none: [300, 300, 520],
 };

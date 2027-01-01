@@ -28,7 +28,7 @@ const FIRST_STEP: Record<Equipment, number> = { barbell: 2.5, machine: 5, dumbbe
 const STEP_MIN = 0.5;
 
 const SMALL_MUSCLES: readonly Muscle[] = ['abs', 'calves', 'forearm', 'biceps', 'triceps'];
-const SMALL_DELTS: readonly Muscle[] = ['delt_side', 'delt_rear'];
+const SMALL_ISOLATION: readonly Muscle[] = ['delt_side', 'delt_rear', 'erector'];
 const COMPOUND_WORDS = ['プレス', 'スクワット', 'デッドリフト', 'ロウ', '懸垂', 'プルダウン', 'ディップ', 'スラスト'];
 /** 補助の部位が多くても、1つの関節だけを動かす種目 */
 const SINGLE_JOINT_WORDS = ['レイズ', 'フライ', 'カール', 'エクステンション'];
@@ -58,7 +58,7 @@ function kindOf(label: string, parts: Parts | undefined): ExerciseKind {
   if (primary && SMALL_MUSCLES.includes(primary)) return 'small';
   const manyMuscles = (parts?.secondary.length ?? 0) >= 2;
   if ((manyMuscles || hasWord(label, COMPOUND_WORDS)) && !hasWord(label, SINGLE_JOINT_WORDS)) return 'compound';
-  return primary && SMALL_DELTS.includes(primary) ? 'small' : 'isolation';
+  return primary && SMALL_ISOLATION.includes(primary) ? 'small' : 'isolation';
 }
 
 /** 記録にある重さの、いちばん小さい違い。最初の値より細かければ、それがその人の刻み（例: マシンで 47.5 と 50 → 2.5） */

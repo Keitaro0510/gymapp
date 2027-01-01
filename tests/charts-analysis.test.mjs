@@ -122,9 +122,9 @@ test('1年の濃淡: 日ごとのボリュームは、今までの計算と同�
 
 // ---------- 部位 ----------
 
-test('部位: 14部位が決まった順。最後にやった日と割合は、今までの計算と同じ', () => {
+test('部位: 15部位が決まった順。最後にやった日と割合は、今までの計算と同じ', () => {
   const rows = muscleRows(LOG, PARTS, NOW);
-  assert.equal(rows.length, 14);
+  assert.equal(rows.length, 15);
   const gaps = new Map(muscleGaps(LOG, PARTS, NOW).map(g => [g.muscle, g.days]));
   for (const r of rows) assert.equal(r.days, gaps.get(r.muscle), r.label);
   assert.deepEqual(rows.filter(r => r.aided).map(r => r.days), rows.filter(r => r.aided).map(() => null), '「補助だけ」は、主の部位としての記録がない所だけ');

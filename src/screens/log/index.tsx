@@ -192,7 +192,7 @@ function SetView({ draft, ex, onFinish, onEdit }: { draft: Draft; ex: string; on
             <p className="log-rest-label">レスト</p>
             <Countdown endsAt={rest.endsAt} />
             {done
-              ? <p className="text-16">{next ? `次は ${next.item.ex} ${itemText(next.item)}` : 'メニューは、これで全部です'}</p>
+              ? <p className="text-16">{next ? <>次は {next.item.ex} <span className="inline-block">{itemText(next.item)}</span></> : 'メニューは、これで全部です'}</p>
               : <button type="button" className="log-after" onClick={guard(() => setPeek(true))}>次は {n}セット目 {setText(entry)}回<Icon name="edit" size={18} /></button>}
           </>}
         </div>

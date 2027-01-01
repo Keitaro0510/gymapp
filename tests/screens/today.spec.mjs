@@ -1,7 +1,7 @@
 // 今日の画面: 体・コーチのひとこと・記録のつづき・メニューを組む・部位のシート・週の目標・講評
 import { fitFrame } from '../../src/avatar/callouts.ts';
 import { STILL } from '../../src/avatar/still/data.ts';
-import { test as base, expect, expectTidy, drag, FAKE_USER, goTab, NOW, open, stored } from './app.mjs';
+import { test as base, expect, expectTidy, drag, FAKE_USER, goTab, NOW, open, pressTwice, stored } from './app.mjs';
 
 const MISSING = { code: 'PGRST205', details: null, hint: null, message: "Could not find the table 'public.gym_reviews' in the schema cache" };
 /** 講評の表（gym_reviews）。reviews.rows が null なら、本番と同じで、表がまだない（404）。reviews.asked は聞かれた回数 */
@@ -36,10 +36,17 @@ async function seedDraft(page, sets) {
   const draft = { v: 1, startedAt: list[0].at, sets: list, plan: [], ex: list[0].ex, rest: null };
   await page.addInitScript(([key, text]) => { if (location.protocol === 'http:' && !localStorage.getItem(key)) localStorage.setItem(key, text); }, [`gym:${FAKE_USER.id}:draft`, JSON.stringify(draft)]);
 }
-/** 体の部位を押す（静止画でも 3D でも、同じ所にある） */
-async function tapMuscle(page, side, muscle) {
-  const box = await page.locator('.today-body').boundingBox(), frame = fitFrame(box.width, box.height), [x, y] = STILL[side].muscles[muscle].left;
+/** 体を押す。x・y は、静止画の枠の中の場所（静止画でも 3D でも、同じ所にある） */
+async function tapBody(page, [x, y]) {
+  const box = await page.locator('.today-body').boundingBox(), frame = fitFrame(box.width, box.height);
   await page.mouse.click(box.x + frame.x + x * frame.scale, box.y + frame.y + y * frame.scale);
+}
+const tapMuscle = (page, side, muscle) => tapBody(page, STILL[side].muscles[muscle].left);
+const WAIST = [300, 540]; // 後ろを向いた体の、腰の真ん中
+/** 体が後ろを向き終わるまで待つ（静止画の体は、CPU だけで描く機械では、裏返りに1秒より長くかかる） */
+async function turned(page) {
+  await page.waitForTimeout(900);
+  await page.waitForFunction(() => document.querySelector('.today-body').getAnimations({ subtree: true }).every(a => a.playState !== 'running'));
 }
 const word = page => page.locator('.today-word');
 const range = (page, name) => page.getByRole('radio', { name, exact: true });
@@ -244,15 +251,57 @@ test.describe('メニューを組む', () => {
     await expect(sheet(page).locator('.menu-row', { hasText: first })).toHaveCount(1);
   });
 
+  test('幅 320px: 「3セット」が途中で折れない。始めた記録の画面で、次の種目が下のタブに隠れない', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page);
+    await page.getByRole('button', { name: 'メニューを組む' }).click();
+    const row = sheet(page).locator('.menu-row').first();
+    await expect(row.locator('.menu-amount')).toHaveText(/セット$/);
+    await expectTidy(page);
+    expect((await row.locator('.menu-amount').boundingBox()).height).toBeLessThan(30); // 1行
+    await expect(row.getByRole('button', { name: /のフォームを見る$/ })).toBeVisible(); // 絵だけでも、名前は残る
+    await expect(row.getByRole('button', { name: /を替える・外す$/ })).toBeVisible();
+    await sheet(page).getByRole('button', { name: 'このメニューで始める' }).click();
+    await expect(page.locator('.log-next')).toContainText('次の種目');
+    await expectTidy(page);
+    expect((await page.locator('.log-prev').boundingBox()).height).toBeLessThan(45);
+    // 見るのは、字の下のふち。GitHub の機械は字の幅が広く、種目の名前が2行になって、行の下の空きの分だけ下がる
+    const next = await page.locator('.log-next .truncate').boundingBox();
+    expect(next.y + next.height).toBeLessThanOrEqual((await page.locator('.tabbar').boundingBox()).y + 1);
+  });
+
   test('「戻る」で、替えるシート → メニューのシートの順に閉じる', async ({ page }) => {
     await open(page);
     await page.getByRole('button', { name: 'メニューを組む' }).click();
     await sheet(page).getByRole('button', { name: /替える・外す/ }).first().click();
     await expect(page.locator('.menu-swap')).toBeVisible();
+    await expect(page.locator('.veil')).toHaveCount(2); // 後ろのメニューも暗くなる
     await page.goBack();
     await expect(page.locator('.menu-swap')).toHaveCount(0);
+    await expect(page.locator('.veil')).toHaveCount(1);
     await expect(page.locator('.menu')).toBeVisible();
     await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('替えるシートの外側を速く2回押しても、下のメニューは閉じない（外した種目がもどらない）', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'メニューを組む' }).click();
+    const swap = () => sheet(page).getByRole('button', { name: /替える・外す/ }).first().click(), names = () => page.locator('.menu-row p:first-child').allTextContents();
+    await swap();
+    await page.getByRole('button', { name: 'メニューから外す' }).click();
+    await expect(page.locator('.menu-swap')).toHaveCount(0);
+    const mine = await names(), outside = [195, 90]; // どちらのシートよりも上で、「外しました」の知らせよりは下
+    for (const slid of [0, 600]) {
+      await swap();
+      await expect(page.locator('.menu-swap')).toBeVisible();
+      await page.waitForTimeout(700); // 出たばかりのシートは、外側を押しても閉じない
+      await pressTwice(page, outside, slid);
+      await expect(page.locator('.menu-swap')).toHaveCount(0);
+      await page.waitForTimeout(700);
+      expect(await names()).toEqual(mine);
+    }
+    await page.mouse.click(...outside); // 1回なら、いつもどおり閉じる
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
@@ -261,7 +310,7 @@ test.describe('部位のシート', () => {
   test('体を押すと開く。その部位の種目と、メニューへ行ける', async ({ page }) => {
     await open(page);
     await expect(range(page, '後')).toBeChecked();
-    await page.waitForTimeout(900); // 後ろを向き終わるまで
+    await turned(page);
     await tapMuscle(page, 'back', 'lats');
     await expect(sheet(page).locator('.sheet-title')).toHaveText('広背筋');
     await expect(sheet(page)).toContainText(/あと\d+時間/);
@@ -277,6 +326,47 @@ test.describe('部位のシート', () => {
     await expect(sheet(page).locator('.sheet-title')).toHaveText('メニューを組む');
     await expect(range(page, /^背中/)).toBeChecked();
     await expect(page.getByRole('dialog')).toHaveCount(1);
+  });
+
+  test('体を速く2回押しても、開いたまま。そのあと外側を押すと、閉じる', async ({ page }) => {
+    await open(page);
+    await turned(page);
+    await page.clock.pauseAt(NOW); // 画面の時計を止めて押す（遅い機械でも、2回目が、開いてすぐになるように）
+    await tapMuscle(page, 'back', 'lats');
+    await page.clock.runFor(50);
+    await tapMuscle(page, 'back', 'lats'); // まだ上がる途中のシートの、外側に当たる
+    await page.clock.resume();
+    await page.waitForTimeout(700);
+    await expect(sheet(page).locator('.sheet-title')).toHaveText('広背筋');
+    await expect(sheet(page)).toBeFocused();
+    await page.mouse.click(195, 20);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('脊柱起立筋: 腰を押すと開く。そこから組むと、その部位を使う種目が先頭に入る', async ({ page, server }) => {
+    Object.assign(server.tables.gym_exercises.find(e => e.name === 'レッグカール'), { name: 'デッドリフト', primary_muscle: 'glutes', secondary_muscles: ['erector', 'hamstrings'] });
+    await open(page);
+    await turned(page);
+    await tapBody(page, WAIST);
+    await expect(sheet(page).locator('.sheet-title')).toHaveText('脊柱起立筋');
+    await expectTidy(page);
+    await sheet(page).getByRole('button', { name: '脚でメニューを組む' }).click();
+    const top = sheet(page).locator('.menu-row p:first-child').first();
+    await expect(top).toHaveText('デッドリフト');
+    await range(page, '30分').click();
+    await expect(top).toHaveText('デッドリフト');
+    await range(page, /^胸/).click();
+    await expect(sheet(page).locator('.menu-row', { hasText: 'デッドリフト' })).toHaveCount(0);
+  });
+
+  test('脊柱起立筋を使う種目が1つもないときは、メニューの代わりに、種目の一覧へ', async ({ page }) => {
+    await open(page);
+    await turned(page);
+    await tapBody(page, WAIST);
+    await expect(sheet(page)).toContainText('この部位の種目は、まだありません。');
+    await expect(sheet(page).getByRole('button', { name: /メニューを組む/ })).toHaveCount(0);
+    await sheet(page).getByRole('button', { name: '種目の一覧を開く' }).click();
+    await expect(page.locator('.page h1')).toHaveText('種目の管理');
   });
 
   test('目安の時間を過ぎた部位', async ({ page }) => {
