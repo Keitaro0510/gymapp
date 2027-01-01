@@ -46,11 +46,9 @@ test('光らせるコツ: 1回の動きの中で上から下へ進み、3つと�
   assert.ok(FORM_LIST.length >= 39);
   for (const { label, cueAt, tempo } of FORM_LIST) {
     assert.equal(cueAt.length, 4, `${label}: 始め・行き・終わり・戻りの4つ`);
-    for (const n of cueAt) assert.ok([0, 1, 2, 3].includes(n), `${label}: コツの番号は 1〜3（合うコツがない場面は 0）`);
-    const on = cueAt.filter(n => n > 0);
-    assert.deepEqual(on, [...on].sort(), `${label}: 1回の中で、光が上へもどらない（${cueAt}）`);
-    assert.deepEqual([...new Set(on)], [1, 2, 3], `${label}: 3つとも光る（${cueAt}）`);
-    const time = clock(tempo), seconds = [0, 0, 0, 0];
+    assert.deepEqual(cueAt, [...cueAt].sort(), `${label}: 1回の中で、光が上へもどらない（${cueAt}）`);
+    assert.deepEqual([...new Set(cueAt)], [1, 2, 3], `${label}: 3つとも光る（${cueAt}）`);
+    const time = clock(tempo), seconds = { 1: 0, 2: 0, 3: 0 };
     for (let t = 0; t < time.period; t += 0.005) seconds[cueAt[stepOf(time.at(t))]] += 0.005;
     for (const n of [1, 2, 3]) assert.ok(seconds[n] > 0.5, `${label}: コツ${n}が光るのは ${seconds[n].toFixed(2)}秒だけ（ちらついて見える）`);
   }

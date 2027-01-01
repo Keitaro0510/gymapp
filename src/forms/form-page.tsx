@@ -22,7 +22,7 @@ function goTo(o: Overlay): void {
 /** 種目のフォーム（全画面）。3D の体が動いて見せる */
 export function FormPage({ ex }: { ex: string }) {
   const named = formByName(ex);
-  const [id, setId] = useState(() => formFor(ex)), [picking, setPicking] = useState(false), [cue, setCue] = useState<CueNo>(0);
+  const [id, setId] = useState(() => formFor(ex)), [picking, setPicking] = useState(false), [cue, setCue] = useState<CueNo | 0>(0);
   const { exerciseInfos, partsByName } = useAppState();
   const mine = exerciseInfos.find(e => e.name === ex), parts = partsByName.get(ex);
   const info = FORM_LIST.find(f => f.id === id), chosen = info !== undefined && id !== named;
@@ -58,7 +58,7 @@ export function FormPage({ ex }: { ex: string }) {
 }
 
 /** コツ（3つ。体がいましていることに合う1つが光る）と、よくある間違い */
-function Points({ info, on }: { info: FormInfo; on: CueNo }) {
+function Points({ info, on }: { info: FormInfo; on: CueNo | 0 }) {
   return <>
     <h2 className="sr-only">コツ</h2>
     <ol className="form-cues">

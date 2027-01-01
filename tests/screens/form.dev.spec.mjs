@@ -95,7 +95,7 @@ test('何度開け閉めしても、残る3Dはない（読んでいる途中で
   await expect(page.locator('.form-canvas canvas')).toHaveCount(0);
 });
 
-test('体がいましていることに合うコツが光る。合うコツがない場面では、どれも光らない', async ({ page }) => {
+test('体がいましていることに合うコツが光る', async ({ page }) => {
   await open(page);
   const on = page.locator('.form-cues .on');
   const beat = (u, step) => page.evaluate(([a, b]) => window.made.at(-1).options.onBeat(a, 0.6, b, 0), [u, step]);
@@ -116,8 +116,9 @@ test('体がいましていることに合うコツが光る。合うコツが�
 
   await nav(page, 'openOverlay', { kind: 'form', ex: 'オーバーヘッドプレス' });
   await live(page);
-  await beat(1, 2); await expect(on).toContainText('額を過ぎたら、頭を腕の間へ');
-  await beat(0.5, 3); await expect(on).toHaveCount(0); // 下ろす間に合うコツは、書いていない
+  for (const [u, step, text] of [[0.5, 1, 'あごを引いて、バーをまっすぐ上へ'], [1, 2, '頭を腕の間に入れ、ゆっくり下ろす'], [0.5, 3, '頭を腕の間に入れ、ゆっくり下ろす']]) {
+    await beat(u, step); await expect(on).toHaveCount(1); await expect(on).toContainText(text);
+  }
 });
 
 test('静止画の体が消えてから、3D の体を出す（2人が重なって見えない）', async ({ page }) => {

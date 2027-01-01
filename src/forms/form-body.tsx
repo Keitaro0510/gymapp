@@ -54,8 +54,8 @@ export interface FormBodyProps {
   near: boolean;
   /** 上にシートが重なっている（止める） */
   covered: boolean;
-  /** 光らせるコツが変わるたびに呼ぶ（1〜3。合うコツがない場面と、動きが使えないときは 0） */
-  onCue(cue: CueNo): void;
+  /** 光らせるコツが変わるたびに呼ぶ（1〜3。動きが使えないときは 0） */
+  onCue(cue: CueNo | 0): void;
 }
 
 export function FormBody({ ex, info, near, covered, onCue }: FormBodyProps): JSX.Element {
@@ -76,7 +76,7 @@ export function FormBody({ ex, info, near, covered, onCue }: FormBodyProps): JSX
   const drawn = useRef(false);                      // 最初の1枚が描けたか
 
   useEffect(() => {
-    let gone = false, shownAt = 0, last: CueNo = 0;
+    let gone = false, shownAt = 0, last: CueNo | 0 = 0;
     const [canvas, space] = [box.current!, room.current!];
     const end = () => { gone = true; drawn.current = false; player.current?.dispose(); player.current = null; };
     const lost = () => {
