@@ -5,13 +5,13 @@ import { test, expect, expectTidy, open } from './app.mjs';
 const EX = 'バーベルスクワット';
 const FAKE = `
 export async function createPlayer(box, move, o) {
-  const canvas = document.createElement('canvas'), me = { move: move.info.id, options: o, calls: [], disposed: 0 };
+  const canvas = document.createElement('canvas'), me = { move: move.info.id, options: o, calls: [], entered: 0, disposed: 0 };
   (window.made ??= []).push(me);
   if (window.broken) { o.onLost(); }
   box.append(canvas);
   const note = name => (...a) => { me.calls.push([name, ...a].join(' ')); };
-  o.onBeat(0, 0.4, 0);
-  return { words: '始めは、膝を伸ばす。終わりは、膝を深く曲げる', play: note('play'), seek(u) { note('seek')(Number(u.toFixed(2))); o.onBeat(u, 0.6, 0); }, pause: note('pause'), resume: note('resume'), dispose() { me.disposed++; canvas.remove(); } };
+  o.onBeat(0, 0.4, 0, 0);
+  return { words: '始めは、膝を伸ばす。終わりは、膝を深く曲げる', enter() { me.entered++; }, play: note('play'), seek(u) { note('seek')(Number(u.toFixed(2))); o.onBeat(u, 0.6, u < 0.1 ? 0 : u > 0.9 ? 2 : 1, 0); }, pause: note('pause'), resume: note('resume'), dispose() { me.disposed++; canvas.remove(); } };
 }`;
 
 test.beforeEach(async ({ page }) => { await page.route(/\/src\/forms\/player\.ts/, r => r.fulfill({ contentType: 'text/javascript', body: FAKE })); });
@@ -95,11 +95,62 @@ test('何度開け閉めしても、残る3Dはない（読んでいる途中で
   await expect(page.locator('.form-canvas canvas')).toHaveCount(0);
 });
 
+test('体がいましていることに合うコツが光る。合うコツがない場面では、どれも光らない', async ({ page }) => {
+  await open(page);
+  const on = page.locator('.form-cues .on');
+  const beat = (u, step) => page.evaluate(([a, b]) => window.made.at(-1).options.onBeat(a, 0.6, b, 0), [u, step]);
+  await openForm(page);
+  await expect(on).toHaveCount(0); // 体が来るまでは、どれも光らせない
+  await live(page);
+  // 始め・しゃがむ・いちばん下・立つ
+  for (const [u, step, text] of [[0, 0, '足の真ん中に体重を乗せる'], [0.5, 1, 'つま先と同じ向きに膝を出す'], [1, 2, 'つま先と同じ向きに膝を出す'], [0.5, 3, '胸を張ったまま、床を押して立つ'], [0, 0, '足の真ん中に体重を乗せる']]) {
+    await beat(u, step);
+    await expect(on).toHaveCount(1); await expect(on).toContainText(text);
+  }
+  // 「終わり」を押すと、終わりの姿勢のコツ
+  const rail = await page.locator('.form-rail').boundingBox();
+  await page.touchscreen.tap(rail.x + rail.width - 14, rail.y + 50);
+  await expect(on).toContainText('つま先と同じ向きに膝を出す');
+  await nav(page, 'closeOverlay');
+  await expect(page.locator('.form-stage')).toHaveCount(0);
+
+  await nav(page, 'openOverlay', { kind: 'form', ex: 'オーバーヘッドプレス' });
+  await live(page);
+  await beat(1, 2); await expect(on).toContainText('額を過ぎたら、頭を腕の間へ');
+  await beat(0.5, 3); await expect(on).toHaveCount(0); // 下ろす間に合うコツは、書いていない
+});
+
+test('静止画の体が消えてから、3D の体を出す（2人が重なって見えない）', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { // それぞれがどれだけ見えているかを、毎コマ書きとめる
+    const seen = window.seen = [], shown = name => { const e = document.querySelector(name), c = e && getComputedStyle(e); return c?.visibility === 'visible' ? Number(c.opacity) : 0; };
+    const look = () => { seen.push([shown('.form-still'), shown('.form-canvas')]); requestAnimationFrame(look); };
+    look();
+  });
+  await openForm(page);
+  await live(page);
+  await expect(page.locator('.form-canvas')).toHaveCSS('opacity', '1');
+  expect(await page.evaluate(() => window.seen.filter(([still, body]) => still > 0.1 && body > 0.1).length)).toBe(0);
+  expect(await page.evaluate(() => window.made.at(-1).entered)).toBe(1); // 見え始めてから、回り込む
+});
+
+test('動きを替えたら、文はいちばん上から（シートが閉じて、ボタンに読み上げの位置がもどっても、動かない）', async ({ page }) => {
+  await open(page);
+  await openForm(page);
+  const text = page.locator('.form-text'), other = page.getByRole('button', { name: /別の動きにする/ });
+  await other.click(); // 下のほうにあるので、文が送られる
+  expect(await text.evaluate(el => el.scrollTop)).toBeGreaterThan(50);
+  await page.locator('.sheet').last().getByRole('button', { name: 'クランチ', exact: true }).click();
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await expect(other).toBeFocused();
+  await expect(text).toHaveJSProperty('scrollTop', 0);
+});
+
 test('途中で失われたら、自分で1回作り直す。すぐまた失われたら知らせて、「もう一度」', async ({ page }) => {
   await open(page);
   await openForm(page);
   await live(page);
-  await expect(page.locator('.form-cues .on')).toHaveCount(1); // くり返しに合わせて、コツが1つ光る
+  await expect(page.locator('.form-cues .on')).toHaveCount(1); // 始めのコツが光っている
   await button(page, 'ゆっくり').click();
   const lose = () => page.evaluate(() => window.made.at(-1).options.onLost());
   await lose();
@@ -162,7 +213,7 @@ test.describe('動きを減らす設定', () => {
     await openForm(page);
     await live(page);
     expect(await calls(page)).toEqual(['seek 0']);
-    await expect(page.locator('.form-cues .on')).toHaveCount(0);
+    await expect(page.locator('.form-cues .on')).toContainText('足の真ん中に体重を乗せる'); // 止まった体は、始めの姿勢。そのコツが光る
     const rail = await page.locator('.form-rail').boundingBox();
     await page.touchscreen.tap(rail.x + rail.width - 14, rail.y + 50);
     await page.touchscreen.tap(rail.x + 14, rail.y + 50);

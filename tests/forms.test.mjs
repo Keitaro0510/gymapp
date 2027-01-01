@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { DEFAULT_PARTS } from '../src/muscles.ts';
 import { SPOTS } from '../src/forms/light.ts';
 import { FORM_LIST, chooseForm, formByName, formFor, loadMove } from '../src/forms/index.ts';
+import { clock, stepOf } from '../src/forms/motion.ts';
 import { ABS } from '../src/forms/list/abs.ts';
 import { ARMS } from '../src/forms/list/arms.ts';
 import { BACK } from '../src/forms/list/back.ts';
@@ -31,11 +32,27 @@ test('一覧: 名前は標準の種目で、部位のファイルと合ってい
       assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
       assert.equal(f.cues.length, 3, `${label}: コツは3つ`);
       assert.ok(f.mistakes.length >= 1 && f.mistakes.length <= 2, `${label}: 間違いは1〜2つ`);
-      for (const line of [...f.cues, ...f.mistakes]) assert.ok(line.length > 0 && line.length <= 25, `${label}: 25字まで「${line}」`);
+      for (const line of f.cues) assert.ok(line.length > 0 && line.length <= 17, `${label}: コツは17字まで（幅375の画面で、1行に収まる）「${line}」`);
+      for (const line of f.cues.flatMap(c => c.match(/[^、]+、?/g))) assert.ok(line.length <= 14, `${label}: 「、」までは14字まで（せまい画面では「、」で折る。1行に入らないと、言葉の途中で折れる）「${line}」`);
+      for (const line of f.mistakes) assert.ok(line.length > 0 && line.length <= 25, `${label}: 間違いは25字まで「${line}」`);
       for (const k of ['out', 'back']) assert.ok(f.tempo[k] >= 0.6 && f.tempo[k] <= 4, `${label}: ${k} の長さ`);
       for (const k of ['hold', 'rest']) assert.ok(f.tempo[k] >= 0 && f.tempo[k] <= 3, `${label}: ${k} の長さ`);
       assert.ok(Math.abs(f.view.yaw) <= 180 && f.view.pitch >= 0 && f.view.pitch <= 45 && f.view.zoom >= 0.7 && f.view.zoom <= 1.6, `${label}: 見る向き`);
     }
+  }
+});
+
+test('光らせるコツ: 1回の動きの中で上から下へ進み、3つとも1度は光る。ふつうの速さで、0.5秒より短く光るコツはない', () => {
+  assert.ok(FORM_LIST.length >= 39);
+  for (const { label, cueAt, tempo } of FORM_LIST) {
+    assert.equal(cueAt.length, 4, `${label}: 始め・行き・終わり・戻りの4つ`);
+    for (const n of cueAt) assert.ok([0, 1, 2, 3].includes(n), `${label}: コツの番号は 1〜3（合うコツがない場面は 0）`);
+    const on = cueAt.filter(n => n > 0);
+    assert.deepEqual(on, [...on].sort(), `${label}: 1回の中で、光が上へもどらない（${cueAt}）`);
+    assert.deepEqual([...new Set(on)], [1, 2, 3], `${label}: 3つとも光る（${cueAt}）`);
+    const time = clock(tempo), seconds = [0, 0, 0, 0];
+    for (let t = 0; t < time.period; t += 0.005) seconds[cueAt[stepOf(time.at(t))]] += 0.005;
+    for (const n of [1, 2, 3]) assert.ok(seconds[n] > 0.5, `${label}: コツ${n}が光るのは ${seconds[n].toFixed(2)}秒だけ（ちらついて見える）`);
   }
 });
 

@@ -50,7 +50,7 @@ test('使う部位・コツ・間違いが、待たずに読める。体を回�
   await page.route(/form-body-.*\.glb/, () => { /* いつまでも届かない */ });
   await openForm(page, SQUAT);
   await expect(form(page).getByText('大腿四頭筋')).toBeVisible();
-  await expect(form(page).getByRole('listitem')).toHaveText([/足の真ん中に体重を乗せる/, /つま先と同じ向きに膝を出す/, /胸を張ったまま、しゃがむ/, /膝が内側に入る/, /腰が丸まる/]);
+  await expect(form(page).getByRole('listitem')).toHaveText([/足の真ん中に体重を乗せる/, /つま先と同じ向きに膝を出す/, /胸を張ったまま、床を押して立つ/, /膝が内側に入る/, /腰が丸まる/]);
   await expect(page.locator('.form-stage.wait .form-still')).toBeVisible(); // 真っ白にしない
   await expect(form(page).getByRole('status')).toHaveText('動きを読んでいます');
   await expect(page.locator('.form-ctrl')).toHaveJSProperty('inert', true); // 体が来る前に押しても、始めの姿勢で止まったままにならない
@@ -63,14 +63,14 @@ test('使う部位・コツ・間違いが、待たずに読める。体を回�
   expect((await page.locator('.form-stage').boundingBox()).y).toBe(stage.y); // 読んでいる間も、体は見えている
 });
 
-test('自分のメモと動画。メモは種目のページで書き、もどれる。行き来しても画面が積み重ならない', async ({ page, server }) => {
+test('やり方のメモと動画。メモは種目のページで書き、もどれる。行き来しても画面が積み重ならない', async ({ page, server }) => {
   Object.assign(server.tables.gym_exercises.find(e => e.name === SQUAT), { notes: '足幅は肩幅より少し広く。\nベルトは4つ目の穴。', video_url: 'https://example.com/squat' });
   await open(page);
   await openForm(page, SQUAT);
   await expect(form(page).getByRole('link', { name: '動画を開く' })).toHaveAttribute('href', 'https://example.com/squat');
   await expect(form(page).getByRole('link', { name: 'YouTube で検索' })).toHaveAttribute('href', /youtube\.com\/results\?search_query=%E3%83%90/);
   for (const link of await form(page).getByRole('link').all()) await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-  await form(page).getByRole('button', { name: /ベルトは4つ目の穴/ }).click();
+  await form(page).getByRole('button', { name: /^やり方のメモ.*ベルトは4つ目の穴/s }).click(); // 種目のページと、同じ名前
   await expect(page.getByLabel('やり方のメモ')).toHaveValue(/足幅は肩幅/);
   await button(page, `${SQUAT}のフォームを見る`).click(); // すぐ下のフォームへ、もどる
   await expect(page.getByLabel('やり方のメモ')).toHaveCount(0);
@@ -83,7 +83,7 @@ test('自分のメモと動画。メモは種目のページで書き、もど�
 test('動きがない種目: 近い動きを選ぶと覚える。別の動きに変える・はずすこともできる', async ({ page }) => {
   await open(page);
   await openForm(page, SWING);
-  await expect(form(page).getByText('この種目の動きは、準備中です')).toBeVisible();
+  await expect(form(page).getByText('この種目の動きは、まだありません')).toBeVisible();
   await expect(form(page).getByRole('link', { name: 'YouTube で検索' })).toBeVisible();
   await expect(form(page).locator('.btn-go')).toHaveCount(1); // だいだいのボタンは1つ
   await expectTidy(page);
@@ -102,7 +102,7 @@ test('動きがない種目: 近い動きを選ぶと覚える。別の動きに
   await expect(sheet(page).getByRole('button', { name: SQUAT })).toHaveAttribute('aria-pressed', 'true');
   await expectTidy(page);
   await button(page, '選んだ動きをはずす').click();
-  await expect(form(page).getByText('この種目の動きは、準備中です')).toBeVisible();
+  await expect(form(page).getByText('この種目の動きは、まだありません')).toBeVisible();
   expect(await chosen(page)).toEqual({});
 });
 

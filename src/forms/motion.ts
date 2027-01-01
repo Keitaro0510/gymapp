@@ -59,6 +59,18 @@ export function clock(tempo: FormTempo): { period: number; at(seconds: number): 
     },
   };
 }
+/** 1回の動きの場面: 0 = 始め・1 = 行き・2 = 終わり・3 = 戻り。種目ごとの cueAt（types.ts）は、この順に書く */
+export type Step = 0 | 1 | 2 | 3;
+/**
+ * いまの場面。始めは、止まって構えている間と、動き出しの少し。終わりは、着く手前の少しと、止めている間。
+ * 終わりから動き出したら、すぐに「戻り」にする（もう押し上げているのに、「下ろす」のコツが光っている、とならないように）
+ */
+export function stepOf({ u, phase }: Pick<Beat, 'u' | 'phase'>): Step {
+  if (phase === 'rest' || u < 0.01) return 0;
+  if (phase === 'hold' || u > 0.99) return 2;
+  if (phase === 'back') return 3;
+  return u < 0.1 ? 0 : u > 0.9 ? 2 : 1;
+}
 /** 部位の光（0〜1）。主に使う部位は強く、補助は半分くらい。力を抜いている間も、どちらも消えない（使う所が、いつ見ても分かるように） */
 export function glow(info: Pick<FormInfo, 'primary' | 'secondary'>, effort: number): Partial<Record<Muscle, number>> {
   const out: Partial<Record<Muscle, number>> = {};

@@ -37,7 +37,7 @@ export interface FormStage {
   setLevels(levels: Partial<Record<Muscle, number>>): void;
   /** 部位の光を、部位のどこに・左右どちらに当てるか（src/forms/light.ts）。種目を替えたときに呼ぶ */
   aim(aims: Aims): void;
-  /** immediate でなければ、なめらかに動く。指で回したり寄せたりした分は、ここで元に戻る */
+  /** immediate でなければ、なめらかに動く。指で回した・寄せた・ずらした分は、ここで元に戻る。体を2回続けて押すと、ここへもどる */
   setCamera(v: FormCamera, immediate?: boolean): void;
   /** 毎フレームの前に呼ぶ関数を1つ登録する（秒を渡す）。登録している間は描き続け、null で止まる */
   onFrame(fn: ((seconds: number) => void) | null): void;
@@ -49,6 +49,8 @@ export interface FormStage {
 
 export interface FormStageOptions {
   reducedMotion: boolean;
+  /** 体を見せる所（題と操作にかからない所）。2本の指でずらしても、体がここから消えないようにする。なければ、絵の全体 */
+  room?: HTMLElement;
   /** 使えなくなった（GPU や WebGL2 がない・データが読めない・途中で失われた）。1回だけ呼ぶ */
   onLost(): void;
 }
@@ -73,10 +75,31 @@ export async function createFormStage(container: HTMLElement, options: FormStage
   }
 }
 
+interface Point { x: number; y: number }
 const RAD = Math.PI / 180;
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 const TURN = 0.45, TILT = 0.28;             // 1px なぞったときの角度（度）
-const PITCH = [1, 62] as const, ZOOM = [0.55, 1.3] as const;
+const PITCH = [1, 62] as const, ZOOM = [0.45, 1.3] as const;
+const TAP = { still: 10, long: 250, again: 320, near: 40 }; // 「押した」とみなす、指のずれ（px）と長さ（ms）。2回めまでの間（ms）と離れぐあい（px）
+
+/** 体を見せる所の、真ん中の高さ（絵の真ん中から下へ）と、縦の長さ。絵の縦の長さを 1 とする */
+export interface Room { mid: number; tall: number }
+const NEAR = 0.3, spot = new Vector3(); // NEAR が 0.4 だと、題や操作のきわに、手や足の先しか残らない。0.25 だと、足先などに寄せたときに、指の下からずれる
+/**
+ * 指でずらした分 pan を、体が消えない所までにする。いまの姿勢の関節のうち、見せる所の真ん中にいちばん近いものが、見せる所の縦の NEAR 倍より離れたら、その分だけ引きもどす。
+ * 体を箱で囲んで、その端までにすると、体のない角まで行けて、体が消える
+ */
+export function keepBody(pan: Vector2, joints: Float32Array, { fov, matrixWorldInverse }: PerspectiveCamera, zoom: number, room: Room): Vector2 {
+  const size = 1 / (2 * zoom * Math.tan((fov / 2) * RAD)), far = NEAR * room.tall;
+  let x = 0, y = 0, near = Infinity;
+  for (let i = 0; i < joints.length; i += 3) {
+    spot.fromArray(joints, i).applyMatrix4(matrixWorldInverse); // カメラから見た場所。z は、前が−
+    const right = (-spot.x / spot.z) * size + pan.x, down = (spot.y / spot.z) * size + pan.y - room.mid, away = Math.hypot(right, down);
+    if (away < near) { near = away; x = right; y = down; }
+  }
+  if (near > far) { pan.x -= x * (1 - far / near); pan.y -= y * (1 - far / near); }
+  return pan;
+}
 
 function build(container: HTMLElement, options: FormStageOptions, parts: BodyParts, lost: () => void): FormStage {
   const table = boneTable(), bones = new DataTexture(table, table.length / 4, 1, RGBAFormat, FloatType), body = createBody(parts, bones), props = new Group();
@@ -90,22 +113,32 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   const level = () => ({ up: 0, back: 1 });
   let lift: NonNullable<FormCamera['lift']> = level;
   function place(camera: PerspectiveCamera): void {
-    const { up, back } = lift(now.yaw), d = now.distance * zoomNow * back, y = now.yaw * RAD, p = clamp(now.pitch + up, ...PITCH) * RAD;
+    const { up, back } = lift(now.yaw), d = now.distance * back, y = now.yaw * RAD, p = clamp(now.pitch + up, ...PITCH) * RAD;
     camera.position.set(now.target.x + Math.sin(y) * Math.cos(p) * d, now.target.y + Math.sin(p) * d, now.target.z + Math.cos(y) * Math.cos(p) * d);
     camera.lookAt(now.target);
     camera.near = Math.max(0.1, d - 2.6); camera.far = d + 4;
-    camera.updateProjectionMatrix();
+    // 指で寄せる・ずらすのは、カメラを動かさず、写った絵を広げてずらす（奥行きに関係なく、指の下の所が指の下に残る。器具の透け方も変わらない）
+    camera.zoom = 1 / zoomNow; camera.setViewOffset(camera.aspect, 1, -panNow.x, -panNow.y, camera.aspect, 1);
+  }
+  // 指でずらした分。画面の縦の長さを 1 として、絵を右と下へ動かす
+  const pan = new Vector2(), panNow = new Vector2();
+  let joints: Float32Array = new Float32Array(3), room: Room = { mid: 0, tall: 1 }; // いまの姿勢の関節（W）と、体を見せる所
+  /** ずらしを、体が消えない所までにする。指を離したら、元の大きさに近いほど、真ん中へもどす。元の大きさなら、ずれは 0 */
+  function keepIn(): void {
+    const most = fingers.size > 1 ? Infinity : Math.max(0, 1 / zoom - 1);
+    if (most) keepBody(pan.clampLength(0, most), joints, stage.camera, zoom, room); else pan.set(0, 0);
   }
   /** カメラを進める。まだ動いていれば true */
   function follow(seconds: number): boolean {
     if (spin && fingers.size === 0) { goal.yaw += spin * seconds; now.yaw += spin * seconds; spin *= Math.exp(-seconds * 4.5); if (Math.abs(spin) < 2) spin = 0; }
     const k = options.reducedMotion ? 1 : 1 - Math.exp(-seconds * 7);
-    const left = Math.abs(goal.yaw - now.yaw) * 0.02 + Math.abs(goal.pitch - now.pitch) * 0.02 + Math.abs(goal.distance - now.distance) + Math.abs(zoom - zoomNow) + goal.target.distanceTo(now.target);
+    keepIn();
+    const left = Math.abs(goal.yaw - now.yaw) * 0.02 + Math.abs(goal.pitch - now.pitch) * 0.02 + Math.abs(goal.distance - now.distance) + Math.abs(zoom - zoomNow) + pan.distanceTo(panNow) + goal.target.distanceTo(now.target);
     if (left < 0.0004) { copyView(); return spin !== 0; }
-    now.yaw += (goal.yaw - now.yaw) * k; now.pitch += (goal.pitch - now.pitch) * k; now.distance += (goal.distance - now.distance) * k; zoomNow += (zoom - zoomNow) * k; now.target.lerp(goal.target, k);
+    now.yaw += (goal.yaw - now.yaw) * k; now.pitch += (goal.pitch - now.pitch) * k; now.distance += (goal.distance - now.distance) * k; zoomNow += (zoom - zoomNow) * k; panNow.lerp(pan, k); now.target.lerp(goal.target, k);
     return true;
   }
-  function copyView(): void { now.yaw = goal.yaw; now.pitch = goal.pitch; now.distance = goal.distance; zoomNow = zoom; now.target.copy(goal.target); }
+  function copyView(): void { now.yaw = goal.yaw; now.pitch = goal.pitch; now.distance = goal.distance; zoomNow = zoom; panNow.copy(pan); now.target.copy(goal.target); }
 
   // ---- 描く ----
   const black = new MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: NoBlending }), hidden = new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -139,22 +172,36 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   stage.scene.add(props, floor.sheets, sky, sun);
   stage.setBody(shown);
 
-  // ---- 指の操作: 横になぞると回り、縦で見下ろす角度、2本の指で寄る ----
-  const fingers = new Map<number, { x: number; y: number }>();
+  // ---- 指の操作: 横になぞると回り、縦で見下ろす角度、2本の指で寄る・ずらす。2回続けて押すと、初めの見え方にもどる ----
+  const fingers = new Map<number, Point>();
   let last = 0;
-  const gap = () => { const [a, b] = [...fingers.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
+  let parted = -Infinity;                   // 2本の指の、片方を離した時刻
+  let home: FormCamera | null = null;       // 初めの見え方（最後に setCamera で決めた所）
+  let press = { x: 0, y: 0, at: 0, still: false }, tapped = { x: 0, y: 0, at: -Infinity }; // いま押している指と、前に押して離した所
+  /** 2本の指の間と、その真ん中（画面の真ん中から。縦の長さを 1 とする） */
+  const pair = () => {
+    const [a, b] = [...fingers.values()] as [Point, Point], r = stage.canvas.getBoundingClientRect();
+    return { gap: Math.hypot(a.x - b.x, a.y - b.y), x: ((a.x + b.x) / 2 - r.left - r.width / 2) / r.height, y: ((a.y + b.y) / 2 - r.top - r.height / 2) / r.height };
+  };
   const down = (e: PointerEvent) => {
     if (fingers.size > 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); spin = 0; last = e.timeStamp;
+    press = { x: e.clientX, y: e.clientY, at: e.timeStamp, still: fingers.size === 1 };
+    if (fingers.size === 2) { zoom = zoomNow; pan.copy(panNow); }
     try { stage.canvas.setPointerCapture(e.pointerId); } catch { /* 指がもう離れている */ }
   };
   const move = (e: PointerEvent) => {
     const f = fingers.get(e.pointerId);
     if (!f) return;
-    const dx = e.clientX - f.x, dy = e.clientY - f.y, before = gap();
+    const dx = e.clientX - f.x, dy = e.clientY - f.y, before = fingers.size === 2 ? pair() : null;
     f.x = e.clientX; f.y = e.clientY;
-    if (fingers.size === 2) { const after = gap(); if (before > 0 && after > 0) zoom = zoomNow = clamp((zoom * before) / after, ...ZOOM); }
-    else {
+    if (Math.hypot(f.x - press.x, f.y - press.y) > TAP.still) press.still = false;
+    if (before) {
+      const after = pair(), was = zoom;
+      if (before.gap > 0 && after.gap > 0) zoom = zoomNow = clamp((zoom * before.gap) / after.gap, ...ZOOM);
+      pan.set(after.x - ((before.x - pan.x) * was) / zoom, after.y - ((before.y - pan.y) * was) / zoom); // 指の真ん中にあった所が、いまの指の真ん中に来る
+      keepIn(); panNow.copy(pan);
+    } else if (e.timeStamp - parted > 120) { // 2本の指を離すときの、残った指のずれでは回さない
       goal.yaw -= dx * TURN; now.yaw -= dx * TURN; // 指についてくる
       const { up } = lift(goal.yaw), p = clamp(goal.pitch + dy * TILT, PITCH[0] - up, PITCH[1] - up); now.pitch += p - goal.pitch; goal.pitch = p;
       const s = Math.max(0.001, (e.timeStamp - last) / 1000); spin = spin * 0.6 + ((-dx * TURN) / s) * 0.4; last = e.timeStamp;
@@ -163,6 +210,11 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   };
   const up = (e: PointerEvent) => {
     if (!fingers.delete(e.pointerId)) return;
+    if (fingers.size) { parted = e.timeStamp; if (Math.abs(1 / zoom - 1) < 0.08) zoom = 1; } // だいたい元の大きさなら、ぴったり元へ
+    // 2回続けて押したら、初めの見え方へ。なぞった・長く押した・2本の指で触ったものは、数えない
+    const tap = e.type === 'pointerup' && press.still && e.timeStamp - press.at < TAP.long;
+    if (tap && home && press.at - tapped.at < TAP.again && Math.hypot(press.x - tapped.x, press.y - tapped.y) < TAP.near) { tapped.at = -Infinity; me.setCamera(home); return; }
+    tapped = { x: press.x, y: press.y, at: tap ? e.timeStamp : -Infinity };
     if (options.reducedMotion || fingers.size || e.timeStamp - last > 90) spin = 0; else spin = clamp(spin, -420, 420);
     stage.invalidate();
   };
@@ -170,14 +222,17 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 
-  return {
+  const me: FormStage = {
     props,
-    setFrame(frame) { fillBones(frame, table); bones.needsUpdate = true; floor.follow(frame); stage.invalidate(); },
+    setFrame(frame) { fillBones(frame, table); bones.needsUpdate = true; joints = frame.p; floor.follow(frame); stage.invalidate(); },
     setLevels(levels) { body.setLevels(levels, 'load', true); stage.invalidate(); },
     aim(aims) { body.aim(aims); stage.invalidate(); },
     setCamera(v, immediate = false) {
       goal.pitch = clamp(v.pitch, ...PITCH); goal.distance = v.distance; goal.target.set(...v.target); lift = v.lift ?? level; zoom = 1; spin = 0;
       goal.yaw = v.yaw + 360 * Math.round((now.yaw - v.yaw) / 360); // 近い方へ回る
+      const all = container.getBoundingClientRect(), show = (options.room ?? container).getBoundingClientRect();
+      if (all.height) room = { mid: (show.top + show.bottom - all.top - all.bottom) / 2 / all.height, tall: show.height / all.height };
+      home = v; pan.set(0, 0);
       if (immediate || options.reducedMotion) copyView();
       stage.invalidate();
     },
@@ -190,6 +245,7 @@ function build(container: HTMLElement, options: FormStageOptions, parts: BodyPar
       stage.dispose();
     },
   };
+  return me;
 }
 
 // ---------- 床（体と器具のやわらかい影と、ごく薄い光の輪） ----------
