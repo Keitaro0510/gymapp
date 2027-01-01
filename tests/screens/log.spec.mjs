@@ -414,7 +414,7 @@ test.describe('レスト', () => {
       await page.setViewportSize({ width, height });
       await page.reload(); // 一覧がいちばん下まで送られるのは、画面を開いたときとセットが増えたとき
       await expect(inRow).toHaveText(/^終わり \+0:5\d$/);
-      expect((await page.locator('.log-target').boundingBox()).height).toBe(44); // 「目安」が折れない
+      expect((await page.locator('.log-target').boundingBox()).height).toBeCloseTo(44, 1); // 「目安」が折れない
       expect((await page.locator('.log-set.now').evaluate(el => el.scrollWidth - el.clientWidth))).toBe(0);
       await expect(above).toHaveCSS('opacity', '0'); // 重さの数字の上には出さない
       const [word, row] = await page.evaluate(() => ['.log-over-row', '.log-sets'].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; }));

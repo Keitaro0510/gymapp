@@ -278,6 +278,7 @@ test('前の版を開ける。ホーム画面に追加できる端末でだけ�
   });
   await page.getByRole('button', { name: /ホーム画面に追加/ }).click();
   expect(await page.evaluate(() => window.__prompted)).toBe(true);
+  await page.waitForTimeout(450); // 「追加」の行が消えた所に、次の行が来る。0.4秒以内に同じ所を押したものは、2回押しとして受けない
   await page.getByRole('button', { name: /前の版を開く/ }).click();
   await expect(page).toHaveURL(/\/old\/$/);
 });
