@@ -17,7 +17,7 @@ export const CHEST: readonly FormSource[] = [
     light: { chest: { spot: 'chestUpper' } },
     cues: ['胸を張り、肩甲骨を下げて寄せる', 'バーは、鎖骨の少し下へ下ろす', '前腕を立てたまま、真上へ押す'],
     cueAt: [1, 2, 2, 3],
-    mistakes: ['肘を真横に開いて下ろす', '腰を反らせて、お尻が浮く'],
+    mistakes: ['肘を真横に開いて下ろす', '背もたれを、30度より立てる'],
     load: () => import('../moves/incline-smith-press.ts'),
   },
   {
@@ -39,7 +39,7 @@ export const CHEST: readonly FormSource[] = [
   },
   {
     id: 'chest-dip', label: 'チェストディップ', aliases: ['ディップス', 'ディップ', 'チェストディップス', 'パラレルバーディップス', 'バーディップス', '平行棒ディップス', 'ディッピング', '自重ディップス', '加重ディップス', 'ディップス（自重）', 'ディップス（加重）'],
-    view: { yaw: 18, pitch: 12, zoom: 0.94 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
+    view: { yaw: 26, pitch: 12, zoom: 0.94 }, tempo: { out: 2, hold: 0.3, back: 1.4, rest: 0.5, work: 'back' },
     light: { chest: { spot: 'chestLower' } },
     cues: ['胸を張り、体を少し前へ倒す', '肘は、斜め後ろへ曲げる', '上腕が床と平行になったら、上がる'],
     cueAt: [1, 2, 3, 3],
