@@ -306,6 +306,21 @@ test.describe('部位のシート', () => {
     await expect(page.getByRole('dialog')).toHaveCount(1);
   });
 
+  test('体を速く2回押しても、開いたまま。そのあと外側を押すと、閉じる', async ({ page }) => {
+    await open(page);
+    await turned(page);
+    await page.clock.pauseAt(NOW); // 画面の時計を止めて押す（遅い機械でも、2回目が、開いてすぐになるように）
+    await tapMuscle(page, 'back', 'lats');
+    await page.clock.runFor(50);
+    await tapMuscle(page, 'back', 'lats'); // まだ上がる途中のシートの、外側に当たる
+    await page.clock.resume();
+    await page.waitForTimeout(700);
+    await expect(sheet(page).locator('.sheet-title')).toHaveText('広背筋');
+    await expect(sheet(page)).toBeFocused();
+    await page.mouse.click(195, 20);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
   test('脊柱起立筋: 腰を押すと開く。そこから組むと、その部位を使う種目が先頭に入る', async ({ page, server }) => {
     Object.assign(server.tables.gym_exercises.find(e => e.name === 'レッグカール'), { name: 'デッドリフト', primary_muscle: 'glutes', secondary_muscles: ['erector', 'hamstrings'] });
     await open(page);
