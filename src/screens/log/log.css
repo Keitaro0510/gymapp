@@ -51,6 +51,15 @@
     .log:not(:has(> .log-unsaved)) .log-stage { flex-basis: 256px; }
     .log:not(:has(> .log-unsaved)) .log-entry { padding-top: 16px; }
   }
+  /* 背の低い画面と、「保存できていません」を出している間は、数字の上にすき間がない。「レスト終わり」は、そこには出さず（読み上げには残す）、
+     いまのセットの行の、レストの長さの所に出す */
+  .log { --over: 1; --over-row: none; --over-length: inline; }
+  @media (max-height: 699px) { .log { --over: 0; --over-row: inline; --over-length: none; } }
+  .log:has(> .log-unsaved) { --over: 0; --over-row: inline; --over-length: none; }
+  .log-over { opacity: var(--over); }
+  .log-over-row { display: var(--over-row); white-space: nowrap; color: #fff; }
+  .log-over-row ~ .log-length-sec { display: var(--over-length); }
+  @media (max-width: 374px) { .log-over-row small { display: none; } }
   .log-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; transition: opacity .3s, transform .4s var(--ease-out); }
   .log-face[inert] { opacity: 0; pointer-events: none; }
   .log-entry[inert] { transform: scale(1.06); }
@@ -58,7 +67,7 @@
   .log-entry .dial { flex: 0 1 142px; }
   .log-over, .log-peek { position: absolute; top: 0; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 14px; color: var(--color-ice); }
   .log-over .num, .log-peek .num { font-size: 16px; font-weight: 400; color: #fff; }
-  .log-peek { top: -8px; padding: 0 16px; }
+  .log-peek { top: -11px; padding: 0 16px; }
   .log-peek::before { content: ""; position: absolute; inset: 8px 0; z-index: -1; border-radius: 14px; background: rgb(4 22 62 / .42); } /* 押せる高さは44pxのまま、見える板だけを細くする */
   .log-peek:active { transform: translateX(-50%) scale(.94); }
   .log-rest, .log-turn { align-items: center; text-align: center; }

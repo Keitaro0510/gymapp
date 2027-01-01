@@ -169,6 +169,7 @@ export function commit(build: (rows: Rows) => Change[] | Change[][]): boolean {
 /** 送信待ちを、古いものから1つずつ送る */
 export async function flushOutbox(): Promise<void> {
   if (!state.currentUser || state.sending || state.loadingRemote || state.sendBlocked || !state.outbox.length) return;
+  if (!state.server) return; // 送った結果を重ねる相手がない（端末の空きがなく、写しなしで開いた）。読み込めてから送る（resyncRemote）
   const { supa, ui } = need();
   state.sending = true;
   try {
@@ -230,7 +231,7 @@ export async function loadRemote(): Promise<void> {
     ui.showBanner(
       (state.server ? 'サーバーから読み込めませんでした。前に読み込んだ内容を表示しています。' : 'サーバーから読み込めませんでした。')
         + '\n' + errText(e),
-      [{ label: 'もう一度読み込む', onclick: loadRemote, primary: true }]);
+      [{ label: 'もう一度読み込む', onclick: resyncRemote, primary: true }]);
   } finally {
     state.loadingRemote = false;
   }
@@ -239,6 +240,8 @@ export async function loadRemote(): Promise<void> {
 /** アプリに戻ってきたとき・通信が戻ったとき: 送信待ちを送ってから、読み込み直す */
 export async function resyncRemote(): Promise<void> {
   if (!state.currentUser) return;
+  // サーバーの写しがないとき（端末の空きがなく、圏外で開いた）は、送った結果を重ねる相手がないので、先に読み込む
+  if (!state.server) { await loadRemote(); await flushOutbox(); return; }
   await flushOutbox();
   if (state.outbox.length) return;
   await loadRemote();

@@ -56,13 +56,16 @@ export function SmallCountdown({ endsAt }: { endsAt: number }) {
 }
 
 /** 休憩が終わってからの時間 */
+export function OverClock({ endsAt }: { endsAt: number }) {
+  return <span className="num">+{formatClock(useSeconds(endsAt) - endsAt)}</span>;
+}
 export function RestOver({ endsAt }: { endsAt: number }) {
-  return <p className="log-over" role="status">レスト終わり <span className="num">+{formatClock(useSeconds(endsAt) - endsAt)}</span></p>;
+  return <p className="log-over" role="status">レスト終わり <OverClock endsAt={endsAt} /></p>;
 }
 
 /** いま記録したセットのきつさ。1回押すと付き、もう一度押すと外れる */
 export function Effort({ set, other, onMemo }: { set: DraftSet; other: boolean; onMemo(): void }) {
-  const scale = other ? `${set.ex}の最後のセット。10は「もう限界」` : '6は「あと4回できた」、10は「もう限界」'; // 次の種目に移ったあとも、付けられる
+  const scale = other ? <>{set.ex}の最後のセット。<span className="inline-block">10は「もう限界」</span></> : '6は「あと4回できた」、10は「もう限界」'; // 次の種目に移ったあとも、付けられる
   return (
     <div className="log-effort">
       <div role="group" aria-label={`${set.ex}の、いま記録したセットのきつさ`}>

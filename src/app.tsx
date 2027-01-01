@@ -8,6 +8,7 @@ import { ConfirmHost } from './react/confirm.tsx';
 import { ErrorBoundary, Icon, PrimaryButton, SubPage, useStore, Water, type IconName } from './react/index.ts';
 import { OverlayContext } from './react/layers.tsx';
 import { NoticeCard } from './react/notice.tsx';
+import { watchSecondTap } from './react/second-tap.ts';
 import { ToastHost } from './react/toast.tsx';
 import { AnalysisScreen } from './screens/analysis/index.tsx';
 import { CalendarScreen } from './screens/calendar/index.tsx';
@@ -28,6 +29,7 @@ const TABS: readonly { id: Tab; label: string; icon: IconName; screen(): ReactNo
 
 export function App() {
   const login = useStore(loginStore);
+  useEffect(() => watchSecondTap(window), []);
   useEffect(() => {
     if (login === 'loading') return;
     // 起動できた印。index.html の備え（前の版を開く・読み込み直す）を引っ込める

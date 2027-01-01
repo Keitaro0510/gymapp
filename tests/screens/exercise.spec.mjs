@@ -396,3 +396,21 @@ test.describe('幅の違う iPhone と、長い名前', () => {
     });
   }
 });
+
+test.describe('パソコン', () => {
+  test.use({ isMobile: false, hasTouch: false, viewport: { width: 1280, height: 800 } });
+  test('「動画のリンク」の欄を押しても、画面が動かない', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: '設定' }).first().click();
+    await page.getByRole('button', { name: /種目の管理/ }).click();
+    await page.locator('.sort-list').getByRole('button', { name: /^バーベルスクワット/ }).click();
+    const link = page.getByLabel('動画のリンク');
+    await link.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    const y = (await link.boundingBox()).y;
+    await link.click();
+    await expect(link).toBeFocused();
+    await page.waitForTimeout(300);
+    expect((await link.boundingBox()).y).toBe(y);
+  });
+});

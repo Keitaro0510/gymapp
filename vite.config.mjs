@@ -10,7 +10,7 @@ import { cpSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // Vite を通さず、そのまま公開するもの（old/ は、作り直す前の版。作り方は scripts/build-old.sh）
-const STATIC_FILES = ['sw.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'old'];
+const STATIC_FILES = ['sw.js', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'old'];
 
 // 手元で開くポート。ほかの作業フォルダと同時に動かすときは、GYM_PORT で変える
 const port = Number(process.env.GYM_PORT || 8766);

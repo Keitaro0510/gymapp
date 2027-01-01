@@ -82,6 +82,17 @@ test('文: 事実に合わせて変わる', () => {
   assert.match(say(), /来週は3日をめざしましょう。$/);
 });
 
+test('文: 「いちばん多かったのは脚」と「脚が◯日あいている」を続けて言わない（カーフレイズだけの週）', () => {
+  const calves = { ...base, parts: [{ part: 'legs', sets: 3 }], gap: { part: 'legs', days: 12 } };
+  assert.equal(localReview(calves, 0), '今週は2日・24セット、合計850kgでした。脚が12日あいているので、来週は脚から始めるのがおすすめです。');
+  assert.match(say({ parts: [{ part: 'legs', sets: 3 }], gap: { part: 'back', days: 12 } }), /いちばん多かったのは脚の3セット。背中が12日あいているので/);
+  // 本物の記録から: 12/15 にスクワット、12/24 はカーフレイズだけ
+  const log = [on(1, times(4, 'バーベルスクワット', 60, 8)), on(8, times(4, 'バーベルスクワット', 60, 8)), on(15, times(4, 'バーベルスクワット', 60, 8)), on(24, times(3, 'カーフレイズ', 40, 12))];
+  const f = facts(log);
+  assert.deepEqual([f.parts, f.gap], [[{ part: 'legs', sets: 3 }], { part: 'legs', days: 12 }]);
+  assert.doesNotMatch(localReview(f, 3), /いちばん多かった/);
+});
+
 test('文: 減った週も責めない。記録のない週は、休みとして書く', () => {
   const less = say({ days: 1, sets: 8, prev: { days: 4, sets: 50, volume: 9000 } });
   assert.equal(less, '今週は1日・8セット、合計850kgでした。いちばん多かったのは背中の14セット。来週は2日をめざしましょう。');
