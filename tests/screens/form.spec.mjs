@@ -119,6 +119,24 @@ test('名前から決まった動きも、違うと思ったら変えられる�
   await expect(form(page)).toBeVisible();
 });
 
+test.describe('ジムで圏外になったとき', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test('どれか1つの種目を1度開いておけば、圏外でも、別の種目の動きが見られる', async ({ page, context, server }) => {
+    await open(page);
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 15_000 }).toBe(true);
+    await page.reload(); // ここから先の通信は、Service Worker が端末に残す
+    await openForm(page, SQUAT);
+    await settled(page);
+    const kept = () => page.evaluate(async () => (await (await caches.open('gymapp-heavy')).keys()).filter(r => /form-body|avatar3d/.test(r.url)).length);
+    await expect.poll(kept).toBe(2);
+    server.offline = true;
+    await context.setOffline(true);
+    await page.reload();
+    await openForm(page, 'ベンチプレス');
+    await settled(page); // GPU があれば、体が動いている
+  });
+});
+
 test.describe('圏外と、3D が使えないとき', () => {
   test('圏外で初めて開いた: コツとメモは使えて、つながったら「もう一度」で読める', async ({ page, context, server }) => {
     await open(page);
