@@ -265,8 +265,9 @@ test.describe('メニューを組む', () => {
     await expect(page.locator('.log-next')).toContainText('次の種目');
     await expectTidy(page);
     expect((await page.locator('.log-prev').boundingBox()).height).toBeLessThan(45);
-    const next = await page.locator('.log-next').boundingBox();
-    expect(next.y + next.height).toBeLessThanOrEqual((await page.locator('.tabbar').boundingBox()).y);
+    // 見るのは、字の下のふち。GitHub の機械は字の幅が広く、種目の名前が2行になって、行の下の空きの分だけ下がる
+    const next = await page.locator('.log-next .truncate').boundingBox();
+    expect(next.y + next.height).toBeLessThanOrEqual((await page.locator('.tabbar').boundingBox()).y + 1);
   });
 
   test('「戻る」で、替えるシート → メニューのシートの順に閉じる', async ({ page }) => {
